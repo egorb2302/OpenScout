@@ -78,6 +78,8 @@ def validate_fixture(
     audit = audit_corpus(actual, expected)
     if not audit.ok:
         problems.append("corpus_audit_failed")
+    if bundle.fixture_revision != FIXTURE_REVISION:
+        problems.append("fixture_revision_mismatch")
     if bundle.corpus_revision != entry_corpus_revision(expected):
         problems.append("fixture_corpus_revision_mismatch")
     by_id = {doc.id: doc for doc in actual}

@@ -7,7 +7,7 @@
           "body": {
             "code": "demo_corpus_unavailable",
             "message": "Demo corpus is unavailable or does not match the recorded answer.",
-            "request_id": "2dd125efa8be86d9f5a54cec1e6272aa",
+            "request_id": "998db9dc7eec294612de11c5e1d4c00b",
             "retryable": false
           },
           "status": 409
@@ -109,11 +109,11 @@
       "detail": {
         "active_meta_sample_count": 62,
         "active_sample_count": 124,
-        "detection_offset_ms": 40.232,
-        "max_active_probe_duration_ms": 8.706,
-        "max_active_sample_end_ms": 2027.638,
-        "min_active_sample_start_ms": 29.162,
-        "pull_completed_offset_ms": 2034.375,
+        "detection_offset_ms": 42.958,
+        "max_active_probe_duration_ms": 8.013,
+        "max_active_sample_end_ms": 2005.394,
+        "min_active_sample_start_ms": 31.992,
+        "pull_completed_offset_ms": 2028.201,
         "pull_start_offset_ms": 0.0
       },
       "passed": true
@@ -132,7 +132,7 @@
         "ask_known": {
           "code": "live_unavailable",
           "message": "Live model integration is not available in Scout S01.",
-          "request_id": "53b1ef8a37e7bf5c94db48784e2cc383",
+          "request_id": "813a3513a7f1b8a914604df2b2328ab9",
           "retryable": false
         },
         "demo_statuses": [
@@ -178,9 +178,9 @@
     },
     "logs_content_free": {
       "detail": {
-        "delay_log_bytes": 23907,
+        "delay_log_bytes": 24085,
         "delay_log_contains_document_content": false,
-        "demo_log_bytes": 4482,
+        "demo_log_bytes": 4479,
         "demo_log_contains_document_content": false,
         "demo_log_contains_sentinels": false,
         "demo_log_has_access_log": false,
@@ -195,7 +195,7 @@
           "upgrade",
           "head"
         ],
-        "elapsed_ms": 994.139,
+        "elapsed_ms": 1199.282,
         "returncode": 0,
         "stderr": "",
         "stdout": ""
@@ -251,6 +251,11 @@
   },
   "compose_runtime": "blocked_untested_due_to_docker_virtualization_error",
   "environment": {
+    "acceptance_database": {
+      "host": "127.0.0.1",
+      "kind": "temporary_acceptance_database",
+      "port": 55432
+    },
     "codex_cli": "codex-cli 0.179.0-alpha.5.1",
     "compose_db_image": "image: pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
     "docker": "Docker version 29.7.2, build a7dcaa6",
@@ -265,7 +270,16 @@
     "uv_lock_sha256": "6ac498abdbaff2b1b1af0a1a260c38bbaaa820ad0c466daf33d612e43a6f5c5d"
   },
   "golden_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
-  "main_database_url": "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout",
   "mode": "local-windows-postgres18-uvicorn",
-  "test_database_url": "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout_test"
+  "secret_leak_check": {
+    "files_scanned": 14,
+    "leaks": [],
+    "passed": true,
+    "secrets_checked": 1
+  },
+  "test_database_endpoint": {
+    "database": "scout_test",
+    "host": "127.0.0.1",
+    "port": 55432
+  }
 }

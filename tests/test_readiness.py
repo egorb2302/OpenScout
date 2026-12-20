@@ -182,6 +182,23 @@ async def test_unknown_migration_version(test_url: str, main_url: str) -> None:
 
 
 @pytest.mark.asyncio
+async def test_abbreviated_revision_is_unknown_not_behind(test_url: str, main_url: str) -> None:
+    execute_test_sql(test_url, main_url, "UPDATE alembic_version SET version_num = '0001'")
+    try:
+        app = create_app(settings=make_settings(test_url))
+        async with asgi_client(app) as client:
+            ready = await client.get("/api/v1/health/ready")
+            assert ready.status_code == 503
+            assert ready.json()["checks"] == {"database": "ok", "migrations": "unknown"}
+    finally:
+        execute_test_sql(
+            test_url,
+            main_url,
+            f"UPDATE alembic_version SET version_num = '{HEAD}'",
+        )
+
+
+@pytest.mark.asyncio
 async def test_two_revision_chain_behind_then_ready(
     test_url: str,
     main_url: str,

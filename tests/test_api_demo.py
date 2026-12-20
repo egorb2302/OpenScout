@@ -4,6 +4,8 @@ import pytest
 
 from scout.api.main import create_app
 from scout.corpus.fixtures import FixtureBundle, load_fixture_bundle
+from scout.corpus.generator import load_corpus
+from scout.sources.adapter import PullAck
 from tests.support import (
     ALEMBIC_SCRIPT_LOCATION,
     HEX_REQUEST_ID,
@@ -30,6 +32,7 @@ def _corrupted_bundle(kind: str) -> FixtureBundle:
     entry = bundle.entries[0].model_copy(deep=True)
     first = entry.citations[0]
     corpus_revision = bundle.corpus_revision
+    fixture_revision = bundle.fixture_revision
     if kind == "wrong_source":
         first = first.model_copy(update={"source_id": uuid4()})
     elif kind == "wrong_revision":
@@ -54,11 +57,13 @@ def _corrupted_bundle(kind: str) -> FixtureBundle:
         first = first.model_copy(update={"version_id": uuid4()})
     elif kind == "bundle_revision":
         corpus_revision = "s01-v999"
+    elif kind == "wrong_fixture_revision":
+        fixture_revision = "s01-fixtures-v999"
     else:
         raise ValueError(kind)
     modified_entry = entry.model_copy(update={"citations": [first, *entry.citations[1:]]})
     return FixtureBundle(
-        fixture_revision=bundle.fixture_revision,
+        fixture_revision=fixture_revision,
         corpus_revision=corpus_revision,
         entries=[modified_entry],
     )
@@ -312,6 +317,7 @@ async def test_ask_demo_fixture_success(seeded_url: str) -> None:
         "wrong_quote",
         "unknown_version",
         "bundle_revision",
+        "wrong_fixture_revision",
     ],
 )
 async def test_ask_corrupted_fixture_returns_409(seeded_url: str, kind: str) -> None:
@@ -414,6 +420,60 @@ async def test_pull_selects_latest_revision(seeded_url: str) -> None:
         invalid = await client.post(f"/api/v1/demo/sources/{sentinel}/pull")
         assert invalid.status_code == 422
         assert sentinel not in invalid.text
+
+
+class WrongSourceAckAdapter:
+    async def pull(self, source_id: UUID, content_hash: str, delay_ms: int) -> PullAck:
+        return PullAck(source_id=uuid4(), content_hash=content_hash, unchanged=True)
+
+
+async def test_pull_rejects_wrong_source_ack(seeded_url: str) -> None:
+    source = next(doc for doc in load_corpus() if doc.kind == "note" and doc.revision == 2)
+    app = _app(seeded_url, adapter=WrongSourceAckAdapter())
+    async with asgi_client(app) as client:
+        response = await client.post(f"/api/v1/demo/sources/{source.source_id}/pull")
+        assert response.status_code == 500
+        body = response.json()
+        assert body["code"] == "internal_error"
+        assert body["message"] == "Source pull acknowledgement did not match the requested source."
+        assert body["retryable"] is True
+        assert body["request_id"] == response.headers["X-Request-ID"]
+
+
+async def test_float_metadata_corruption_returns_409_and_mismatch_meta(
+    seeded_url: str,
+    main_url: str,
+) -> None:
+    execute_test_sql(
+        seeded_url,
+        main_url,
+        "ALTER TABLE demo_documents DISABLE TRIGGER USER",
+    )
+    try:
+        execute_test_sql(
+            seeded_url,
+            main_url,
+            "UPDATE demo_documents SET metadata = '{\"score\": 1.5}'::jsonb "
+            "WHERE slug = 'vacancy-001'",
+        )
+    finally:
+        execute_test_sql(
+            seeded_url,
+            main_url,
+            "ALTER TABLE demo_documents ENABLE TRIGGER USER",
+        )
+    app = _app(seeded_url)
+    async with asgi_client(app) as client:
+        ask_response = await client.post("/api/v1/ask", json={"question": RU_QUESTION})
+        assert ask_response.status_code == 409
+        assert ask_response.json()["code"] == "demo_corpus_unavailable"
+        assert "answer" not in ask_response.json()
+
+        meta_response = await client.get("/api/v1/meta")
+        assert meta_response.status_code == 200
+        corpus = meta_response.json()["corpus"]
+        assert corpus["integrity"] == "mismatch"
+        assert corpus["actual_digest"] is None
 
 
 async def test_meta_and_empty_corpus_before_seed(test_url: str) -> None:

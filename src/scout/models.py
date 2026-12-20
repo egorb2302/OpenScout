@@ -24,6 +24,9 @@ class DemoDocument(Base):
         ),
         CheckConstraint("revision >= 1", name="ck_demo_documents_revision"),
         CheckConstraint("length(content_hash) = 64", name="ck_demo_documents_content_hash_len"),
+        CheckConstraint(
+            "jsonb_typeof(metadata) = 'object'", name="ck_demo_documents_metadata_object"
+        ),
         CheckConstraint("synthetic", name="ck_demo_documents_synthetic"),
         CheckConstraint("origin = 'synthetic'", name="ck_demo_documents_origin"),
     )
@@ -36,7 +39,7 @@ class DemoDocument(Base):
     title: Mapped[str] = mapped_column(Text, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     content_hash: Mapped[str] = mapped_column(Text, nullable=False)
-    doc_metadata: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB, nullable=False)
+    doc_metadata: Mapped[Any] = mapped_column("metadata", JSONB, nullable=False)
     corpus_revision: Mapped[str] = mapped_column(Text, nullable=False)
     synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     origin: Mapped[str] = mapped_column(Text, nullable=False, default="synthetic")
@@ -61,6 +64,8 @@ class DemoDocument(Base):
 
 def document_from_row(row: DemoDocument) -> CorpusDocument:
     kind: DocumentKind = row.kind  # type: ignore[assignment]
+    raw_metadata: Any = row.doc_metadata
+    metadata: Any = dict(raw_metadata) if isinstance(raw_metadata, dict) else raw_metadata
     return CorpusDocument(
         id=row.id,
         source_id=row.source_id,
@@ -70,7 +75,7 @@ def document_from_row(row: DemoDocument) -> CorpusDocument:
         title=row.title,
         content=row.content,
         content_hash=row.content_hash,
-        metadata=dict(row.doc_metadata),
+        metadata=metadata,
         corpus_revision=row.corpus_revision,
         synthetic=row.synthetic,
         origin=row.origin,

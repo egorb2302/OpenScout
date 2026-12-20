@@ -312,6 +312,42 @@ def test_validate_fixture_rejects_wrong_bundle_revision() -> None:
     assert validate_fixture(modified_bundle, entry, docs, docs)
 
 
+def test_validate_fixture_rejects_wrong_fixture_revision() -> None:
+    bundle = load_fixture_bundle()
+    entry = bundle.entries[0]
+    docs = load_corpus()
+    modified_bundle = FixtureBundle(
+        fixture_revision="s01-fixtures-v999",
+        corpus_revision=bundle.corpus_revision,
+        entries=[entry],
+    )
+    assert "fixture_revision_mismatch" in validate_fixture(modified_bundle, entry, docs, docs)
+
+
+def test_audit_rejects_non_object_and_float_metadata() -> None:
+    docs = load_corpus()
+    target = next(doc for doc in docs if doc.slug == "vacancy-control-a-copy")
+    pairs_version = list(docs)
+    pairs_index = docs.index(target)
+    pairs_version[pairs_index] = replace(
+        target, metadata=[[k, v] for k, v in target.metadata.items()]
+    )
+    audit_pairs = audit_corpus(pairs_version, docs)
+    assert audit_pairs.ok is False
+    assert audit_pairs.integrity == "mismatch"
+    assert "metadata_type_invalid:vacancy-control-a-copy" in audit_pairs.problems
+    assert "metadata_mismatch:vacancy-control-a-copy" in audit_pairs.problems
+
+    float_version = list(docs)
+    float_version[0] = replace(docs[0], metadata={**docs[0].metadata, "score": 1.5})
+    audit_float = audit_corpus(float_version, docs)
+    assert audit_float.ok is False
+    assert audit_float.integrity == "mismatch"
+    assert audit_float.actual_digest is None
+    assert "actual_digest_uncomputable" in audit_float.problems
+    assert f"metadata_mismatch:{docs[0].slug}" in audit_float.problems
+
+
 def test_audit_corpus_detects_corruption() -> None:
     docs = load_corpus()
     assert audit_corpus(docs, docs).ok is True

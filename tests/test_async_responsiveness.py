@@ -28,6 +28,14 @@ class PartialBlockingAdapter:
         return PullAck(source_id=source_id, content_hash=content_hash, unchanged=True)
 
 
+class MidBlockingAdapter:
+    async def pull(self, source_id: UUID, content_hash: str, delay_ms: int) -> PullAck:
+        await asyncio.sleep((delay_ms * 0.3) / 1000)
+        time.sleep((delay_ms * 0.35) / 1000)
+        await asyncio.sleep((delay_ms * 0.35) / 1000)
+        return PullAck(source_id=source_id, content_hash=content_hash, unchanged=True)
+
+
 def _note_source_id() -> str:
     doc = next(doc for doc in load_corpus() if doc.kind == "note" and doc.revision == 2)
     return str(doc.source_id)
@@ -68,14 +76,14 @@ def test_real_uvicorn_stays_responsive_during_delayed_pull(seeded_url: str) -> N
     [
         ("full_blocking", FullBlockingAdapter()),
         ("partial_blocking", PartialBlockingAdapter()),
+        ("mid_blocking", MidBlockingAdapter()),
     ],
 )
 def test_measurement_rejects_blocking_adapters(
     seeded_url: str,
     adapter_name: str,
-    adapter: FullBlockingAdapter | PartialBlockingAdapter,
+    adapter: FullBlockingAdapter | PartialBlockingAdapter | MidBlockingAdapter,
 ) -> None:
-    assert adapter_name in {"full_blocking", "partial_blocking"}
     app = create_app(
         settings=make_settings(seeded_url, delay_ms=2000),
         adapter=adapter,
@@ -90,14 +98,17 @@ def test_measurement_rejects_blocking_adapters(
         )
     assert measurement.passed is False
     assert measurement.failure_reasons
-    assert measurement.detection_offset_ms is None or measurement.detection_offset_ms > 500
     reasons = " ".join(measurement.failure_reasons)
-    assert any(
-        token in reasons
-        for token in (
-            "detection_latency",
-            "detection_missing",
-            "request_failed",
-            "measurement_timeout",
+    if adapter_name == "mid_blocking":
+        assert any(token in reasons for token in ("probe_slow", "responsiveness_gap"))
+    else:
+        assert measurement.detection_offset_ms is None or measurement.detection_offset_ms >= 500
+        assert any(
+            token in reasons
+            for token in (
+                "detection_latency",
+                "detection_missing",
+                "request_failed",
+                "measurement_timeout",
+            )
         )
-    )

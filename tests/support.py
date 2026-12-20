@@ -107,6 +107,21 @@ def execute_test_sql(test_url: str, main_url: str, sql: str) -> None:
         engine.dispose()
 
 
+def execute_test_sql_params(
+    test_url: str,
+    main_url: str,
+    sql: str,
+    params: dict[str, Any],
+) -> None:
+    assert_safe_test_database(test_url, main_url)
+    engine = create_engine(sync_database_url(test_url), poolclass=NullPool)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text(sql), params)
+    finally:
+        engine.dispose()
+
+
 def fetch_test_scalar(test_url: str, main_url: str, sql: str) -> Any:
     assert_safe_test_database(test_url, main_url)
     engine = create_engine(sync_database_url(test_url), poolclass=NullPool)
@@ -475,13 +490,13 @@ def measure_pull_responsiveness(
 
     if detection_offset_ms is None:
         failure_reasons.append("detection_missing")
-    elif detection_offset_ms > max_detection_ms:
+    elif detection_offset_ms >= max_detection_ms:
         failure_reasons.append(f"detection_latency:{detection_offset_ms}")
 
     for sample in samples:
         if sample.get("status") != 200:
             failure_reasons.append(f"request_failed:{sample['kind']}:{sample.get('status')}")
-        elif sample["kind"] != "meta" and sample["duration_ms"] > max_probe_ms:
+        elif sample["duration_ms"] >= max_probe_ms:
             failure_reasons.append(f"probe_slow:{sample['kind']}:{sample['duration_ms']}")
 
     pull_completed = pull_holder.get("completed_offset_ms")
@@ -499,21 +514,25 @@ def measure_pull_responsiveness(
         if not active_samples:
             failure_reasons.append("no_active_window_samples")
         else:
-            ordered = sorted(active_samples, key=lambda item: item["start_offset_ms"])
-            if ordered[0]["start_offset_ms"] > max_detection_ms:
-                failure_reasons.append(f"first_active_sample_late:{ordered[0]['start_offset_ms']}")
-            last_end = max(float(sample["end_offset_ms"]) for sample in ordered)
+            ordered_by_start = sorted(active_samples, key=lambda item: item["start_offset_ms"])
+            if ordered_by_start[0]["start_offset_ms"] >= max_detection_ms:
+                failure_reasons.append(
+                    f"first_active_sample_late:{ordered_by_start[0]['start_offset_ms']}"
+                )
+            last_end = max(float(sample["end_offset_ms"]) for sample in ordered_by_start)
             if last_end < min_coverage_offset_ms:
                 failure_reasons.append(f"coverage_too_short:{last_end}")
+            ordered_by_end = sorted(active_samples, key=lambda item: item["end_offset_ms"])
             max_gap = 0.0
-            previous_end = float(ordered[0]["end_offset_ms"])
-            for sample in ordered[1:]:
-                gap = float(sample["start_offset_ms"]) - previous_end
+            previous_end = float(ordered_by_end[0]["end_offset_ms"])
+            for sample in ordered_by_end[1:]:
+                current_end = float(sample["end_offset_ms"])
+                gap = current_end - previous_end
                 max_gap = max(max_gap, gap)
-                previous_end = max(previous_end, float(sample["end_offset_ms"]))
+                previous_end = max(previous_end, current_end)
             tail_gap = float(pull_completed) - previous_end
             max_gap = max(max_gap, tail_gap)
-            if max_gap > max_probe_ms:
+            if max_gap >= max_probe_ms:
                 failure_reasons.append(f"responsiveness_gap:{max_gap}")
     else:
         failure_reasons.append("pull_completion_unknown")

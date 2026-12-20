@@ -29,13 +29,13 @@ def _classify_migration_version(script_location: Path, version: str) -> str:
         heads = script.get_heads()
         if len(heads) != 1:
             return "unknown"
-        if version == heads[0]:
+        head = heads[0]
+        if version == head:
             return "ok"
-        try:
-            script.get_revision(version)
-        except Exception:
-            return "unknown"
-        return "behind"
+        known = {item.revision for item in script.iterate_revisions(head, "base")}
+        if version in known:
+            return "behind"
+        return "unknown"
     except Exception:
         return "unknown"
 

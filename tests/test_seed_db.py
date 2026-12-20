@@ -4,8 +4,9 @@ import json
 import pytest
 from sqlalchemy.exc import SQLAlchemyError
 
+from scout.corpus.generator import load_corpus
 from scout.seed import check_database, main, seed_database
-from tests.support import execute_test_sql, fetch_test_scalar
+from tests.support import execute_test_sql, execute_test_sql_params, fetch_test_scalar
 
 GOLDEN_DIGEST = "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8"
 
@@ -170,6 +171,86 @@ def test_seed_detects_not_normalized_content(test_url: str, main_url: str) -> No
     check = _check(test_url)
     assert check["ok"] is False
     assert "not_normalized:vacancy-control-a" in check["problems"]
+
+
+def test_seed_detects_float_metadata_without_crashing(test_url: str, main_url: str) -> None:
+    assert _seed(test_url)["ok"] is True
+    _set_immutability_trigger(test_url, main_url, False)
+    try:
+        execute_test_sql(
+            test_url,
+            main_url,
+            "UPDATE demo_documents SET metadata = '{\"score\": 1.5}'::jsonb "
+            "WHERE slug = 'vacancy-001'",
+        )
+    finally:
+        _set_immutability_trigger(test_url, main_url, True)
+
+    check = _check(test_url)
+    assert check["ok"] is False
+    assert check["integrity"] == "mismatch"
+    assert check["actual_digest"] is None
+    assert "actual_digest_uncomputable" in check["problems"]
+    assert "metadata_mismatch:vacancy-001" in check["problems"]
+
+    result = _seed(test_url)
+    assert result["ok"] is False
+    assert result["error"] == "corpus_mismatch"
+    assert result["audit"]["actual_digest"] is None
+    assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM demo_documents") == 45
+
+
+def test_metadata_object_constraint_blocks_array(test_url: str, main_url: str) -> None:
+    assert _seed(test_url)["ok"] is True
+    _set_immutability_trigger(test_url, main_url, False)
+    try:
+        with pytest.raises(SQLAlchemyError) as exc_info:
+            execute_test_sql(
+                test_url,
+                main_url,
+                "UPDATE demo_documents SET metadata = '[]'::jsonb WHERE slug = 'vacancy-control-a'",
+            )
+        assert "ck_demo_documents_metadata_object" in str(exc_info.value)
+    finally:
+        _set_immutability_trigger(test_url, main_url, True)
+
+
+def test_metadata_array_corruption_is_detected(test_url: str, main_url: str) -> None:
+    assert _seed(test_url)["ok"] is True
+    target = next(doc for doc in load_corpus() if doc.slug == "vacancy-control-a-copy")
+    pairs_json = json.dumps([[key, value] for key, value in target.metadata.items()])
+    execute_test_sql(
+        test_url,
+        main_url,
+        "ALTER TABLE demo_documents DROP CONSTRAINT ck_demo_documents_metadata_object",
+    )
+    _set_immutability_trigger(test_url, main_url, False)
+    try:
+        execute_test_sql_params(
+            test_url,
+            main_url,
+            "UPDATE demo_documents SET metadata = CAST(:meta AS jsonb) WHERE slug = :slug",
+            {"meta": pairs_json, "slug": "vacancy-control-a-copy"},
+        )
+        _set_immutability_trigger(test_url, main_url, True)
+        check = _check(test_url)
+        assert check["ok"] is False
+        assert check["integrity"] == "mismatch"
+        assert "metadata_type_invalid:vacancy-control-a-copy" in check["problems"]
+        assert "metadata_mismatch:vacancy-control-a-copy" in check["problems"]
+        result = _seed(test_url)
+        assert result["ok"] is False
+        assert result["error"] == "corpus_mismatch"
+        assert result["inserted"] == 0
+    finally:
+        _set_immutability_trigger(test_url, main_url, True)
+        execute_test_sql(test_url, main_url, "TRUNCATE TABLE demo_documents")
+        execute_test_sql(
+            test_url,
+            main_url,
+            "ALTER TABLE demo_documents ADD CONSTRAINT ck_demo_documents_metadata_object "
+            "CHECK (jsonb_typeof(metadata) = 'object')",
+        )
 
 
 def test_seed_detects_unexpected_row(test_url: str, main_url: str) -> None:

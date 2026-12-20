@@ -41,7 +41,7 @@ class CorpusDocument:
     title: str
     content: str
     content_hash: str
-    metadata: dict[str, Any]
+    metadata: Any
     corpus_revision: str = CORPUS_REVISION
     synthetic: bool = True
     origin: str = "synthetic"
@@ -201,6 +201,8 @@ def audit_corpus(
             problems.append(f"not_normalized:{actual_doc.slug}")
         if content_hash(recomputed_normalized) != actual_doc.content_hash:
             problems.append(f"content_hash_mismatch:{actual_doc.slug}")
+        if not isinstance(actual_doc.metadata, dict):
+            problems.append(f"metadata_type_invalid:{actual_doc.slug}")
         for field in (
             "source_id",
             "slug",
@@ -219,7 +221,13 @@ def audit_corpus(
             if value_actual != value_expected:
                 problems.append(f"{field}_mismatch:{expected_doc.slug}")
 
-    actual_digest = corpus_digest(actual) if actual else None
+    actual_digest: str | None = None
+    if actual:
+        try:
+            actual_digest = corpus_digest(actual)
+        except (TypeError, ValueError):
+            actual_digest = None
+            problems.append("actual_digest_uncomputable")
     if not actual:
         integrity: Literal["ok", "empty", "mismatch"] = "empty"
     elif not problems and not missing and not unexpected and actual_digest == expected_digest:

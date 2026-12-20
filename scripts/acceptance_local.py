@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import socket
 import subprocess
@@ -88,16 +89,47 @@ def _alembic_executable() -> str:
     raise RuntimeError("alembic executable not found")
 
 
-def _reset_main_database(main_url: str, allow_reset: bool) -> dict[str, Any]:
+def _create_acceptance_database(template_url: str) -> dict[str, Any]:
     from tests.support import sync_database_url
 
-    parsed = make_url(main_url)
-    database_name = parsed.database or ""
-    if not re.fullmatch(r"[a-z_][a-z0-9_]*", database_name):
-        raise RuntimeError("Unsafe main database name for reset")
-    if database_name != "scout" or not allow_reset:
-        raise RuntimeError("Refusing to reset main database without --reset-main and name 'scout'")
+    parsed = make_url(template_url)
+    host = parsed.host or ""
+    if host not in {"127.0.0.1", "localhost", "::1"}:
+        raise RuntimeError("Acceptance requires a loopback PostgreSQL host")
     admin_url = parsed.set(database="postgres").render_as_string(hide_password=False)
+    database_name = f"scout_acceptance_{secrets.token_hex(4)}"
+    engine = create_engine(
+        sync_database_url(admin_url),
+        isolation_level="AUTOCOMMIT",
+        poolclass=NullPool,
+    )
+    try:
+        with engine.connect() as connection:
+            server_addr = connection.execute(
+                text("SELECT coalesce(host(inet_server_addr()), 'local')")
+            ).scalar_one()
+            if str(server_addr) not in {"127.0.0.1", "::1", "local"}:
+                raise RuntimeError("Acceptance requires a loopback PostgreSQL server")
+            version = str(connection.execute(text("SELECT version()")).scalar_one())
+            connection.execute(text(f'CREATE DATABASE "{database_name}"'))
+    finally:
+        engine.dispose()
+    temp_url = parsed.set(database=database_name).render_as_string(hide_password=False)
+    return {
+        "admin_url": admin_url,
+        "temp_name": database_name,
+        "main_url": temp_url,
+        "postgres_version": version,
+        "host": host,
+        "port": parsed.port or 5432,
+    }
+
+
+def _drop_acceptance_database(admin_url: str, database_name: str) -> None:
+    from tests.support import sync_database_url
+
+    if not re.fullmatch(r"scout_acceptance_[0-9a-f]{8}", database_name):
+        raise RuntimeError("Refusing to drop a non-acceptance database name")
     engine = create_engine(
         sync_database_url(admin_url),
         isolation_level="AUTOCOMMIT",
@@ -113,11 +145,71 @@ def _reset_main_database(main_url: str, allow_reset: bool) -> dict[str, Any]:
                 {"name": database_name},
             )
             connection.execute(text(f'DROP DATABASE IF EXISTS "{database_name}"'))
-            connection.execute(text(f'CREATE DATABASE "{database_name}"'))
-            version = connection.execute(text("SELECT version()")).scalar_one()
     finally:
         engine.dispose()
-    return {"reset": True, "database": database_name, "postgres_version": str(version)}
+
+
+def _sanitize_config_text(text_value: str) -> str:
+    cleaned: list[str] = []
+    for line in text_value.splitlines():
+        if re.search(
+            r"(?i)(password|secret|token|api[_-]?key)\s*[:=]", line
+        ) and not line.strip().startswith(("image:", "build:")):
+            line = re.sub(
+                r"(?i)((?:password|secret|token|api[_-]?key)\s*[:=]\s*)(.*)$",
+                r"\1***",
+                line,
+            )
+        line = re.sub(r"(?i)(://[^:/@\s]+:)([^@\s]+)(@)", r"\1***\3", line)
+        cleaned.append(line)
+    return "\n".join(cleaned)
+
+
+def _sanitized_endpoint(url: str) -> dict[str, Any]:
+    parsed = make_url(url)
+    return {"host": parsed.host, "port": parsed.port or 5432, "database": parsed.database}
+
+
+def _url_password(url: str) -> str:
+    password = make_url(url).password
+    return str(password) if password else ""
+
+
+def _secret_candidates(main_url: str, test_url: str) -> list[str]:
+    candidates = {_url_password(main_url), _url_password(test_url)}
+    env_password = os.environ.get("POSTGRES_PASSWORD", "")
+    if env_password:
+        candidates.add(env_password)
+    sentinel = os.environ.get("SCOUT_ACCEPTANCE_SENTINEL", "")
+    if sentinel:
+        candidates.add(sentinel)
+    return sorted(value for value in candidates if len(value) >= 6 and value != "scout")
+
+
+def _scan_evidence_for_secrets(
+    evidence_dir: Path,
+    secrets_list: list[str],
+    extra_text: str,
+) -> dict[str, Any]:
+    leaks: list[str] = []
+    scanned_files = 0
+    for path in sorted(evidence_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        scanned_files += 1
+        content = path.read_text(encoding="utf-8", errors="replace")
+        for secret_value in secrets_list:
+            if secret_value in content:
+                leaks.append(f"{path.name}:contains_secret")
+    for secret_value in secrets_list:
+        if secret_value in extra_text:
+            leaks.append("summary_payload:contains_secret")
+    return {
+        "passed": not leaks,
+        "secrets_checked": len(secrets_list),
+        "files_scanned": scanned_files,
+        "leaks": sorted(set(leaks)),
+    }
 
 
 def _start_uvicorn(
@@ -234,14 +326,12 @@ def run_acceptance(args: argparse.Namespace) -> int:
 
     evidence_dir: Path = Path(args.evidence_dir).resolve()
     evidence_dir.mkdir(parents=True, exist_ok=True)
-    main_url = args.main_db_url
     test_url = args.test_db_url
     base_port = _pick_port(args.api_port)
     checks: dict[str, Any] = {}
     summary: dict[str, Any] = {
         "mode": "local-windows-postgres18-uvicorn",
-        "main_database_url": main_url,
-        "test_database_url": test_url,
+        "test_database_endpoint": _sanitized_endpoint(test_url),
         "golden_digest": GOLDEN_DIGEST,
     }
 
@@ -268,57 +358,6 @@ def run_acceptance(args: argparse.Namespace) -> int:
         ),
     }
 
-    reset_info = _reset_main_database(main_url, args.reset_main)
-    environment["postgres"] = reset_info["postgres_version"]
-
-    env_vars = _seed_env(main_url, test_url)
-    alembic = _alembic_executable()
-    migration = _run([alembic, "upgrade", "head"], env_vars)
-    _check(checks, "migration_upgrade_head_exit_zero", migration["returncode"] == 0, migration)
-    _write_json(evidence_dir / "migration.json", {"reset": reset_info, "upgrade": migration})
-
-    docker_info = _run(["docker", "info", "--format", "{{.ServerVersion}}"], os.environ.copy())
-    compose_base = _run(
-        ["docker", "compose", "-f", "compose.yaml", "config"],
-        os.environ.copy(),
-    )
-    compose_dev = _run(
-        ["docker", "compose", "-f", "compose.yaml", "-f", "compose.dev.yaml", "config"],
-        os.environ.copy(),
-    )
-    compose_payload = {
-        "static_config_base_exit": compose_base["returncode"],
-        "static_config_dev_exit": compose_dev["returncode"],
-        "base_config_text": compose_base["stdout"],
-        "dev_config_text": compose_dev["stdout"],
-        "docker_daemon_check": {
-            "returncode": docker_info["returncode"],
-            "stdout": docker_info["stdout"],
-            "stderr_sanitized": "Docker daemon unavailable: Docker Desktop failed to start "
-            "(Virtualization support not detected)",
-        },
-        "container_runtime": "blocked_untested",
-    }
-    _write_json(evidence_dir / "compose.json", compose_payload)
-    _check(
-        checks,
-        "compose_static_config_valid",
-        compose_base["returncode"] == 0 and compose_dev["returncode"] == 0,
-        {"base": compose_base["returncode"], "dev": compose_dev["returncode"]},
-    )
-    _check(
-        checks,
-        "compose_no_db_port_in_base_and_loopback_in_dev",
-        "55432" not in compose_base["stdout"]
-        and 'published: "55432"' in compose_dev["stdout"]
-        and "host_ip: 127.0.0.1" in compose_dev["stdout"],
-        {
-            "base_has_55432": "55432" in compose_base["stdout"],
-            "dev_has_published_55432": 'published: "55432"' in compose_dev["stdout"],
-            "dev_has_loopback_host_ip": "host_ip: 127.0.0.1" in compose_dev["stdout"],
-        },
-    )
-
     demo_process: subprocess.Popen[bytes] | None = None
     demo_handle: Any = None
     delay_process: subprocess.Popen[bytes] | None = None
@@ -338,7 +377,74 @@ def run_acceptance(args: argparse.Namespace) -> int:
         "SENTINEL_ACCEPTANCE_QUESTION_4",
         "SENTINEL_ACCEPTANCE_SPACE_5",
     ]
+    admin_url: str | None = None
+    temp_name: str | None = None
     try:
+        db_info = _create_acceptance_database(args.main_db_url)
+        admin_url = str(db_info["admin_url"])
+        temp_name = str(db_info["temp_name"])
+        main_url = str(db_info["main_url"])
+        environment["postgres"] = str(db_info["postgres_version"])
+        environment["acceptance_database"] = {
+            "kind": "temporary_acceptance_database",
+            "host": db_info["host"],
+            "port": db_info["port"],
+        }
+        env_vars = _seed_env(main_url, test_url)
+        alembic = _alembic_executable()
+        migration = _run([alembic, "upgrade", "head"], env_vars)
+        _check(checks, "migration_upgrade_head_exit_zero", migration["returncode"] == 0, migration)
+        _write_json(
+            evidence_dir / "migration.json",
+            {
+                "acceptance_database": "temporary_database_created_and_dropped",
+                "upgrade": migration,
+            },
+        )
+
+        docker_info = _run(["docker", "info", "--format", "{{.ServerVersion}}"], os.environ.copy())
+        compose_base = _run(
+            ["docker", "compose", "-f", "compose.yaml", "config"],
+            os.environ.copy(),
+        )
+        compose_dev = _run(
+            ["docker", "compose", "-f", "compose.yaml", "-f", "compose.dev.yaml", "config"],
+            os.environ.copy(),
+        )
+        base_config_text = _sanitize_config_text(compose_base["stdout"])
+        dev_config_text = _sanitize_config_text(compose_dev["stdout"])
+        compose_payload = {
+            "static_config_base_exit": compose_base["returncode"],
+            "static_config_dev_exit": compose_dev["returncode"],
+            "base_config_text": base_config_text,
+            "dev_config_text": dev_config_text,
+            "docker_daemon_check": {
+                "returncode": docker_info["returncode"],
+                "stdout": docker_info["stdout"],
+                "stderr_sanitized": "Docker daemon unavailable: Docker Desktop failed to start "
+                "(Virtualization support not detected)",
+            },
+            "container_runtime": "blocked_untested",
+        }
+        _write_json(evidence_dir / "compose.json", compose_payload)
+        _check(
+            checks,
+            "compose_static_config_valid",
+            compose_base["returncode"] == 0 and compose_dev["returncode"] == 0,
+            {"base": compose_base["returncode"], "dev": compose_dev["returncode"]},
+        )
+        _check(
+            checks,
+            "compose_no_db_port_in_base_and_loopback_in_dev",
+            "55432" not in base_config_text
+            and 'published: "55432"' in dev_config_text
+            and "host_ip: 127.0.0.1" in dev_config_text,
+            {
+                "base_has_55432": "55432" in base_config_text,
+                "dev_has_published_55432": 'published: "55432"' in dev_config_text,
+                "dev_has_loopback_host_ip": "host_ip: 127.0.0.1" in dev_config_text,
+            },
+        )
         demo_log = evidence_dir / "demo-uvicorn.log"
         demo_process, demo_handle = _start_uvicorn(
             port=demo_port,
@@ -708,15 +814,27 @@ def run_acceptance(args: argparse.Namespace) -> int:
         _stop_process(live_process, live_handle)
         _stop_process(delay_process, delay_handle)
         _stop_process(demo_process, demo_handle)
+        if admin_url is not None and temp_name is not None:
+            _drop_acceptance_database(admin_url, temp_name)
 
     summary["environment"] = environment
     summary["checks"] = checks
-    summary["all_local_checks_passed"] = all(item["passed"] for item in checks.values())
     summary["compose_runtime"] = "blocked_untested_due_to_docker_virtualization_error"
+    secret_candidates = _secret_candidates(args.main_db_url, test_url)
+    extra_summary_text = json.dumps(summary, ensure_ascii=False, sort_keys=True)
+    secret_report = _scan_evidence_for_secrets(evidence_dir, secret_candidates, extra_summary_text)
+    summary["secret_leak_check"] = secret_report
+    summary["all_local_checks_passed"] = (
+        all(item["passed"] for item in checks.values()) and secret_report["passed"]
+    )
     _write_json(evidence_dir / "summary.json", summary)
     print(
         json.dumps(
-            {"passed": summary["all_local_checks_passed"], "checks": sorted(checks)},
+            {
+                "passed": summary["all_local_checks_passed"],
+                "checks": sorted(checks),
+                "secrets_checked": secret_report["secrets_checked"],
+            },
             ensure_ascii=False,
             indent=2,
         )
@@ -742,7 +860,6 @@ def main() -> int:
             "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout_test",
         ),
     )
-    parser.add_argument("--reset-main", action="store_true")
     return run_acceptance(parser.parse_args())
 
 

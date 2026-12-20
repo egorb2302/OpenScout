@@ -229,11 +229,11 @@ async def pull_demo_source(
     finally:
         tracker.end()
     elapsed_ms = round((time.perf_counter() - started) * 1000, 3)
-    if ack.content_hash != doc.content_hash or not ack.unchanged:
+    if ack.source_id != source_id or ack.content_hash != doc.content_hash or not ack.unchanged:
         raise ApiError(
             500,
             "internal_error",
-            "Source pull acknowledgement did not match the stored document.",
+            "Source pull acknowledgement did not match the requested source.",
             retryable=True,
         )
     return PullOut(
