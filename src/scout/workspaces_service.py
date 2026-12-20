@@ -1,0 +1,868 @@
+from datetime import UTC, datetime
+from typing import Any, cast
+from uuid import UUID, uuid4
+
+from sqlalchemy import and_, case, delete, distinct, func, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from scout.api.schemas import (
+    DedupGroupOut,
+    DedupGroupSourcesOut,
+    DedupOut,
+    DeleteOut,
+    PaginationOut,
+    SourceDetailOut,
+    SourceImportTextRequest,
+    SourceListOut,
+    SourceOut,
+    SourcePatchRequest,
+    VersionCreateRequest,
+    VersionOut,
+    WorkspaceCreateRequest,
+    WorkspaceListOut,
+    WorkspaceOut,
+)
+from scout.corpus.generator import DocumentKind
+from scout.corpus.ids import DEMO_WORKSPACE_ID
+from scout.corpus.text import content_hash as compute_content_hash
+from scout.errors import ApiError
+from scout.limits import DEDUP_PREVIEW_LIMIT
+from scout.models import Content, Source, SourceVersion, Workspace
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _workspace_out(workspace: Workspace) -> WorkspaceOut:
+    return WorkspaceOut(
+        id=workspace.id,
+        title=workspace.title,
+        template=workspace.template,
+        created_at=workspace.created_at,
+        updated_at=workspace.updated_at,
+    )
+
+
+def _version_out(version: SourceVersion) -> VersionOut:
+    metadata: dict[str, Any] = (
+        dict(version.doc_metadata) if isinstance(version.doc_metadata, dict) else {}
+    )
+    return VersionOut(
+        id=version.id,
+        source_id=version.source_id,
+        revision=version.revision,
+        title=version.title,
+        content_hash=version.content_hash,
+        parser_rev=version.parser_rev,
+        metadata=metadata,
+        corpus_revision=version.corpus_revision,
+        synthetic=version.synthetic,
+        origin=version.origin,
+        created_at=version.created_at,
+    )
+
+
+def _source_out(source: Source, current_version: SourceVersion | None) -> SourceOut:
+    kind = cast(DocumentKind, source.kind)
+    return SourceOut(
+        id=source.id,
+        workspace_id=source.workspace_id,
+        kind=kind,
+        title=source.title,
+        source_uri=source.source_uri,
+        slug=source.slug,
+        excluded=source.excluded,
+        archived_at=source.archived_at,
+        deleted_at=source.deleted_at,
+        current_version_id=source.current_version_id,
+        current_version=_version_out(current_version) if current_version is not None else None,
+        created_at=source.created_at,
+        updated_at=source.updated_at,
+    )
+
+
+async def _source_detail(
+    session: AsyncSession,
+    source: Source,
+    versions_limit: int,
+    versions_offset: int,
+) -> SourceDetailOut:
+    current_version: SourceVersion | None = None
+    if source.current_version_id is not None:
+        current_version = await session.get(SourceVersion, source.current_version_id)
+    current_content: str | None = None
+    if current_version is not None and source.deleted_at is None:
+        current_content = (
+            await session.execute(
+                select(Content.normalized_text).where(
+                    Content.workspace_id == source.workspace_id,
+                    Content.content_hash == current_version.content_hash,
+                )
+            )
+        ).scalar_one_or_none()
+    versions_total = int(
+        (
+            await session.execute(
+                select(func.count(SourceVersion.id)).where(
+                    SourceVersion.workspace_id == source.workspace_id,
+                    SourceVersion.source_id == source.id,
+                )
+            )
+        ).scalar_one()
+    )
+    version_rows = (
+        (
+            await session.execute(
+                select(SourceVersion)
+                .where(
+                    SourceVersion.workspace_id == source.workspace_id,
+                    SourceVersion.source_id == source.id,
+                )
+                .order_by(SourceVersion.revision.desc(), SourceVersion.id.desc())
+                .limit(versions_limit)
+                .offset(versions_offset)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    base = _source_out(source, current_version)
+    return SourceDetailOut(
+        **base.model_dump(),
+        current_content=current_content,
+        versions=[_version_out(version) for version in version_rows],
+        versions_total=versions_total,
+    )
+
+
+async def _require_personal_workspace(
+    session: AsyncSession,
+    workspace_id: UUID,
+    owner_id: UUID,
+    *,
+    for_update: bool = False,
+) -> Workspace:
+    statement = select(Workspace).where(
+        Workspace.id == workspace_id,
+        Workspace.owner_id == owner_id,
+        Workspace.id != DEMO_WORKSPACE_ID,
+        Workspace.template != "demo",
+    )
+    if for_update:
+        statement = statement.with_for_update()
+    workspace = (await session.execute(statement)).scalar_one_or_none()
+    if workspace is not None:
+        return workspace
+    existing = await session.get(Workspace, workspace_id)
+    if existing is None or existing.owner_id != owner_id:
+        raise ApiError(404, "workspace_not_found", "Resource not found", retryable=False)
+    raise ApiError(
+        403,
+        "demo_workspace_read_only",
+        "The demo workspace is read-only.",
+        retryable=False,
+    )
+
+
+async def _lock_source_in_workspace(
+    session: AsyncSession,
+    workspace: Workspace,
+    source_id: UUID,
+    owner_id: UUID,
+) -> Source:
+    result = await session.execute(select(Source).where(Source.id == source_id).with_for_update())
+    source = result.scalar_one_or_none()
+    if source is None or source.owner_id != owner_id:
+        raise ApiError(404, "source_not_found", "Resource not found", retryable=False)
+    if source.workspace_id != workspace.id:
+        raise ApiError(
+            403,
+            "source_not_in_workspace",
+            "Source does not belong to this workspace.",
+            retryable=False,
+        )
+    return source
+
+
+async def _upsert_content(
+    session: AsyncSession,
+    workspace_id: UUID,
+    normalized_text: str,
+    content_hash: str,
+    now: datetime,
+) -> None:
+    await session.execute(
+        pg_insert(cast(Any, Content.__table__))
+        .values(
+            workspace_id=workspace_id,
+            content_hash=content_hash,
+            normalized_text=normalized_text,
+            created_at=now,
+        )
+        .on_conflict_do_nothing(index_elements=["workspace_id", "content_hash"])
+    )
+    existing = (
+        await session.execute(
+            select(Content).where(
+                Content.workspace_id == workspace_id,
+                Content.content_hash == content_hash,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is None or existing.normalized_text != normalized_text:
+        raise ApiError(
+            500,
+            "internal_error",
+            "Stored content integrity check failed.",
+            retryable=True,
+        )
+
+
+def _postgres_constraint_name(exc: BaseException) -> str | None:
+    seen: set[int] = set()
+    stack: list[BaseException] = [exc]
+    while stack:
+        current = stack.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        diag = getattr(current, "diag", None)
+        constraint = getattr(diag, "constraint_name", None) or getattr(
+            current, "constraint_name", None
+        )
+        if constraint:
+            return str(constraint)
+        for attribute in ("orig", "__cause__", "__context__"):
+            nested = getattr(current, attribute, None)
+            if isinstance(nested, BaseException):
+                stack.append(nested)
+    return None
+
+
+def _is_revision_constraint_conflict(exc: IntegrityError) -> bool:
+    return _postgres_constraint_name(exc) == "uq_source_versions_source_revision"
+
+
+async def create_workspace(
+    session: AsyncSession,
+    owner_id: UUID,
+    payload: WorkspaceCreateRequest,
+) -> WorkspaceOut:
+    async with session.begin():
+        now = _now()
+        workspace = Workspace(
+            id=uuid4(),
+            owner_id=owner_id,
+            title=payload.title,
+            template=payload.template,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(workspace)
+        await session.flush()
+        return _workspace_out(workspace)
+
+
+async def list_workspaces(
+    session: AsyncSession,
+    owner_id: UUID,
+    limit: int,
+    offset: int,
+) -> WorkspaceListOut:
+    filters = (
+        Workspace.owner_id == owner_id,
+        Workspace.id != DEMO_WORKSPACE_ID,
+        Workspace.template != "demo",
+    )
+    total = int(
+        (await session.execute(select(func.count(Workspace.id)).where(*filters))).scalar_one()
+    )
+    rows = (
+        (
+            await session.execute(
+                select(Workspace)
+                .where(*filters)
+                .order_by(Workspace.created_at.asc(), Workspace.id.asc())
+                .limit(limit)
+                .offset(offset)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return WorkspaceListOut(
+        items=[_workspace_out(row) for row in rows],
+        pagination=PaginationOut(limit=limit, offset=offset, total=total),
+    )
+
+
+async def get_workspace(
+    session: AsyncSession,
+    workspace_id: UUID,
+    owner_id: UUID,
+) -> WorkspaceOut:
+    workspace = await _require_personal_workspace(session, workspace_id, owner_id)
+    return _workspace_out(workspace)
+
+
+async def import_text_source(
+    session: AsyncSession,
+    workspace_id: UUID,
+    owner_id: UUID,
+    payload: SourceImportTextRequest,
+) -> SourceDetailOut:
+    async with session.begin():
+        workspace = await _require_personal_workspace(
+            session, workspace_id, owner_id, for_update=True
+        )
+        now = _now()
+        normalized = payload.normalized_content()
+        digest = compute_content_hash(normalized)
+        await _upsert_content(session, workspace.id, normalized, digest, now)
+        source = Source(
+            id=uuid4(),
+            workspace_id=workspace.id,
+            owner_id=owner_id,
+            kind=payload.kind,
+            title=payload.title,
+            source_uri=payload.source_uri,
+            slug=None,
+            current_version_id=None,
+            excluded=False,
+            archived_at=None,
+            deleted_at=None,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(source)
+        await session.flush()
+        version = SourceVersion(
+            id=uuid4(),
+            workspace_id=workspace.id,
+            source_id=source.id,
+            content_hash=digest,
+            revision=1,
+            title=payload.title,
+            parser_rev="plain-v1",
+            doc_metadata=payload.metadata,
+            corpus_revision=None,
+            synthetic=False,
+            origin="user",
+            created_at=now,
+        )
+        session.add(version)
+        await session.flush()
+        source.current_version_id = version.id
+        source.updated_at = now
+        await session.flush()
+        return await _source_detail(session, source, 50, 0)
+
+
+async def append_source_version(
+    session: AsyncSession,
+    workspace_id: UUID,
+    source_id: UUID,
+    owner_id: UUID,
+    payload: VersionCreateRequest,
+) -> SourceDetailOut:
+    try:
+        async with session.begin():
+            workspace = await _require_personal_workspace(
+                session, workspace_id, owner_id, for_update=True
+            )
+            source = await _lock_source_in_workspace(session, workspace, source_id, owner_id)
+            if source.deleted_at is not None:
+                raise ApiError(404, "source_deleted", "Source has been deleted.", retryable=False)
+            if source.archived_at is not None:
+                raise ApiError(
+                    409,
+                    "source_archived",
+                    "Archived sources cannot receive new versions.",
+                    retryable=False,
+                )
+            now = _now()
+            normalized = payload.normalized_content()
+            digest = compute_content_hash(normalized)
+            await _upsert_content(session, workspace.id, normalized, digest, now)
+            max_revision = int(
+                (
+                    await session.execute(
+                        select(func.coalesce(func.max(SourceVersion.revision), 0)).where(
+                            SourceVersion.workspace_id == workspace.id,
+                            SourceVersion.source_id == source.id,
+                        )
+                    )
+                ).scalar_one()
+            )
+            next_revision = max_revision + 1
+            title = payload.title if payload.title is not None else source.title
+            if title is None:
+                raise ApiError(404, "source_deleted", "Source has been deleted.", retryable=False)
+            version = SourceVersion(
+                id=uuid4(),
+                workspace_id=workspace.id,
+                source_id=source.id,
+                content_hash=digest,
+                revision=next_revision,
+                title=title,
+                parser_rev="plain-v1",
+                doc_metadata={},
+                corpus_revision=None,
+                synthetic=False,
+                origin="user",
+                created_at=now,
+            )
+            session.add(version)
+            await session.flush()
+            source.current_version_id = version.id
+            source.updated_at = now
+            await session.flush()
+            return await _source_detail(session, source, 50, 0)
+    except IntegrityError as exc:
+        if _is_revision_constraint_conflict(exc):
+            raise ApiError(
+                409,
+                "revision_conflict",
+                "Source revision changed concurrently; retry the request.",
+                retryable=True,
+            ) from exc
+        raise
+
+
+async def list_sources(
+    session: AsyncSession,
+    workspace_id: UUID,
+    owner_id: UUID,
+    kind: str | None,
+    include_archived: bool,
+    include_deleted: bool,
+    limit: int,
+    offset: int,
+) -> SourceListOut:
+    workspace = await _require_personal_workspace(session, workspace_id, owner_id)
+    filters: list[Any] = [
+        Source.workspace_id == workspace.id,
+        Source.owner_id == owner_id,
+    ]
+    if kind is not None:
+        filters.append(Source.kind == kind)
+    if not include_archived:
+        filters.append(Source.archived_at.is_(None))
+    if not include_deleted:
+        filters.append(Source.deleted_at.is_(None))
+    total = int((await session.execute(select(func.count(Source.id)).where(*filters))).scalar_one())
+    rows = (
+        (
+            await session.execute(
+                select(Source)
+                .where(*filters)
+                .order_by(Source.created_at.desc(), Source.id.asc())
+                .limit(limit)
+                .offset(offset)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    version_ids = [row.current_version_id for row in rows if row.current_version_id is not None]
+    versions_by_id: dict[UUID, SourceVersion] = {}
+    if version_ids:
+        version_rows = (
+            (
+                await session.execute(
+                    select(SourceVersion).where(
+                        SourceVersion.workspace_id == workspace.id,
+                        SourceVersion.id.in_(version_ids),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        versions_by_id = {version.id: version for version in version_rows}
+    items = [
+        _source_out(
+            row,
+            versions_by_id.get(row.current_version_id) if row.current_version_id else None,
+        )
+        for row in rows
+    ]
+    return SourceListOut(
+        items=items,
+        pagination=PaginationOut(limit=limit, offset=offset, total=total),
+    )
+
+
+async def get_source_detail(
+    session: AsyncSession,
+    workspace_id: UUID,
+    source_id: UUID,
+    owner_id: UUID,
+    versions_limit: int,
+    versions_offset: int,
+) -> SourceDetailOut:
+    workspace = await _require_personal_workspace(session, workspace_id, owner_id)
+    source = await session.get(Source, source_id)
+    if source is None or source.owner_id != owner_id:
+        raise ApiError(404, "source_not_found", "Resource not found", retryable=False)
+    if source.workspace_id != workspace.id:
+        raise ApiError(
+            403,
+            "source_not_in_workspace",
+            "Source does not belong to this workspace.",
+            retryable=False,
+        )
+    if source.deleted_at is not None:
+        raise ApiError(404, "source_deleted", "Source has been deleted.", retryable=False)
+    return await _source_detail(session, source, versions_limit, versions_offset)
+
+
+async def patch_source(
+    session: AsyncSession,
+    workspace_id: UUID,
+    source_id: UUID,
+    owner_id: UUID,
+    payload: SourcePatchRequest,
+) -> SourceDetailOut:
+    async with session.begin():
+        workspace = await _require_personal_workspace(
+            session, workspace_id, owner_id, for_update=True
+        )
+        source = await _lock_source_in_workspace(session, workspace, source_id, owner_id)
+        if source.deleted_at is not None:
+            raise ApiError(404, "source_deleted", "Source has been deleted.", retryable=False)
+        fields = payload.model_fields_set
+        now = _now()
+        if "title" in fields and payload.title is not None:
+            source.title = payload.title
+        if "source_uri" in fields:
+            source.source_uri = payload.source_uri
+        if "excluded" in fields and payload.excluded is not None:
+            source.excluded = payload.excluded
+        if "archived" in fields and payload.archived is not None:
+            if payload.archived:
+                if source.archived_at is None:
+                    source.archived_at = now
+            else:
+                source.archived_at = None
+        source.updated_at = now
+        await session.flush()
+        return await _source_detail(session, source, 50, 0)
+
+
+async def _purge_source(
+    session: AsyncSession,
+    workspace: Workspace,
+    source: Source,
+) -> DeleteOut:
+    if source.deleted_at is not None:
+        return DeleteOut(
+            source_id=source.id,
+            deleted_at=source.deleted_at,
+            already_deleted=True,
+            purged_versions=0,
+            purged_contents=0,
+        )
+    now = _now()
+    candidate_hashes = sorted(
+        {
+            str(value)
+            for value in (
+                await session.execute(
+                    select(SourceVersion.content_hash).where(
+                        SourceVersion.workspace_id == source.workspace_id,
+                        SourceVersion.source_id == source.id,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        }
+    )
+    source.deleted_at = now
+    source.excluded = True
+    source.current_version_id = None
+    source.archived_at = None
+    source.title = None
+    source.source_uri = None
+    source.slug = None
+    source.updated_at = now
+    await session.flush()
+
+    await session.execute(
+        text("SELECT set_config('scout.cleanup_source_id', :value, true)"),
+        {"value": str(source.id)},
+    )
+    await session.execute(text("SELECT set_config('scout.allow_version_delete', 'on', true)"))
+    version_delete = await session.execute(
+        delete(SourceVersion).where(
+            SourceVersion.workspace_id == source.workspace_id,
+            SourceVersion.source_id == source.id,
+        )
+    )
+    purged_versions = int(getattr(version_delete, "rowcount", 0) or 0)
+    await session.execute(text("SELECT set_config('scout.allow_version_delete', 'off', true)"))
+    await session.execute(text("SELECT set_config('scout.cleanup_source_id', '', true)"))
+
+    purged_contents = 0
+    if candidate_hashes:
+        content_rows = (
+            (
+                await session.execute(
+                    select(Content)
+                    .where(
+                        Content.workspace_id == source.workspace_id,
+                        Content.content_hash.in_(candidate_hashes),
+                    )
+                    .order_by(Content.content_hash.asc())
+                    .with_for_update()
+                )
+            )
+            .scalars()
+            .all()
+        )
+        await session.execute(text("SELECT set_config('scout.allow_content_delete', 'on', true)"))
+        for content in content_rows:
+            remaining = (
+                await session.execute(
+                    select(SourceVersion.id)
+                    .where(
+                        SourceVersion.workspace_id == source.workspace_id,
+                        SourceVersion.content_hash == content.content_hash,
+                    )
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            if remaining is None:
+                delete_result = await session.execute(
+                    delete(Content).where(
+                        Content.workspace_id == source.workspace_id,
+                        Content.content_hash == content.content_hash,
+                    )
+                )
+                purged_contents += int(getattr(delete_result, "rowcount", 0) or 0)
+        await session.execute(text("SELECT set_config('scout.allow_content_delete', 'off', true)"))
+    return DeleteOut(
+        source_id=source.id,
+        deleted_at=now,
+        already_deleted=False,
+        purged_versions=purged_versions,
+        purged_contents=purged_contents,
+    )
+
+
+async def delete_source_in_space(
+    session: AsyncSession,
+    workspace_id: UUID,
+    source_id: UUID,
+    owner_id: UUID,
+) -> DeleteOut:
+    async with session.begin():
+        workspace = await _require_personal_workspace(
+            session, workspace_id, owner_id, for_update=True
+        )
+        source = await _lock_source_in_workspace(session, workspace, source_id, owner_id)
+        return await _purge_source(session, workspace, source)
+
+
+async def delete_source_global(
+    session: AsyncSession,
+    source_id: UUID,
+    owner_id: UUID,
+) -> DeleteOut:
+    async with session.begin():
+        preview = await session.get(Source, source_id)
+        if preview is None or preview.owner_id != owner_id:
+            raise ApiError(404, "source_not_found", "Resource not found", retryable=False)
+        workspace = await _require_personal_workspace(
+            session, preview.workspace_id, owner_id, for_update=True
+        )
+        result = await session.execute(
+            select(Source).where(Source.id == source_id).with_for_update()
+        )
+        source = result.scalar_one_or_none()
+        if source is None or source.owner_id != owner_id or source.workspace_id != workspace.id:
+            raise ApiError(404, "source_not_found", "Resource not found", retryable=False)
+        return await _purge_source(session, workspace, source)
+
+
+def _allowed_source_filters(workspace_id: UUID, owner_id: UUID) -> tuple[Any, ...]:
+    return (
+        Source.workspace_id == workspace_id,
+        Source.owner_id == owner_id,
+        Source.workspace_id != DEMO_WORKSPACE_ID,
+        Source.deleted_at.is_(None),
+        Source.archived_at.is_(None),
+        Source.excluded.is_(False),
+    )
+
+
+def _current_version_join() -> Any:
+    return and_(
+        SourceVersion.id == Source.current_version_id,
+        SourceVersion.source_id == Source.id,
+        SourceVersion.workspace_id == Source.workspace_id,
+    )
+
+
+async def get_dedup(
+    session: AsyncSession,
+    workspace_id: UUID,
+    owner_id: UUID,
+    groups_limit: int,
+    groups_offset: int,
+) -> DedupOut:
+    workspace = await _require_personal_workspace(session, workspace_id, owner_id)
+    filters = _allowed_source_filters(workspace.id, owner_id)
+    join_condition = _current_version_join()
+    aggregate = (
+        await session.execute(
+            select(
+                func.count(Source.id),
+                func.count(SourceVersion.id),
+                func.count(distinct(SourceVersion.content_hash)),
+                func.count(
+                    distinct(
+                        case(
+                            (Source.kind == "vacancy", SourceVersion.content_hash),
+                            else_=None,
+                        )
+                    )
+                ),
+            )
+            .select_from(Source)
+            .join(SourceVersion, join_condition)
+            .where(*filters)
+        )
+    ).one()
+    grouped_filters = (
+        Source.workspace_id == workspace.id,
+        Source.owner_id == owner_id,
+        Source.workspace_id != DEMO_WORKSPACE_ID,
+        Source.deleted_at.is_(None),
+        Source.archived_at.is_(None),
+        Source.excluded.is_(False),
+    )
+    grouped_subquery = (
+        select(Source.kind, SourceVersion.content_hash)
+        .select_from(Source)
+        .join(SourceVersion, join_condition)
+        .where(*grouped_filters)
+        .group_by(Source.kind, SourceVersion.content_hash)
+        .having(func.count(Source.id) > 1)
+        .subquery()
+    )
+    total_groups = int(
+        (await session.execute(select(func.count()).select_from(grouped_subquery))).scalar_one()
+    )
+    group_rows = (
+        await session.execute(
+            select(
+                Source.kind,
+                SourceVersion.content_hash,
+                func.count(Source.id),
+            )
+            .select_from(Source)
+            .join(SourceVersion, join_condition)
+            .where(*grouped_filters)
+            .group_by(Source.kind, SourceVersion.content_hash)
+            .having(func.count(Source.id) > 1)
+            .order_by(Source.kind.asc(), SourceVersion.content_hash.asc())
+            .limit(groups_limit)
+            .offset(groups_offset)
+        )
+    ).all()
+    duplicate_groups: list[DedupGroupOut] = []
+    for kind, content_hash_value, source_count in group_rows:
+        preview_rows = (
+            await session.execute(
+                select(Source.id)
+                .select_from(Source)
+                .join(SourceVersion, join_condition)
+                .where(
+                    *grouped_filters,
+                    Source.kind == kind,
+                    SourceVersion.content_hash == content_hash_value,
+                )
+                .order_by(Source.id.asc())
+                .limit(DEDUP_PREVIEW_LIMIT + 1)
+            )
+        ).all()
+        preview_ids = [row[0] for row in preview_rows]
+        truncated = len(preview_ids) > DEDUP_PREVIEW_LIMIT
+        duplicate_groups.append(
+            DedupGroupOut(
+                kind=cast(DocumentKind, kind),
+                content_hash=str(content_hash_value),
+                source_count=int(source_count),
+                source_ids=preview_ids[:DEDUP_PREVIEW_LIMIT],
+                source_ids_truncated=truncated,
+            )
+        )
+    return DedupOut(
+        workspace_id=workspace.id,
+        active_sources=int(aggregate[0] or 0),
+        active_versions=int(aggregate[1] or 0),
+        unique_allowed_content_hashes=int(aggregate[2] or 0),
+        unique_allowed_vacancy_contents=int(aggregate[3] or 0),
+        duplicate_groups_total=total_groups,
+        duplicate_groups=duplicate_groups,
+        pagination=PaginationOut(limit=groups_limit, offset=groups_offset, total=total_groups),
+    )
+
+
+async def get_dedup_group_sources(
+    session: AsyncSession,
+    workspace_id: UUID,
+    owner_id: UUID,
+    kind: str,
+    content_hash_value: str,
+    limit: int,
+    offset: int,
+) -> DedupGroupSourcesOut:
+    workspace = await _require_personal_workspace(session, workspace_id, owner_id)
+    filters = _allowed_source_filters(workspace.id, owner_id)
+    join_condition = _current_version_join()
+    group_filters = (
+        *filters,
+        Source.kind == kind,
+        SourceVersion.content_hash == content_hash_value,
+    )
+    total = int(
+        (
+            await session.execute(
+                select(func.count(Source.id))
+                .select_from(Source)
+                .join(SourceVersion, join_condition)
+                .where(*group_filters)
+            )
+        ).scalar_one()
+    )
+    if total < 2:
+        raise ApiError(
+            404,
+            "dedup_group_not_found",
+            "Duplicate group not found.",
+            retryable=False,
+        )
+    rows = (
+        await session.execute(
+            select(Source.id)
+            .select_from(Source)
+            .join(SourceVersion, join_condition)
+            .where(*group_filters)
+            .order_by(Source.id.asc())
+            .limit(limit)
+            .offset(offset)
+        )
+    ).all()
+    return DedupGroupSourcesOut(
+        kind=cast(DocumentKind, kind),
+        content_hash=content_hash_value,
+        total=total,
+        items=[row[0] for row in rows],
+        pagination=PaginationOut(limit=limit, offset=offset, total=total),
+    )

@@ -1,13 +1,16 @@
+import json
 import shutil
 import socket
 import time
 from pathlib import Path
+from uuid import uuid4
 
 import httpx
 import pytest
 from sqlalchemy.engine import make_url
 
 from scout.api.main import create_app
+from scout.corpus.generator import load_corpus
 from scout.readiness import DEFAULT_ALEMBIC_SCRIPT_LOCATION
 from scout.seed import check_database, seed_database
 from tests.support import (
@@ -15,13 +18,42 @@ from tests.support import (
     LocalTcpProxy,
     asgi_client,
     execute_test_sql,
+    execute_test_sql_many,
     fetch_test_scalar,
     make_settings,
     run_alembic,
 )
 
-HEAD = "0002_s01_metadata_object"
+HEAD = "0003_s02_workspaces_versions"
 GOLDEN_DIGEST = "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8"
+
+
+def _insert_legacy_corpus(test_url: str, main_url: str) -> None:
+    docs = load_corpus()
+    params = [
+        {
+            "id": str(doc.id),
+            "source_id": str(doc.source_id),
+            "slug": doc.slug,
+            "kind": doc.kind,
+            "revision": doc.revision,
+            "title": doc.title,
+            "content": doc.content,
+            "content_hash": doc.content_hash,
+            "metadata": json.dumps(doc.metadata, ensure_ascii=False),
+            "corpus_revision": doc.corpus_revision,
+        }
+        for doc in docs
+    ]
+    execute_test_sql_many(
+        test_url,
+        main_url,
+        "INSERT INTO demo_documents (id, source_id, slug, kind, revision, title, content, "
+        "content_hash, metadata, corpus_revision, synthetic, origin) VALUES "
+        "(CAST(:id AS uuid), CAST(:source_id AS uuid), :slug, :kind, :revision, :title, "
+        ":content, :content_hash, CAST(:metadata AS jsonb), :corpus_revision, true, 'synthetic')",
+        params,
+    )
 
 
 def _unused_port() -> int:
@@ -218,9 +250,13 @@ async def test_two_revision_chain_behind_then_ready(
         ALEMBIC_SCRIPT_LOCATION / "versions" / "0002_s01_metadata_object.py",
         versions_dir / "0002_s01_metadata_object.py",
     )
-    (versions_dir / "0003_test_head.py").write_text(
-        'revision = "0003_test_head"\n'
-        'down_revision = "0002_s01_metadata_object"\n'
+    shutil.copy(
+        ALEMBIC_SCRIPT_LOCATION / "versions" / "0003_s02_workspaces_versions.py",
+        versions_dir / "0003_s02_workspaces_versions.py",
+    )
+    (versions_dir / "0004_test_head.py").write_text(
+        'revision = "0004_test_head"\n'
+        'down_revision = "0003_s02_workspaces_versions"\n'
         "branch_labels = None\n"
         "depends_on = None\n\n"
         "def upgrade() -> None:\n"
@@ -242,7 +278,7 @@ async def test_two_revision_chain_behind_then_ready(
             run_alembic(test_url, "upgrade", "head", script_location=scripts_dir)
             assert fetch_test_scalar(
                 test_url, main_url, "SELECT version_num FROM alembic_version"
-            ) == ("0003_test_head")
+            ) == ("0004_test_head")
             current = await client.get("/api/v1/health/ready")
             assert current.status_code == 200
             assert current.json()["checks"] == {"database": "ok", "migrations": "ok"}
@@ -269,12 +305,18 @@ async def test_two_revision_chain_behind_then_ready(
 async def test_upgrade_downgrade_upgrade_cycle(test_url: str, main_url: str) -> None:
     run_alembic(test_url, "downgrade", "base")
     try:
-        exists = fetch_test_scalar(
+        demo_table = fetch_test_scalar(
             test_url,
             main_url,
             "SELECT to_regclass('public.demo_documents') IS NOT NULL",
         )
-        assert exists is False
+        workspaces_table = fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT to_regclass('public.workspaces') IS NOT NULL",
+        )
+        assert demo_table is False
+        assert workspaces_table is False
     finally:
         run_alembic(test_url, "upgrade", "head")
     assert (
@@ -282,6 +324,14 @@ async def test_upgrade_downgrade_upgrade_cycle(test_url: str, main_url: str) -> 
             test_url,
             main_url,
             "SELECT to_regclass('public.demo_documents') IS NOT NULL",
+        )
+        is False
+    )
+    assert (
+        fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT to_regclass('public.workspaces') IS NOT NULL",
         )
         is True
     )
@@ -305,42 +355,78 @@ def _metadata_constraint_exists(test_url: str, main_url: str) -> bool:
 
 
 @pytest.mark.asyncio
-async def test_upgrade_from_0001_schema_preserves_corpus_and_adds_constraint(
+async def test_upgrade_from_0002_legacy_corpus_is_preserved(
+    test_url: str,
+    main_url: str,
+) -> None:
+    run_alembic(test_url, "downgrade", "base")
+    try:
+        run_alembic(test_url, "upgrade", "0002_s01_metadata_object")
+        _insert_legacy_corpus(test_url, main_url)
+        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM demo_documents") == 45
+        run_alembic(test_url, "upgrade", "head")
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+        )
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT to_regclass('public.demo_documents') IS NOT NULL",
+            )
+            is False
+        )
+        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM source_versions") == 45
+        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM sources") == 40
+        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM contents") == 44
+        shared_hashes = fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT count(DISTINCT v.content_hash) FROM source_versions v "
+            "JOIN sources s ON s.id = v.source_id WHERE s.slug IN "
+            "('vacancy-control-a', 'vacancy-control-a-copy')",
+        )
+        assert shared_hashes == 1
+        after = await check_database(test_url)
+        assert after["ok"] is True
+        assert after["integrity"] == "ok"
+        assert after["actual_digest"] == GOLDEN_DIGEST
+        seed_result = await seed_database(test_url)
+        assert seed_result["ok"] is True
+        assert seed_result["inserted"] == 0
+        assert seed_result["unchanged"] == 45
+        app = create_app(settings=make_settings(test_url))
+        async with asgi_client(app) as client:
+            ready = await client.get("/api/v1/health/ready")
+            assert ready.status_code == 200
+            assert ready.json()["checks"] == {"database": "ok", "migrations": "ok"}
+    finally:
+        run_alembic(test_url, "upgrade", "head")
+
+
+@pytest.mark.asyncio
+async def test_upgrade_0002_adds_constraint_and_0003_creates_empty_demo_workspace(
     test_url: str,
     main_url: str,
 ) -> None:
     run_alembic(test_url, "downgrade", "base")
     try:
         run_alembic(test_url, "upgrade", "0001_s01_scaffold")
+        assert _metadata_constraint_exists(test_url, main_url) is False
+        run_alembic(test_url, "upgrade", "0002_s01_metadata_object")
+        assert _metadata_constraint_exists(test_url, main_url) is True
         assert (
             fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version")
-            == "0001_s01_scaffold"
+            == "0002_s01_metadata_object"
         )
-        assert _metadata_constraint_exists(test_url, main_url) is False
-
-        seed_result = await seed_database(test_url)
-        assert seed_result["ok"] is True
-        assert seed_result["inserted"] == 45
-        before = await check_database(test_url)
-        assert before["ok"] is True
-        assert before["integrity"] == "ok"
-
         run_alembic(test_url, "upgrade", "head")
         assert (
             fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
         )
-        assert _metadata_constraint_exists(test_url, main_url) is True
-        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM demo_documents") == 45
-        after = await check_database(test_url)
-        assert after["ok"] is True
-        assert after["integrity"] == "ok"
-        assert after["actual_digest"] == GOLDEN_DIGEST
-
-        app = create_app(settings=make_settings(test_url))
-        async with asgi_client(app) as client:
-            ready = await client.get("/api/v1/health/ready")
-            assert ready.status_code == 200
-            assert ready.json()["checks"] == {"database": "ok", "migrations": "ok"}
+        check = await check_database(test_url)
+        assert check["ok"] is False
+        assert check["integrity"] == "empty"
+        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM workspaces") == 1
     finally:
         run_alembic(test_url, "upgrade", "head")
 
@@ -363,9 +449,164 @@ async def test_upgrade_0002_idempotent_when_constraint_already_exists(
         assert (
             fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
         )
-        assert _metadata_constraint_exists(test_url, main_url) is True
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT to_regclass('public.workspaces') IS NOT NULL",
+            )
+            is True
+        )
     finally:
         run_alembic(test_url, "upgrade", "head")
+
+
+@pytest.mark.asyncio
+async def test_migration_0003_rejects_corrupted_legacy_corpus(
+    test_url: str,
+    main_url: str,
+) -> None:
+    run_alembic(test_url, "downgrade", "base")
+    try:
+        run_alembic(test_url, "upgrade", "0002_s01_metadata_object")
+        _insert_legacy_corpus(test_url, main_url)
+        execute_test_sql(
+            test_url,
+            main_url,
+            "ALTER TABLE demo_documents DISABLE TRIGGER USER",
+        )
+        execute_test_sql(
+            test_url,
+            main_url,
+            "UPDATE demo_documents SET content = content || ' tampered' WHERE slug = 'vacancy-001'",
+        )
+        execute_test_sql(
+            test_url,
+            main_url,
+            "ALTER TABLE demo_documents ENABLE TRIGGER USER",
+        )
+        with pytest.raises(RuntimeError):
+            run_alembic(test_url, "upgrade", "head")
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version")
+            == "0002_s01_metadata_object"
+        )
+        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM demo_documents") == 45
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT to_regclass('public.workspaces') IS NOT NULL",
+            )
+            is False
+        )
+    finally:
+        if fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT to_regclass('public.demo_documents') IS NOT NULL",
+        ):
+            execute_test_sql(test_url, main_url, "TRUNCATE TABLE demo_documents")
+        run_alembic(test_url, "upgrade", "head")
+
+
+@pytest.mark.asyncio
+async def test_migration_0003_mid_transfer_failure_rolls_back(
+    test_url: str,
+    main_url: str,
+    tmp_path: Path,
+) -> None:
+    scripts_dir = tmp_path / "migrations"
+    versions_dir = scripts_dir / "versions"
+    versions_dir.mkdir(parents=True)
+    shutil.copy(ALEMBIC_SCRIPT_LOCATION / "env.py", scripts_dir / "env.py")
+    for name in ("0001_s01_scaffold.py", "0002_s01_metadata_object.py"):
+        shutil.copy(ALEMBIC_SCRIPT_LOCATION / "versions" / name, versions_dir / name)
+    migration_text = (
+        ALEMBIC_SCRIPT_LOCATION / "versions" / "0003_s02_workspaces_versions.py"
+    ).read_text(encoding="utf-8")
+    marker = (
+        '    op.execute("DROP TRIGGER IF EXISTS trg_demo_documents_immutable ON demo_documents")'
+    )
+    assert marker in migration_text
+    broken = migration_text.replace(
+        marker,
+        '    raise RuntimeError("simulated mid-transfer failure")\n' + marker,
+        1,
+    )
+    (versions_dir / "0003_s02_workspaces_versions.py").write_text(broken, encoding="utf-8")
+    run_alembic(test_url, "downgrade", "base")
+    try:
+        run_alembic(test_url, "upgrade", "0002_s01_metadata_object")
+        _insert_legacy_corpus(test_url, main_url)
+        with pytest.raises(RuntimeError):
+            run_alembic(test_url, "upgrade", "head", script_location=scripts_dir)
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version")
+            == "0002_s01_metadata_object"
+        )
+        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM demo_documents") == 45
+        for table in ("workspaces", "contents", "sources", "source_versions"):
+            assert (
+                fetch_test_scalar(
+                    test_url,
+                    main_url,
+                    f"SELECT to_regclass('public.{table}') IS NOT NULL",
+                )
+                is False
+            )
+    finally:
+        run_alembic(test_url, "upgrade", "head")
+
+
+@pytest.mark.asyncio
+async def test_migration_0003_downgrade_refuses_personal_and_restores_demo(
+    test_url: str,
+    main_url: str,
+) -> None:
+    seed_result = await seed_database(test_url)
+    assert seed_result["ok"] is True
+    personal_id = str(uuid4())
+    execute_test_sql(
+        test_url,
+        main_url,
+        f"INSERT INTO workspaces (id, owner_id, title, template) "
+        f"VALUES ('{personal_id}', 'b3f0a1c2-4d5e-4f60-8a7b-9c0d1e2f3a4b', 'Personal', 'custom')",
+    )
+    with pytest.raises(RuntimeError):
+        run_alembic(test_url, "downgrade", "0002_s01_metadata_object")
+    assert fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+    assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM source_versions") == 45
+    assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM workspaces") == 2
+    execute_test_sql(test_url, main_url, f"DELETE FROM workspaces WHERE id = '{personal_id}'")
+    run_alembic(test_url, "downgrade", "0002_s01_metadata_object")
+    assert (
+        fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version")
+        == "0002_s01_metadata_object"
+    )
+    assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM demo_documents") == 45
+    assert (
+        fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT to_regclass('public.workspaces') IS NOT NULL",
+        )
+        is False
+    )
+    assert _metadata_constraint_exists(test_url, main_url) is True
+    trigger_count = fetch_test_scalar(
+        test_url,
+        main_url,
+        "SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_demo_documents_immutable' "
+        "AND tgrelid = 'demo_documents'::regclass AND NOT tgisinternal",
+    )
+    assert trigger_count == 1
+    run_alembic(test_url, "upgrade", "head")
+    assert fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+    assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM source_versions") == 45
+    check = await check_database(test_url)
+    assert check["ok"] is True
+    assert check["actual_digest"] == GOLDEN_DIGEST
 
 
 @pytest.mark.asyncio

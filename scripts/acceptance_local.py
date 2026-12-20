@@ -1,5 +1,6 @@
 import argparse
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -163,11 +164,20 @@ def _create_acceptance_database(template_url: str) -> dict[str, Any]:
                 admin_db = str(connection.execute(text("SELECT current_database()")).scalar_one())
                 if admin_db != "postgres":
                     raise RuntimeError("Acceptance admin connection is not the postgres database")
-                server_addr = connection.execute(
-                    text("SELECT coalesce(host(inet_server_addr()), 'local')")
-                ).scalar_one()
-                if str(server_addr) not in {"127.0.0.1", "::1", "local"}:
-                    raise RuntimeError("Acceptance requires a loopback PostgreSQL server")
+                server_addr = str(
+                    connection.execute(
+                        text("SELECT coalesce(host(inet_server_addr()), 'local')")
+                    ).scalar_one()
+                ).strip()
+                if server_addr != "local":
+                    try:
+                        address = ipaddress.ip_address(server_addr)
+                    except ValueError as exc:
+                        raise RuntimeError(
+                            "Acceptance requires a local loopback PostgreSQL server"
+                        ) from exc
+                    if not (address.is_loopback or address.is_private):
+                        raise RuntimeError("Acceptance requires a local loopback PostgreSQL server")
                 version = str(connection.execute(text("SELECT version()")).scalar_one())
                 connection.execute(text(f'CREATE DATABASE "{database_name}"'))
                 created = True

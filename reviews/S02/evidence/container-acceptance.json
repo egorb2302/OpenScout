@@ -1,0 +1,1519 @@
+{
+  "all_passed": true,
+  "checks": {
+    "clean_start_empty_corpus": {
+      "detail": null,
+      "passed": true
+    },
+    "container_delayed_source_responsive": {
+      "detail": {
+        "active_meta_sample_count": 41,
+        "active_sample_count": 82,
+        "detection_offset_ms": 57.292,
+        "max_active_probe_duration_ms": 59.352,
+        "max_active_sample_end_ms": 2018.053,
+        "min_active_sample_start_ms": 40.257,
+        "pull_completed_offset_ms": 2035.198,
+        "pull_start_offset_ms": 0.0
+      },
+      "passed": true
+    },
+    "container_demo_fixture_and_corpus": {
+      "detail": null,
+      "passed": true
+    },
+    "container_live_mode_explicitly_unavailable": {
+      "detail": null,
+      "passed": true
+    },
+    "container_logs_content_free": {
+      "detail": {
+        "has_access_log": false,
+        "has_document_content": false,
+        "has_sentinel": false,
+        "has_structured_request_log": true,
+        "log_bytes": 819,
+        "sentinel_status": 422
+      },
+      "passed": true
+    },
+    "container_seed_twice_same_corpus": {
+      "detail": {
+        "counts": {
+          "by_kind": {
+            "course": 1,
+            "note": 10,
+            "project": 3,
+            "resume": 1,
+            "vacancy": 30
+          },
+          "content_hashes": 44,
+          "sources": 40,
+          "total": 45
+        },
+        "digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8"
+      },
+      "passed": true
+    },
+    "containers_healthy_and_migration_completed": {
+      "detail": {
+        "migrate_exit_code": 0,
+        "startup": {
+          "api_health": "healthy",
+          "db_health": "healthy",
+          "ready": {
+            "body": {
+              "checks": {
+                "database": "ok",
+                "migrations": "ok"
+              },
+              "mode": "demo",
+              "status": "ready"
+            },
+            "request_id": "aac7346ba73047333a199e08114671c9",
+            "status": 200
+          }
+        }
+      },
+      "passed": true
+    },
+    "persisted_volume_restart_keeps_corpus": {
+      "detail": null,
+      "passed": true
+    }
+  },
+  "cleanup": {
+    "command": [
+      "docker",
+      "compose",
+      "-p",
+      "scout_s02_acceptance_578d13",
+      "-f",
+      "compose.yaml",
+      "-f",
+      "compose.dev.yaml",
+      "down",
+      "-v",
+      "--remove-orphans"
+    ],
+    "project": "scout_s02_acceptance_578d13",
+    "returncode": 0
+  },
+  "docker": {
+    "compose": "Docker Compose version v5.5.0",
+    "server": "29.7.2 OS=linux",
+    "version": "Docker version 29.7.2, build a7dcaa6"
+  },
+  "failed_checks": [],
+  "finished_at": "2026-12-20T22:13:24.445694Z",
+  "ports": {
+    "api": 8097,
+    "db": 55532
+  },
+  "project": "scout_s02_acceptance_578d13",
+  "scope": "isolated Compose project; default project untouched",
+  "secret_leak_check": {
+    "checked_generated_password": true,
+    "passed": true
+  },
+  "started_at": "2026-12-20T22:11:44.740438Z",
+  "steps": {
+    "clean_start": {
+      "ask": {
+        "body": {
+          "code": "demo_corpus_unavailable",
+          "message": "Demo corpus is unavailable or does not match the recorded answer.",
+          "request_id": "b3a0cdd4166b93e9ec8db4cd6aa50621",
+          "retryable": false
+        },
+        "request_id": "b3a0cdd4166b93e9ec8db4cd6aa50621",
+        "status": 409
+      },
+      "live": {
+        "body": {
+          "mode": "demo",
+          "status": "live"
+        },
+        "request_id": "fdac551cd507db0c11a79132b4db6f9f",
+        "status": 200
+      },
+      "meta": {
+        "body": {
+          "corpus": {
+            "actual_digest": null,
+            "corpus_revision": "s01-v1",
+            "counts": {
+              "by_kind": {
+                "course": 0,
+                "note": 0,
+                "project": 0,
+                "resume": 0,
+                "vacancy": 0
+              },
+              "content_hashes": 0,
+              "sources": 0,
+              "total": 0
+            },
+            "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "integrity": "empty",
+            "origin": "synthetic",
+            "seeded": false,
+            "synthetic": true
+          },
+          "corpus_revision": "s01-v1",
+          "demo_available": true,
+          "live_available": false,
+          "mode": "demo",
+          "model_available": false,
+          "runtime": {
+            "active_demo_pulls": 0,
+            "pull_started_count": 0
+          },
+          "spec_revision": "0.1"
+        },
+        "request_id": "3fbc9be4744b7ef3b1ffd504ebc68f56",
+        "status": 200
+      }
+    },
+    "delayed_source": {
+      "detection_offset_ms": 57.292,
+      "failure_reasons": [],
+      "max_detection_ms": 500.0,
+      "max_probe_ms": 500.0,
+      "min_coverage_offset_ms": 1500.0,
+      "passed": true,
+      "pull": {
+        "body": {
+          "content_hash": "36a9e37ba0f5f71ee139efc43796178d6147c1f7047a237601f314375c8e6047",
+          "corpus_revision": "s01-v1",
+          "delay_ms": 2000,
+          "elapsed_ms": 2000.955,
+          "origin": "synthetic",
+          "revision": 2,
+          "source_id": "2dec6617-1715-5b08-b713-b0203b0fd30e",
+          "synthetic": true,
+          "unchanged": true,
+          "version_id": "e047d1fa-a1b9-59d4-9379-92009cb09b0e"
+        },
+        "completed_offset_ms": 2035.198,
+        "elapsed_ms": 2023.122,
+        "error": null,
+        "start_offset_ms": 12.077,
+        "status": 200
+      },
+      "samples": [
+        {
+          "active_demo_pulls": 0,
+          "active_window": false,
+          "duration_ms": 18.975,
+          "end_offset_ms": 19.634,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 0,
+          "start_offset_ms": 0.659,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 17.036,
+          "end_offset_ms": 57.292,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 40.257,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 3.782,
+          "end_offset_ms": 61.119,
+          "error": null,
+          "kind": "live",
+          "path": "/api/v1/health/live",
+          "start_offset_ms": 57.337,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 15.864,
+          "end_offset_ms": 97.13,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 81.267,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 11.72,
+          "end_offset_ms": 108.915,
+          "error": null,
+          "kind": "ready",
+          "path": "/api/v1/health/ready",
+          "start_offset_ms": 97.194,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 17.705,
+          "end_offset_ms": 147.082,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 129.378,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 20.292,
+          "end_offset_ms": 167.416,
+          "error": null,
+          "kind": "corpus",
+          "path": "/api/v1/demo/corpus?limit=1",
+          "start_offset_ms": 147.124,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.719,
+          "end_offset_ms": 204.807,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 188.088,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 3.157,
+          "end_offset_ms": 208.003,
+          "error": null,
+          "kind": "live",
+          "path": "/api/v1/health/live",
+          "start_offset_ms": 204.846,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.436,
+          "end_offset_ms": 244.72,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 228.284,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 11.108,
+          "end_offset_ms": 255.865,
+          "error": null,
+          "kind": "ready",
+          "path": "/api/v1/health/ready",
+          "start_offset_ms": 244.757,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 17.35,
+          "end_offset_ms": 293.344,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 275.994,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 18.514,
+          "end_offset_ms": 311.925,
+          "error": null,
+          "kind": "corpus",
+          "path": "/api/v1/demo/corpus?limit=1",
+          "start_offset_ms": 293.411,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.139,
+          "end_offset_ms": 348.663,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 332.524,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 3.159,
+          "end_offset_ms": 351.861,
+          "error": null,
+          "kind": "live",
+          "path": "/api/v1/health/live",
+          "start_offset_ms": 348.702,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 17.28,
+          "end_offset_ms": 389.38,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 372.1,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 10.158,
+          "end_offset_ms": 399.578,
+          "error": null,
+          "kind": "ready",
+          "path": "/api/v1/health/ready",
+          "start_offset_ms": 389.42,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 17.035,
+          "end_offset_ms": 437.244,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 420.208,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 18.724,
+          "end_offset_ms": 456.004,
+          "error": null,
+          "kind": "corpus",
+          "path": "/api/v1/demo/corpus?limit=1",
+          "start_offset_ms": 437.28,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 17.677,
+          "end_offset_ms": 494.075,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 476.398,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 3.062,
+          "end_offset_ms": 497.178,
+          "error": null,
+          "kind": "live",
+          "path": "/api/v1/health/live",
+          "start_offset_ms": 494.116,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.108,
+          "end_offset_ms": 534.227,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 518.118,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 10.981,
+          "end_offset_ms": 545.246,
+          "error": null,
+          "kind": "ready",
+          "path": "/api/v1/health/ready",
+          "start_offset_ms": 534.266,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 15.229,
+          "end_offset_ms": 580.628,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 565.4,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 17.073,
+          "end_offset_ms": 597.745,
+          "error": null,
+          "kind": "corpus",
+          "path": "/api/v1/demo/corpus?limit=1",
+          "start_offset_ms": 580.672,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 15.682,
+          "end_offset_ms": 634.367,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 618.685,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 2.869,
+          "end_offset_ms": 637.274,
+          "error": null,
+          "kind": "live",
+          "path": "/api/v1/health/live",
+          "start_offset_ms": 634.405,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.508,
+          "end_offset_ms": 674.115,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 657.607,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 11.012,
+          "end_offset_ms": 685.171,
+          "error": null,
+          "kind": "ready",
+          "path": "/api/v1/health/ready",
+          "start_offset_ms": 674.159,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.034,
+          "end_offset_ms": 721.738,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 705.704,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 17.689,
+          "end_offset_ms": 739.466,
+          "error": null,
+          "kind": "corpus",
+          "path": "/api/v1/demo/corpus?limit=1",
+          "start_offset_ms": 721.778,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 17.349,
+          "end_offset_ms": 777.574,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 760.226,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 3.5,
+          "end_offset_ms": 781.113,
+          "error": null,
+          "kind": "live",
+          "path": "/api/v1/health/live",
+          "start_offset_ms": 777.613,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 18.08,
+          "end_offset_ms": 819.682,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 801.602,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 10.872,
+          "end_offset_ms": 830.611,
+          "error": null,
+          "kind": "ready",
+          "path": "/api/v1/health/ready",
+          "start_offset_ms": 819.739,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 17.031,
+          "end_offset_ms": 867.79,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 850.759,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 18.087,
+          "end_offset_ms": 885.917,
+          "error": null,
+          "kind": "corpus",
+          "path": "/api/v1/demo/corpus?limit=1",
+          "start_offset_ms": 867.829,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.942,
+          "end_offset_ms": 923.027,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 906.086,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 3.144,
+          "end_offset_ms": 926.205,
+          "error": null,
+          "kind": "live",
+          "path": "/api/v1/health/live",
+          "start_offset_ms": 923.061,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 17.04,
+          "end_offset_ms": 963.351,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 946.31,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 10.122,
+          "end_offset_ms": 973.509,
+          "error": null,
+          "kind": "ready",
+          "path": "/api/v1/health/ready",
+          "start_offset_ms": 963.388,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.246,
+          "end_offset_ms": 1010.493,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 994.247,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 18.52,
+          "end_offset_ms": 1029.066,
+          "error": null,
+          "kind": "corpus",
+          "path": "/api/v1/demo/corpus?limit=1",
+          "start_offset_ms": 1010.546,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 17.031,
+          "end_offset_ms": 1066.734,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1049.703,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 2.726,
+          "end_offset_ms": 1069.498,
+          "error": null,
+          "kind": "live",
+          "path": "/api/v1/health/live",
+          "start_offset_ms": 1066.772,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.752,
+          "end_offset_ms": 1106.437,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1089.685,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 10.623,
+          "end_offset_ms": 1117.098,
+          "error": null,
+          "kind": "ready",
+          "path": "/api/v1/health/ready",
+          "start_offset_ms": 1106.475,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.333,
+          "end_offset_ms": 1154.096,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1137.763,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 18.746,
+          "end_offset_ms": 1172.886,
+          "error": null,
+          "kind": "corpus",
+          "path": "/api/v1/demo/corpus?limit=1",
+          "start_offset_ms": 1154.14,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.025,
+          "end_offset_ms": 1210.257,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1194.232,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 2.914,
+          "end_offset_ms": 1213.224,
+          "error": null,
+          "kind": "live",
+          "path": "/api/v1/health/live",
+          "start_offset_ms": 1210.311,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.324,
+          "end_offset_ms": 1250.588,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1234.263,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 10.257,
+          "end_offset_ms": 1260.889,
+          "error": null,
+          "kind": "ready",
+          "path": "/api/v1/health/ready",
+          "start_offset_ms": 1250.632,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.459,
+          "end_offset_ms": 1297.645,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1281.186,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 59.352,
+          "end_offset_ms": 1357.042,
+          "error": null,
+          "kind": "corpus",
+          "path": "/api/v1/demo/corpus?limit=1",
+          "start_offset_ms": 1297.689,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 14.857,
+          "end_offset_ms": 1392.214,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1377.357,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 3.113,
+          "end_offset_ms": 1395.384,
+          "error": null,
+          "kind": "live",
+          "path": "/api/v1/health/live",
+          "start_offset_ms": 1392.271,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 15.947,
+          "end_offset_ms": 1432.379,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1416.432,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 10.345,
+          "end_offset_ms": 1442.763,
+          "error": null,
+          "kind": "ready",
+          "path": "/api/v1/health/ready",
+          "start_offset_ms": 1432.418,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 17.418,
+          "end_offset_ms": 1480.846,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1463.428,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 19.334,
+          "end_offset_ms": 1500.221,
+          "error": null,
+          "kind": "corpus",
+          "path": "/api/v1/demo/corpus?limit=1",
+          "start_offset_ms": 1480.887,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 14.818,
+          "end_offset_ms": 1535.657,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1520.839,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 2.973,
+          "end_offset_ms": 1538.681,
+          "error": null,
+          "kind": "live",
+          "path": "/api/v1/health/live",
+          "start_offset_ms": 1535.708,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.491,
+          "end_offset_ms": 1575.516,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1559.025,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 10.02,
+          "end_offset_ms": 1585.571,
+          "error": null,
+          "kind": "ready",
+          "path": "/api/v1/health/ready",
+          "start_offset_ms": 1575.551,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.025,
+          "end_offset_ms": 1622.278,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1606.253,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 18.871,
+          "end_offset_ms": 1641.19,
+          "error": null,
+          "kind": "corpus",
+          "path": "/api/v1/demo/corpus?limit=1",
+          "start_offset_ms": 1622.318,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.971,
+          "end_offset_ms": 1678.517,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1661.546,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 2.93,
+          "end_offset_ms": 1681.487,
+          "error": null,
+          "kind": "live",
+          "path": "/api/v1/health/live",
+          "start_offset_ms": 1678.557,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.259,
+          "end_offset_ms": 1718.012,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1701.753,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 10.469,
+          "end_offset_ms": 1728.521,
+          "error": null,
+          "kind": "ready",
+          "path": "/api/v1/health/ready",
+          "start_offset_ms": 1718.051,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.362,
+          "end_offset_ms": 1764.997,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1748.635,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 20.526,
+          "end_offset_ms": 1785.56,
+          "error": null,
+          "kind": "corpus",
+          "path": "/api/v1/demo/corpus?limit=1",
+          "start_offset_ms": 1765.033,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 15.815,
+          "end_offset_ms": 1822.394,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1806.579,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 2.922,
+          "end_offset_ms": 1825.369,
+          "error": null,
+          "kind": "live",
+          "path": "/api/v1/health/live",
+          "start_offset_ms": 1822.447,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 15.87,
+          "end_offset_ms": 1861.673,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1845.802,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 11.009,
+          "end_offset_ms": 1872.725,
+          "error": null,
+          "kind": "ready",
+          "path": "/api/v1/health/ready",
+          "start_offset_ms": 1861.716,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 17.521,
+          "end_offset_ms": 1911.341,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1893.82,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 18.802,
+          "end_offset_ms": 1930.196,
+          "error": null,
+          "kind": "corpus",
+          "path": "/api/v1/demo/corpus?limit=1",
+          "start_offset_ms": 1911.394,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.644,
+          "end_offset_ms": 1967.7,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1951.056,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 2.536,
+          "end_offset_ms": 1970.273,
+          "error": null,
+          "kind": "live",
+          "path": "/api/v1/health/live",
+          "start_offset_ms": 1967.738,
+          "status": 200
+        },
+        {
+          "active_demo_pulls": 1,
+          "active_window": true,
+          "duration_ms": 16.526,
+          "end_offset_ms": 2007.311,
+          "error": null,
+          "kind": "meta",
+          "path": "/api/v1/meta",
+          "pull_started_count": 1,
+          "start_offset_ms": 1990.785,
+          "status": 200
+        },
+        {
+          "active_window": true,
+          "duration_ms": 10.701,
+          "end_offset_ms": 2018.053,
+          "error": null,
+          "kind": "ready",
+          "path": "/api/v1/health/ready",
+          "start_offset_ms": 2007.352,
+          "status": 200
+        }
+      ],
+      "timeline": {
+        "active_meta_sample_count": 41,
+        "active_sample_count": 82,
+        "detection_offset_ms": 57.292,
+        "max_active_probe_duration_ms": 59.352,
+        "max_active_sample_end_ms": 2018.053,
+        "min_active_sample_start_ms": 40.257,
+        "pull_completed_offset_ms": 2035.198,
+        "pull_start_offset_ms": 0.0
+      }
+    },
+    "demo": {
+      "ask": {
+        "body": {
+          "answer": "В материалах профиля нет подтверждения коммерческого опыта оценки RAG. Учебный курс показывает только учебное знакомство с RAG, а проекты и резюме не заявляют коммерческую практику RAG.",
+          "citations": [
+            {
+              "char_end": 440,
+              "char_start": 292,
+              "content_hash": "dbf4db84f2ab59fb09c1f83bcb408007949ce013ad1c3506bedb750204fcead1",
+              "quote": "Учебное знакомство с RAG: в рамках курса собран учебный прототип поиска по конспектам; промышленного внедрения и коммерческого опыта оценки RAG нет.",
+              "revision": 1,
+              "source_id": "c530ce25-8000-5bd8-a7ec-c051560bc06a",
+              "version_id": "1aed8c14-7e6f-5a68-a469-20e740ebcc3a"
+            },
+            {
+              "char_end": 602,
+              "char_start": 492,
+              "content_hash": "eca46890334e9e71d4ac1a49445a1dacb41a5a19d425868ee8a83de162140586",
+              "quote": "Retrieval-augmented generation (RAG): no commercial experience claimed. Completed an introductory course only.",
+              "revision": 1,
+              "source_id": "af0f352e-0a34-5948-84c3-2f8074afa4e3",
+              "version_id": "d5029579-ab1a-5a6e-9835-7a986553b242"
+            }
+          ],
+          "claims": [
+            {
+              "citation_version_ids": [],
+              "claim": "Коммерческий опыт оценки RAG не подтверждён материалами профиля.",
+              "status": "not_confirmed"
+            }
+          ],
+          "corpus_revision": "s01-v1",
+          "fixture_id": "control-commercial-rag-v1",
+          "fixture_revision": "s01-fixtures-v1",
+          "missing_evidence": [
+            "Нет проекта или резюме с подтверждением коммерческого опыта оценки RAG.",
+            "Учебный курс не является коммерческой практикой."
+          ],
+          "model_usage": null,
+          "origin": "prerecorded",
+          "outcome": "insufficient_evidence",
+          "simulated": true,
+          "synthetic": true
+        },
+        "request_id": "fdcbd376cb1a7ce6b9c16fd2d08bf4b1",
+        "status": 200
+      },
+      "ask_unknown": {
+        "body": {
+          "code": "demo_fixture_not_found",
+          "message": "No pre-recorded answer exists for this question in demo mode.",
+          "request_id": "e2866eb29c3fd7cea16392658343fba1",
+          "retryable": false
+        },
+        "request_id": "e2866eb29c3fd7cea16392658343fba1",
+        "status": 404
+      },
+      "listing_count": 45,
+      "meta": {
+        "body": {
+          "corpus": {
+            "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "corpus_revision": "s01-v1",
+            "counts": {
+              "by_kind": {
+                "course": 1,
+                "note": 10,
+                "project": 3,
+                "resume": 1,
+                "vacancy": 30
+              },
+              "content_hashes": 44,
+              "sources": 40,
+              "total": 45
+            },
+            "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "integrity": "ok",
+            "origin": "synthetic",
+            "seeded": true,
+            "synthetic": true
+          },
+          "corpus_revision": "s01-v1",
+          "demo_available": true,
+          "live_available": false,
+          "mode": "demo",
+          "model_available": false,
+          "runtime": {
+            "active_demo_pulls": 0,
+            "pull_started_count": 0
+          },
+          "spec_revision": "0.1"
+        },
+        "request_id": "257218d534a201e771cb0d23fcb39adf",
+        "status": 200
+      }
+    },
+    "live_mode": {
+      "ask": {
+        "body": {
+          "code": "live_unavailable",
+          "message": "Live model integration is not available in Scout S01.",
+          "request_id": "b4405c8265f1a723689c9d3ca1bc526a",
+          "retryable": false
+        },
+        "request_id": "b4405c8265f1a723689c9d3ca1bc526a",
+        "status": 503
+      },
+      "ask_unknown": {
+        "body": {
+          "code": "live_unavailable",
+          "message": "Live model integration is not available in Scout S01.",
+          "request_id": "58b6b63ff22c9028d8889a643460a592",
+          "retryable": false
+        },
+        "request_id": "58b6b63ff22c9028d8889a643460a592",
+        "status": 503
+      },
+      "corpus": {
+        "body": {
+          "code": "demo_mode_required",
+          "message": "This endpoint is available only in demo mode.",
+          "request_id": "53e69008601b8c13e1e3a28b79ce9529",
+          "retryable": false
+        },
+        "request_id": "53e69008601b8c13e1e3a28b79ce9529",
+        "status": 409
+      },
+      "detail": {
+        "body": {
+          "code": "demo_mode_required",
+          "message": "This endpoint is available only in demo mode.",
+          "request_id": "b238b9aea68a23fe05cc306b008b6139",
+          "retryable": false
+        },
+        "request_id": "b238b9aea68a23fe05cc306b008b6139",
+        "status": 409
+      },
+      "health": {
+        "live": {
+          "body": {
+            "mode": "live",
+            "status": "live"
+          },
+          "request_id": "c24ef67cbd396f91a3006fdbf98787d0",
+          "status": 200
+        },
+        "ready": {
+          "body": {
+            "checks": {
+              "database": "ok",
+              "migrations": "ok"
+            },
+            "mode": "live",
+            "status": "ready"
+          },
+          "request_id": "2a51a7397c0149a8539ff991ba2eccb6",
+          "status": 200
+        }
+      },
+      "meta": {
+        "body": {
+          "corpus": {
+            "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "corpus_revision": "s01-v1",
+            "counts": {
+              "by_kind": {
+                "course": 1,
+                "note": 10,
+                "project": 3,
+                "resume": 1,
+                "vacancy": 30
+              },
+              "content_hashes": 44,
+              "sources": 40,
+              "total": 45
+            },
+            "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "integrity": "ok",
+            "origin": "synthetic",
+            "seeded": true,
+            "synthetic": true
+          },
+          "corpus_revision": "s01-v1",
+          "demo_available": false,
+          "live_available": false,
+          "mode": "live",
+          "model_available": false,
+          "runtime": {
+            "active_demo_pulls": 0,
+            "pull_started_count": 0
+          },
+          "spec_revision": "0.1"
+        },
+        "request_id": "1087ea0cf72548340b0d739aedae2bb9",
+        "status": 200
+      },
+      "pull": {
+        "body": {
+          "code": "demo_mode_required",
+          "message": "This endpoint is available only in demo mode.",
+          "request_id": "3a4d5114a57ede72ea54c845c5924716",
+          "retryable": false
+        },
+        "request_id": "3a4d5114a57ede72ea54c845c5924716",
+        "status": 409
+      },
+      "up_exit": 0
+    },
+    "log_privacy": {
+      "has_access_log": false,
+      "has_document_content": false,
+      "has_sentinel": false,
+      "has_structured_request_log": true,
+      "log_bytes": 819,
+      "sentinel_status": 422
+    },
+    "migrate_exit_code": 0,
+    "persisted_volume": {
+      "ask_status": 200,
+      "down_keep_exit": 0,
+      "listing_count": 45,
+      "meta": {
+        "body": {
+          "corpus": {
+            "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "corpus_revision": "s01-v1",
+            "counts": {
+              "by_kind": {
+                "course": 1,
+                "note": 10,
+                "project": 3,
+                "resume": 1,
+                "vacancy": 30
+              },
+              "content_hashes": 44,
+              "sources": 40,
+              "total": 45
+            },
+            "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "integrity": "ok",
+            "origin": "synthetic",
+            "seeded": true,
+            "synthetic": true
+          },
+          "corpus_revision": "s01-v1",
+          "demo_available": true,
+          "live_available": false,
+          "mode": "demo",
+          "model_available": false,
+          "runtime": {
+            "active_demo_pulls": 0,
+            "pull_started_count": 0
+          },
+          "spec_revision": "0.1"
+        },
+        "request_id": "30a7f5e019d66acd6047d7ec755ae5c7",
+        "status": 200
+      },
+      "startup": {
+        "api_health": "healthy",
+        "db_health": "healthy",
+        "ready": {
+          "body": {
+            "checks": {
+              "database": "ok",
+              "migrations": "ok"
+            },
+            "mode": "demo",
+            "status": "ready"
+          },
+          "request_id": "7c0c849788d878af610e3ff87d8b47d1",
+          "status": 200
+        }
+      },
+      "up_exit": 0
+    },
+    "seeds": {
+      "check": {
+        "exit": 0,
+        "result": {
+          "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "content_hashes": 44,
+          "corpus_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "corpus_revision": "s01-v1",
+          "counts": {
+            "by_kind": {
+              "course": 1,
+              "note": 10,
+              "project": 3,
+              "resume": 1,
+              "vacancy": 30
+            },
+            "content_hashes": 44,
+            "sources": 40,
+            "total": 45
+          },
+          "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "integrity": "ok",
+          "missing": [],
+          "ok": true,
+          "problems": [],
+          "unexpected": []
+        }
+      },
+      "run_1": {
+        "exit": 0,
+        "result": {
+          "audit": {
+            "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "integrity": "ok"
+          },
+          "content_hashes": 44,
+          "corpus_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "corpus_revision": "s01-v1",
+          "counts": {
+            "by_kind": {
+              "course": 1,
+              "note": 10,
+              "project": 3,
+              "resume": 1,
+              "vacancy": 30
+            },
+            "content_hashes": 44,
+            "sources": 40,
+            "total": 45
+          },
+          "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "inserted": 45,
+          "ok": true,
+          "unchanged": 0,
+          "updated": 0
+        }
+      },
+      "run_2": {
+        "exit": 0,
+        "result": {
+          "audit": {
+            "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "integrity": "ok",
+            "missing": [],
+            "problems": [],
+            "unexpected": []
+          },
+          "content_hashes": 44,
+          "corpus_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "corpus_revision": "s01-v1",
+          "counts": {
+            "by_kind": {
+              "course": 1,
+              "note": 10,
+              "project": 3,
+              "resume": 1,
+              "vacancy": 30
+            },
+            "content_hashes": 44,
+            "sources": 40,
+            "total": 45
+          },
+          "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "inserted": 0,
+          "ok": true,
+          "unchanged": 45,
+          "updated": 0
+        }
+      }
+    },
+    "startup": {
+      "api_health": "healthy",
+      "db_health": "healthy",
+      "ready": {
+        "body": {
+          "checks": {
+            "database": "ok",
+            "migrations": "ok"
+          },
+          "mode": "demo",
+          "status": "ready"
+        },
+        "request_id": "aac7346ba73047333a199e08114671c9",
+        "status": 200
+      }
+    },
+    "up_build": {
+      "elapsed_ms": 22643.716,
+      "returncode": 0
+    }
+  }
+}

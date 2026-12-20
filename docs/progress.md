@@ -7,7 +7,7 @@ Engineering status and Egor's learning status are tracked separately. Only Egor 
 | Module | Engineering | Learning | Evidence (revision, reviews, learning packet) |
 |---|---|---|---|
 | S01 · Scaffold and demo corpus | verified | pending | Code revision `1c62ec0`; design `design-review-03.md` + `design-recheck-review.md`; implementation + recheck-01…06 (recheck-06 PASS in `reviews/S01/recheck-06-review.md`); local evidence `reviews/S01/evidence/` (117 tests, 12/12 local checks); container evidence `reviews/S01/evidence/container-acceptance.json` (8/8 checks on Docker Desktop Linux engine, Python 3.13 / PostgreSQL 17 images); packet `learning/S01/index.md`, review `learning/S01/review.md`. |
-| S02 · Isolation and versions | planned | pending | — |
+| S02 · Isolation and versions | implemented — independent review pending | pending | Design `design-recheck-02-review.md` (PASS); implementation diff `8a8fedc..main`; local evidence `reviews/S02/evidence/` (145 tests, 12/12 local checks); container evidence `reviews/S02/evidence/container-acceptance.json` (8/8 checks on isolated Compose project); packet `learning/S02/index.md`, review `learning/S02/review.md`. |
 | S03 · Parsing and background processing | planned | pending | — |
 | S04 · Chunking and vectors | planned | pending | — |
 | S05 · Search and RAG | planned | pending | — |
@@ -16,6 +16,14 @@ Engineering status and Egor's learning status are tracked separately. Only Egor 
 | S08 · Evaluation and observability | planned | pending | — |
 | S09 · UI and personal trial | planned | pending | — |
 | S10 · Delivery and case | planned | pending | — |
+
+## S02 journal
+
+- 2026-12-21: S02 design contract created and reviewed by Codex CLI `gpt-6.3-astra` in read-only mode: first review `reviews/S02/design-review.md` FAIL (7 HIGH + 6 MEDIUM) → plan rev 2 and D-026…D-036; recheck `reviews/S02/design-recheck-review.md` FAIL (1 HIGH + 2 MEDIUM + 3 LOW recommendations) → plan rev 3 and D-037…D-039; final point recheck `reviews/S02/design-recheck-02-review.md` **PASS** (no blockers, 3 LOW advisories incorporated into plan/decisions).
+- 2026-12-21: implemented S02: `workspaces`/`contents`/`sources`/`source_versions` schema, composite integrity FKs, two-way demo-template CHECK, controlled immutability/delete triggers, migration `0003_s02_workspaces_versions` with legacy validation/backfill and demo-only downgrade, full four-table `audit_demo_state` used by seed/`--check`/`/meta`/`/ask`, personal workspaces/sources/versions API under `POST /api/v1/spaces/{space_id}/sources/import-text` (S03 reserves `POST /api/v1/spaces/{space_id}/sources`), archive/exclude/delete/tombstone/purge, current-version dedup with paginated groups and 50-ID preview truncation plus group-sources endpoint, server-side `SCOUT_OWNER_ID`, 2 MB body middleware and field limits, owner/workspace isolation and `403 demo_workspace_read_only` protection.
+- 2026-12-21: adapted S01 tests and added S02 tests (`test_s02_workspaces.py`, `test_s02_sources.py`, `test_s02_concurrency.py` + `s02_support.py`): verification against local PostgreSQL 18.6 and separate `scout_test` database passed **145 tests** (`reviews/S02/evidence/pytest.txt`, `pytest.xml`); `ruff check .`, `ruff format --check .` and `mypy` exit 0 (`reviews/S02/evidence/quality-gates.txt`).
+- 2026-12-21: local acceptance `scripts/acceptance_local.py --evidence-dir reviews/S02/evidence` passed **12/12** checks with temporary database dropped and clean secret scan (`reviews/S02/evidence/summary.json` and JSON artifacts). Isolated container acceptance `scripts/acceptance_container.py` in Compose project `scout_s02_acceptance_<suffix>` (ports 8097/55532, temporary volume, cleanup only its project) passed **8/8** checks (`reviews/S02/evidence/container-acceptance.json`): build/up, migrate completion, healthchecks, clean start, two container seed runs with golden digest, demo fixture, 2-second delayed source, persisted-volume restart, live `503`/`409`, content-free logs.
+- 2026-12-21: S02 learning packet `learning/S02/index.md` and `learning/S02/review.md` prepared in Russian; learning stays `pending` until Egor completes walkthrough and the unsolved concurrent-import exercise. Independent implementation review pending.
 
 ## S01 journal
 

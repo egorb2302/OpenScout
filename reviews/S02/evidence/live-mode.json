@@ -1,0 +1,111 @@
+{
+  "ask_known": {
+    "body": {
+      "code": "live_unavailable",
+      "message": "Live model integration is not available in Scout S01.",
+      "request_id": "119292acf3cedc93c5b5be5d53a23baa",
+      "retryable": false
+    },
+    "status": 503
+  },
+  "ask_unknown": {
+    "body": {
+      "code": "live_unavailable",
+      "message": "Live model integration is not available in Scout S01.",
+      "request_id": "6642be26bd8b804ca06a75569c2a6edc",
+      "retryable": false
+    },
+    "status": 503
+  },
+  "demo_routes": {
+    "corpus": {
+      "body": {
+        "code": "demo_mode_required",
+        "message": "This endpoint is available only in demo mode.",
+        "request_id": "caac3ee92487c3e4da8de2550d462507",
+        "retryable": false
+      },
+      "status": 409
+    },
+    "detail": {
+      "body": {
+        "code": "demo_mode_required",
+        "message": "This endpoint is available only in demo mode.",
+        "request_id": "c3d7b15b2f89c60dedb720e904db5948",
+        "retryable": false
+      },
+      "status": 409
+    },
+    "pull": {
+      "body": {
+        "code": "demo_mode_required",
+        "message": "This endpoint is available only in demo mode.",
+        "request_id": "73b9efd4079b52cd36a9ecf3b7075c1b",
+        "retryable": false
+      },
+      "status": 409
+    }
+  },
+  "health": {
+    "live": {
+      "mode": "live",
+      "status": "live"
+    },
+    "ready": {
+      "checks": {
+        "database": "ok",
+        "migrations": "ok"
+      },
+      "mode": "live",
+      "status": "ready"
+    }
+  },
+  "meta": {
+    "corpus": {
+      "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+      "corpus_revision": "s01-v1",
+      "counts": {
+        "by_kind": {
+          "course": 1,
+          "note": 10,
+          "project": 3,
+          "resume": 1,
+          "vacancy": 30
+        },
+        "content_hashes": 44,
+        "sources": 40,
+        "total": 45
+      },
+      "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+      "integrity": "ok",
+      "origin": "synthetic",
+      "seeded": true,
+      "synthetic": true
+    },
+    "corpus_revision": "s01-v1",
+    "demo_available": false,
+    "live_available": false,
+    "mode": "live",
+    "model_available": false,
+    "runtime": {
+      "active_demo_pulls": 0,
+      "pull_started_count": 0
+    },
+    "spec_revision": "0.1"
+  },
+  "startup": {
+    "attempts": 1,
+    "live": {
+      "mode": "live",
+      "status": "live"
+    },
+    "ready": {
+      "checks": {
+        "database": "ok",
+        "migrations": "ok"
+      },
+      "mode": "live",
+      "status": "ready"
+    }
+  }
+}

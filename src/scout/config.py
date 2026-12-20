@@ -1,7 +1,10 @@
 from typing import Literal
+from uuid import UUID
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from scout.corpus.ids import LOCAL_OWNER_ID
 
 
 class Settings(BaseSettings):
@@ -17,3 +20,4 @@ class Settings(BaseSettings):
     test_database_url: str | None = None
     demo_source_delay_ms: int = Field(default=0, ge=0, le=10000)
     log_level: str = "INFO"
+    owner_id: UUID = LOCAL_OWNER_ID

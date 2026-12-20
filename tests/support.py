@@ -122,6 +122,36 @@ def execute_test_sql_params(
         engine.dispose()
 
 
+def execute_test_sql_transaction(
+    test_url: str,
+    main_url: str,
+    statements: list[tuple[str, dict[str, Any] | None]],
+) -> None:
+    assert_safe_test_database(test_url, main_url)
+    engine = create_engine(sync_database_url(test_url), poolclass=NullPool)
+    try:
+        with engine.begin() as connection:
+            for sql, params in statements:
+                connection.execute(text(sql), params or {})
+    finally:
+        engine.dispose()
+
+
+def execute_test_sql_many(
+    test_url: str,
+    main_url: str,
+    sql: str,
+    params: list[dict[str, Any]],
+) -> None:
+    assert_safe_test_database(test_url, main_url)
+    engine = create_engine(sync_database_url(test_url), poolclass=NullPool)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text(sql), params)
+    finally:
+        engine.dispose()
+
+
 def fetch_test_scalar(test_url: str, main_url: str, sql: str) -> Any:
     assert_safe_test_database(test_url, main_url)
     engine = create_engine(sync_database_url(test_url), poolclass=NullPool)
@@ -133,7 +163,11 @@ def fetch_test_scalar(test_url: str, main_url: str, sql: str) -> Any:
 
 
 def truncate_corpus(test_url: str, main_url: str) -> None:
-    execute_test_sql(test_url, main_url, "TRUNCATE TABLE demo_documents")
+    execute_test_sql(
+        test_url,
+        main_url,
+        "TRUNCATE TABLE source_versions, sources, contents, workspaces CASCADE",
+    )
 
 
 def make_settings(
@@ -142,14 +176,18 @@ def make_settings(
     mode: str = "demo",
     delay_ms: int = 0,
     database_url: str | None = None,
+    owner_id: Any = None,
 ) -> Settings:
-    return Settings(
-        mode=mode,
-        database_url=database_url or test_url,
-        test_database_url=test_url,
-        demo_source_delay_ms=delay_ms,
-        _env_file=None,
-    )
+    kwargs: dict[str, Any] = {
+        "mode": mode,
+        "database_url": database_url or test_url,
+        "test_database_url": test_url,
+        "demo_source_delay_ms": delay_ms,
+        "_env_file": None,
+    }
+    if owner_id is not None:
+        kwargs["owner_id"] = owner_id
+    return Settings(**kwargs)
 
 
 @asynccontextmanager

@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from scout import CORPUS_REVISION, SPEC_REVISION
@@ -26,13 +26,11 @@ from scout.api.schemas import (
 )
 from scout.config import Settings
 from scout.corpus.fixtures import FixtureEntry, find_fixture, validate_fixture
-from scout.corpus.generator import (
-    CorpusAudit,
-    CorpusDocument,
-    audit_corpus,
-)
+from scout.corpus.generator import CorpusDocument
+from scout.corpus.ids import DEMO_WORKSPACE_ID
+from scout.demo_state import DemoAudit, audit_demo_state, load_demo_documents
 from scout.errors import ApiError, error_payload
-from scout.models import DemoDocument, document_from_row
+from scout.models import Source, SourceVersion
 from scout.readiness import check_readiness
 
 router = APIRouter(prefix="/api/v1")
@@ -64,17 +62,6 @@ def _require_demo(settings: Settings) -> None:
         )
 
 
-async def _load_rows(session: AsyncSession) -> list[DemoDocument]:
-    result = await session.execute(
-        select(DemoDocument).order_by(
-            DemoDocument.slug,
-            DemoDocument.revision,
-            DemoDocument.id,
-        )
-    )
-    return list(result.scalars().all())
-
-
 def _document_out(doc: CorpusDocument) -> DocumentOut:
     return DocumentOut(
         id=doc.id,
@@ -85,14 +72,14 @@ def _document_out(doc: CorpusDocument) -> DocumentOut:
         title=doc.title,
         content=doc.content,
         content_hash=doc.content_hash,
-        metadata=doc.metadata,
+        metadata=dict(doc.metadata) if isinstance(doc.metadata, dict) else {},
         corpus_revision=doc.corpus_revision,
         synthetic=doc.synthetic,
         origin="synthetic",
     )
 
 
-def _summary_out(audit: CorpusAudit) -> CorpusSummaryOut:
+def _summary_out(audit: DemoAudit) -> CorpusSummaryOut:
     counts = audit.counts.as_dict()
     return CorpusSummaryOut(
         corpus_revision=CORPUS_REVISION,
@@ -132,10 +119,7 @@ async def health_ready(request: Request, settings: SettingsDep) -> JSONResponse 
 
 @router.get("/meta", response_model=MetaOut)
 async def meta(request: Request, settings: SettingsDep, session: SessionDep) -> MetaOut:
-    rows = await _load_rows(session)
-    actual = [document_from_row(row) for row in rows]
-    expected: list[CorpusDocument] = request.app.state.expected_corpus
-    audit = audit_corpus(actual, expected)
+    audit = await audit_demo_state(session)
     tracker = request.app.state.tracker
     snapshot = tracker.snapshot()
     return MetaOut(
@@ -155,7 +139,6 @@ async def meta(request: Request, settings: SettingsDep, session: SessionDep) -> 
 
 @router.get("/demo/corpus", response_model=CorpusListOut)
 async def list_corpus(
-    request: Request,
     settings: SettingsDep,
     session: SessionDep,
     kind: Annotated[
@@ -167,13 +150,11 @@ async def list_corpus(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> CorpusListOut:
     _require_demo(settings)
-    rows = await _load_rows(session)
-    actual = [document_from_row(row) for row in rows]
-    expected: list[CorpusDocument] = request.app.state.expected_corpus
-    audit = audit_corpus(actual, expected)
+    docs = await load_demo_documents(session)
+    audit = await audit_demo_state(session)
     filtered = [
         doc
-        for doc in actual
+        for doc in docs
         if (kind is None or doc.kind == kind) and (source_id is None or doc.source_id == source_id)
     ]
     page = filtered[offset : offset + limit]
@@ -192,10 +173,11 @@ async def get_corpus_document(
     session: SessionDep,
 ) -> DocumentOut:
     _require_demo(settings)
-    row = await session.get(DemoDocument, version_id)
-    if row is None:
-        raise ApiError(404, "not_found", "Resource not found", retryable=False)
-    return _document_out(document_from_row(row))
+    docs = await load_demo_documents(session)
+    for doc in docs:
+        if doc.id == version_id:
+            return _document_out(doc)
+    raise ApiError(404, "not_found", "Resource not found", retryable=False)
 
 
 @router.post("/demo/sources/{source_id}/pull", response_model=PullOut)
@@ -208,15 +190,31 @@ async def pull_demo_source(
     sessionmaker = request.app.state.sessionmaker
     async with sessionmaker() as session:
         result = await session.execute(
-            select(DemoDocument)
-            .where(DemoDocument.source_id == source_id)
-            .order_by(DemoDocument.revision.desc(), DemoDocument.id.desc())
+            select(
+                SourceVersion.id,
+                SourceVersion.source_id,
+                SourceVersion.revision,
+                SourceVersion.content_hash,
+                SourceVersion.corpus_revision,
+            )
+            .select_from(SourceVersion)
+            .join(
+                Source,
+                and_(
+                    Source.workspace_id == SourceVersion.workspace_id,
+                    Source.id == SourceVersion.source_id,
+                ),
+            )
+            .where(
+                SourceVersion.workspace_id == DEMO_WORKSPACE_ID,
+                SourceVersion.source_id == source_id,
+            )
+            .order_by(SourceVersion.revision.desc(), SourceVersion.id.desc())
             .limit(1)
         )
-        row = result.scalar_one_or_none()
+        row = result.first()
     if row is None:
         raise ApiError(404, "not_found", "Resource not found", retryable=False)
-    doc = document_from_row(row)
     delay_ms = settings.demo_source_delay_ms
     tracker = request.app.state.tracker
     adapter = request.app.state.adapter
@@ -224,12 +222,14 @@ async def pull_demo_source(
     started = time.perf_counter()
     try:
         ack = await adapter.pull(
-            source_id=source_id, content_hash=doc.content_hash, delay_ms=delay_ms
+            source_id=source_id,
+            content_hash=row.content_hash,
+            delay_ms=delay_ms,
         )
     finally:
         tracker.end()
     elapsed_ms = round((time.perf_counter() - started) * 1000, 3)
-    if ack.source_id != source_id or ack.content_hash != doc.content_hash or not ack.unchanged:
+    if ack.source_id != source_id or ack.content_hash != row.content_hash or not ack.unchanged:
         raise ApiError(
             500,
             "internal_error",
@@ -237,11 +237,11 @@ async def pull_demo_source(
             retryable=True,
         )
     return PullOut(
-        corpus_revision=doc.corpus_revision,
-        source_id=doc.source_id,
-        version_id=doc.id,
-        revision=doc.revision,
-        content_hash=doc.content_hash,
+        corpus_revision=row.corpus_revision or CORPUS_REVISION,
+        source_id=row.source_id,
+        version_id=row.id,
+        revision=row.revision,
+        content_hash=row.content_hash,
         delay_ms=delay_ms,
         elapsed_ms=elapsed_ms,
         unchanged=ack.unchanged,
@@ -272,10 +272,12 @@ async def ask(
         )
     sessionmaker = request.app.state.sessionmaker
     async with sessionmaker() as session:
-        rows = await _load_rows(session)
-    actual = [document_from_row(row) for row in rows]
+        audit = await audit_demo_state(session)
+        actual = await load_demo_documents(session) if audit.ok else []
     expected: list[CorpusDocument] = request.app.state.expected_corpus
-    problems = validate_fixture(bundle, entry, actual, expected)
+    problems = [] if audit.ok else ["corpus_audit_failed"]
+    if audit.ok:
+        problems = validate_fixture(bundle, entry, actual, expected)
     if problems:
         raise ApiError(
             status_code=409,

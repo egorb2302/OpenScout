@@ -1,0 +1,59 @@
+import json
+from typing import Any
+
+MAX_REQUEST_BODY_BYTES = 2_000_000
+MAX_RAW_CONTENT_CHARS = 600_000
+MAX_NORMALIZED_CONTENT_CHARS = 300_000
+MAX_TITLE_CHARS = 500
+MAX_WORKSPACE_TITLE_CHARS = 200
+MAX_SOURCE_URI_CHARS = 2048
+MAX_METADATA_BYTES = 16_384
+MAX_METADATA_DEPTH = 5
+DEDUP_PREVIEW_LIMIT = 50
+DEFAULT_PAGE_LIMIT = 50
+MAX_PAGE_LIMIT = 100
+
+
+def has_forbidden_chars(value: str) -> bool:
+    return "\x00" in value or any(0xD800 <= ord(char) <= 0xDFFF for char in value)
+
+
+def ensure_text_clean(value: str) -> None:
+    if has_forbidden_chars(value):
+        raise ValueError("Text contains forbidden characters")
+
+
+def _check_metadata_value(value: Any, depth: int) -> None:
+    if depth > MAX_METADATA_DEPTH:
+        raise ValueError("Metadata is nested too deeply")
+    if isinstance(value, str):
+        ensure_text_clean(value)
+        return
+    if isinstance(value, bool) or value is None or isinstance(value, int):
+        return
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ValueError("Metadata keys must be strings")
+            ensure_text_clean(key)
+            _check_metadata_value(item, depth + 1)
+        return
+    if isinstance(value, list):
+        for item in value:
+            _check_metadata_value(item, depth + 1)
+        return
+    raise ValueError("Unsupported metadata value")
+
+
+def validate_metadata_value(value: Any) -> dict[str, Any]:
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError("Metadata must be a JSON object")
+    _check_metadata_value(value, 1)
+    encoded = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode(
+        "utf-8"
+    )
+    if len(encoded) > MAX_METADATA_BYTES:
+        raise ValueError("Metadata is too large")
+    return value

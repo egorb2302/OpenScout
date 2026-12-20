@@ -392,19 +392,21 @@ async def test_ask_partial_corpus_fails_without_answer(
     execute_test_sql(
         seeded_url,
         main_url,
-        "ALTER TABLE demo_documents DISABLE TRIGGER USER",
+        "ALTER TABLE source_versions DISABLE TRIGGER USER",
     )
     try:
         execute_test_sql(
             seeded_url,
             main_url,
-            "DELETE FROM demo_documents WHERE slug = 'vacancy-001'",
+            "DELETE FROM source_versions WHERE id = (SELECT v.id FROM source_versions v "
+            "JOIN sources s ON s.id = v.source_id "
+            "WHERE s.slug = 'note-target-role' AND v.revision = 1)",
         )
     finally:
         execute_test_sql(
             seeded_url,
             main_url,
-            "ALTER TABLE demo_documents ENABLE TRIGGER USER",
+            "ALTER TABLE source_versions ENABLE TRIGGER USER",
         )
     app = _app(seeded_url)
     async with asgi_client(app) as client:
@@ -483,20 +485,20 @@ async def test_float_metadata_corruption_returns_409_and_mismatch_meta(
     execute_test_sql(
         seeded_url,
         main_url,
-        "ALTER TABLE demo_documents DISABLE TRIGGER USER",
+        "ALTER TABLE source_versions DISABLE TRIGGER USER",
     )
     try:
         execute_test_sql(
             seeded_url,
             main_url,
-            "UPDATE demo_documents SET metadata = '{\"score\": 1.5}'::jsonb "
-            "WHERE slug = 'vacancy-001'",
+            "UPDATE source_versions SET metadata = '{\"score\": 1.5}'::jsonb "
+            "WHERE source_id = (SELECT id FROM sources WHERE slug = 'vacancy-001')",
         )
     finally:
         execute_test_sql(
             seeded_url,
             main_url,
-            "ALTER TABLE demo_documents ENABLE TRIGGER USER",
+            "ALTER TABLE source_versions ENABLE TRIGGER USER",
         )
     app = _app(seeded_url)
     async with asgi_client(app) as client:

@@ -2,7 +2,7 @@
 
 - **Инженерный статус S01:** `verified` (implementation review + recheck-06 PASS; 117 тестов, 12 локальных проверок; после включения гипервизора Windows Docker Desktop заработал, контейнерная приёмка на образах Python 3.13 / PostgreSQL 17 + pgvector — 8/8 проверок, `reviews/S01/evidence/container-acceptance.json`; непроверенных runtime-путей S01 не осталось).
 - **Статус обучения:** `pending` → `walkthrough` → `practice` → `understood`. Сейчас `pending`. Последний статус ставит только Егор; таблица ниже заполняется по мере разбора и практики, инженерные исправления не меняют статус обучения автоматически.
-- **Ревизия кода:** `1c62ec014c694a914cd8a7efa76823e6cfd20544`. Учебный пакет и этот файл добавлены следующим коммитом.
+- **Ревизия кода:** `1c62ec014c694a914cd8a7efa76823e6cfd20544`. Учебный пакет и этот файл добавлены следующим коммитом. Это снимок S01: в S02 миграция `0003_s02_workspaces_versions` переносит `demo_documents` в новые таблицы (`workspaces`/`contents`/`sources`/`source_versions`) с сохранением ID, версий, provenance и golden digest, сохраняя `/demo/*`, `/ask`, `/meta` и seed-контракт; см. `learning/S02/index.md`.
 - **Основной учебный файл:** `learning/S01/index.md`.
 
 ## 1. Что показали независимые ревью

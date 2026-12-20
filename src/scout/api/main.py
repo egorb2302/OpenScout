@@ -1,29 +1,27 @@
-import json
 import logging
-import secrets
-import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from scout import SPEC_REVISION
+from scout.api.middleware import ScoutRequestMiddleware
 from scout.api.routes import router
+from scout.api.spaces_routes import router as spaces_router
 from scout.config import Settings
 from scout.corpus.fixtures import FixtureBundle, load_fixture_bundle
 from scout.corpus.generator import load_corpus
 from scout.db import build_engine, build_sessionmaker
 from scout.errors import ApiError, error_payload
+from scout.limits import MAX_REQUEST_BODY_BYTES
 from scout.readiness import DEFAULT_ALEMBIC_SCRIPT_LOCATION
 from scout.sources.adapter import DemoDelayedAdapter, SyntheticSourceAdapter
 from scout.sources.tracker import PullTracker
-
-logger = logging.getLogger("scout.http")
 
 SAFE_MESSAGES: dict[str, str] = {
     "missing": "Field required",
@@ -38,10 +36,10 @@ SAFE_MESSAGES: dict[str, str] = {
     "less_than_equal": "Input is above the allowed maximum",
     "string_too_short": "Input is too short",
     "string_too_long": "Input is too long",
+    "string_pattern_mismatch": "Input has an invalid format",
     "none_required": "Input must be null",
     "value_error": "Invalid value",
 }
-ALLOWED_LOG_METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"})
 
 
 def _request_id(request: Request) -> str:
@@ -101,47 +99,11 @@ def create_app(
         if alembic_script_location is not None
         else DEFAULT_ALEMBIC_SCRIPT_LOCATION
     )
-
-    @application.middleware("http")
-    async def request_context_middleware(
-        request: Request,
-        call_next: Callable[[Request], Awaitable[Response]],
-    ) -> Response:
-        request_id = secrets.token_hex(16)
-        request.state.request_id = request_id
-        started = time.perf_counter()
-        error_type: str | None = None
-        try:
-            response = await call_next(request)
-        except Exception as exc:
-            error_type = type(exc).__name__
-            response = JSONResponse(
-                status_code=500,
-                content=error_payload(
-                    code="internal_error",
-                    message="Internal server error",
-                    retryable=True,
-                    request_id=request_id,
-                ),
-            )
-        response.headers["X-Request-ID"] = request_id
-        route = request.scope.get("route")
-        route_template = str(getattr(route, "path", "<unmatched>"))
-        method = request.method.upper()
-        logged_method = method if method in ALLOWED_LOG_METHODS else "OTHER"
-        record: dict[str, Any] = {
-            "event": "http_request",
-            "request_id": request_id,
-            "method": logged_method,
-            "route_template": route_template,
-            "status": response.status_code,
-            "duration_ms": round((time.perf_counter() - started) * 1000, 3),
-            "mode": resolved_settings.mode,
-        }
-        if error_type is not None:
-            record["error_type"] = error_type
-        logger.info(json.dumps(record, ensure_ascii=False, sort_keys=True))
-        return response
+    application.add_middleware(
+        ScoutRequestMiddleware,
+        max_body_bytes=MAX_REQUEST_BODY_BYTES,
+        mode=resolved_settings.mode,
+    )
 
     @application.exception_handler(ApiError)
     async def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
@@ -160,7 +122,7 @@ def create_app(
         request: Request,
         exc: RequestValidationError,
     ) -> JSONResponse:
-        payload = error_payload(
+        payload: dict[str, Any] = error_payload(
             code="validation_error",
             message="Request validation failed",
             retryable=False,
@@ -191,6 +153,7 @@ def create_app(
         )
 
     application.include_router(router)
+    application.include_router(spaces_router)
     return application
 
 
