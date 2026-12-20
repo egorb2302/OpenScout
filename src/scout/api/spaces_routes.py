@@ -17,6 +17,7 @@ from scout.api.schemas import (
     WorkspaceListOut,
     WorkspaceOut,
 )
+from scout.limits import MAX_QUERY_OFFSET
 from scout.workspaces_service import (
     append_source_version,
     create_workspace,
@@ -51,7 +52,7 @@ async def list_spaces(
     settings: SettingsDep,
     session: SessionDep,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=MAX_QUERY_OFFSET)] = 0,
 ) -> WorkspaceListOut:
     return await list_workspaces(session, settings.owner_id, limit, offset)
 
@@ -88,7 +89,7 @@ async def list_sources_route(
     include_archived: Annotated[bool, Query()] = False,
     include_deleted: Annotated[bool, Query()] = False,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=MAX_QUERY_OFFSET)] = 0,
 ) -> SourceListOut:
     return await list_sources(
         session,
@@ -109,7 +110,7 @@ async def read_source_route(
     settings: SettingsDep,
     session: SessionDep,
     versions_limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    versions_offset: Annotated[int, Query(ge=0)] = 0,
+    versions_offset: Annotated[int, Query(ge=0, le=MAX_QUERY_OFFSET)] = 0,
 ) -> SourceDetailOut:
     return await get_source_detail(
         session,
@@ -178,7 +179,7 @@ async def dedup_route(
     settings: SettingsDep,
     session: SessionDep,
     groups_limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    groups_offset: Annotated[int, Query(ge=0)] = 0,
+    groups_offset: Annotated[int, Query(ge=0, le=MAX_QUERY_OFFSET)] = 0,
 ) -> DedupOut:
     return await get_dedup(
         session,
@@ -203,7 +204,7 @@ async def dedup_group_sources_route(
     settings: SettingsDep,
     session: SessionDep,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=MAX_QUERY_OFFSET)] = 0,
 ) -> DedupGroupSourcesOut:
     return await get_dedup_group_sources(
         session,

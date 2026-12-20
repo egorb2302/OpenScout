@@ -803,3 +803,113 @@ async def test_delete_tombstone_purge_and_repeat(test_url: str, main_url: str) -
             )
             == 0
         )
+
+
+async def test_purge_source_batch_with_multiple_revisions_and_shared_content(
+    test_url: str,
+    main_url: str,
+) -> None:
+    app = app_for(test_url, OWNER_A)
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Batch purge space")
+        space_id = space["id"]
+        shared = await import_source(client, space_id, title="Shared copy", content=TEXT_B)
+        source = await import_source(client, space_id, title="Many revisions", content=TEXT_A)
+        versions_url = f"/api/v1/spaces/{space_id}/sources/{source['id']}/versions"
+        assert (await client.post(versions_url, json={"content": TEXT_B})).status_code == 201
+        third = await client.post(versions_url, json={"content": TEXT_C})
+        assert third.status_code == 201
+        assert third.json()["versions_total"] == 3
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                f"SELECT count(*) FROM contents WHERE workspace_id = '{space_id}'",
+            )
+            == 3
+        )
+
+        deleted = await client.delete(f"/api/v1/sources/{source['id']}")
+        assert deleted.status_code == 200
+        body = deleted.json()
+        assert body["already_deleted"] is False
+        assert body["purged_versions"] == 3
+        assert body["purged_contents"] == 2
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                f"SELECT count(*) FROM contents WHERE workspace_id = '{space_id}'",
+            )
+            == 1
+        )
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                f"SELECT count(*) FROM source_versions WHERE source_id = '{source['id']}'",
+            )
+            == 0
+        )
+        shared_detail = await client.get(f"/api/v1/spaces/{space_id}/sources/{shared['id']}")
+        assert shared_detail.status_code == 200
+        assert shared_detail.json()["current_content"] == normalize_text(TEXT_B)
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                f"SELECT count(*) FROM contents WHERE workspace_id = '{space_id}'",
+            )
+            == 1
+        )
+
+
+async def test_oversized_offsets_return_validation_error(test_url: str) -> None:
+    app = app_for(test_url, OWNER_A)
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Offset bounds space")
+        space_id = space["id"]
+        first = await import_source(client, space_id, title="Offset A", content=TEXT_A)
+        await import_source(client, space_id, title="Offset A copy", content=TEXT_A)
+        content_hash_value = first["current_version"]["content_hash"]
+        oversized = 2_147_483_648
+        huge = 9_223_372_036_854_775_808
+        targets = [
+            ("/api/v1/spaces", {"offset": oversized}),
+            ("/api/v1/spaces", {"offset": huge}),
+            (f"/api/v1/spaces/{space_id}/sources", {"offset": oversized}),
+            (f"/api/v1/spaces/{space_id}/sources", {"offset": huge}),
+            (
+                f"/api/v1/spaces/{space_id}/sources/{first['id']}",
+                {"versions_offset": oversized},
+            ),
+            (
+                f"/api/v1/spaces/{space_id}/sources/{first['id']}",
+                {"versions_offset": huge},
+            ),
+            (f"/api/v1/spaces/{space_id}/dedup", {"groups_offset": oversized}),
+            (f"/api/v1/spaces/{space_id}/dedup", {"groups_offset": huge}),
+            (
+                f"/api/v1/spaces/{space_id}/dedup/groups/{content_hash_value}/sources",
+                {"kind": "vacancy", "offset": oversized},
+            ),
+            (
+                f"/api/v1/spaces/{space_id}/dedup/groups/{content_hash_value}/sources",
+                {"kind": "vacancy", "offset": huge},
+            ),
+        ]
+        for path, params in targets:
+            response = await client.get(path, params=params)
+            assert response.status_code == 422, (path, params, response.text)
+            payload = response.json()
+            assert payload["code"] == "validation_error"
+            assert payload["retryable"] is False
+            assert payload["details"]
+        boundary = await client.get("/api/v1/spaces", params={"limit": 1, "offset": 2_147_483_647})
+        assert boundary.status_code == 200
+        assert boundary.json()["items"] == []
+        assert boundary.json()["pagination"] == {
+            "limit": 1,
+            "offset": 2_147_483_647,
+            "total": 1,
+        }

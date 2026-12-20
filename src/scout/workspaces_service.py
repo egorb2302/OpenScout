@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
@@ -138,6 +140,13 @@ async def _source_detail(
     )
 
 
+@asynccontextmanager
+async def _consistent_read_transaction(session: AsyncSession) -> AsyncIterator[None]:
+    async with session.begin():
+        await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+        yield
+
+
 async def _require_personal_workspace(
     session: AsyncSession,
     workspace_id: UUID,
@@ -145,10 +154,16 @@ async def _require_personal_workspace(
     *,
     for_update: bool = False,
 ) -> Workspace:
+    if workspace_id == DEMO_WORKSPACE_ID:
+        raise ApiError(
+            403,
+            "demo_workspace_read_only",
+            "The demo workspace is read-only.",
+            retryable=False,
+        )
     statement = select(Workspace).where(
         Workspace.id == workspace_id,
         Workspace.owner_id == owner_id,
-        Workspace.id != DEMO_WORKSPACE_ID,
         Workspace.template != "demo",
     )
     if for_update:
@@ -173,18 +188,35 @@ async def _lock_source_in_workspace(
     source_id: UUID,
     owner_id: UUID,
 ) -> Source:
-    result = await session.execute(select(Source).where(Source.id == source_id).with_for_update())
-    source = result.scalar_one_or_none()
-    if source is None or source.owner_id != owner_id:
+    locked = (
+        await session.execute(
+            select(Source)
+            .where(
+                Source.id == source_id,
+                Source.workspace_id == workspace.id,
+                Source.owner_id == owner_id,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if locked is not None:
+        return locked
+    access = (
+        await session.execute(
+            select(Source.owner_id, Source.workspace_id).where(Source.id == source_id)
+        )
+    ).one_or_none()
+    if access is None or access.owner_id != owner_id:
         raise ApiError(404, "source_not_found", "Resource not found", retryable=False)
-    if source.workspace_id != workspace.id:
+    if access.workspace_id != workspace.id:
         raise ApiError(
             403,
             "source_not_in_workspace",
             "Source does not belong to this workspace.",
             retryable=False,
         )
-    return source
+    raise ApiError(404, "source_not_found", "Resource not found", retryable=False)
 
 
 async def _upsert_content(
@@ -505,16 +537,33 @@ async def get_source_detail(
     versions_offset: int,
 ) -> SourceDetailOut:
     workspace = await _require_personal_workspace(session, workspace_id, owner_id)
-    source = await session.get(Source, source_id)
-    if source is None or source.owner_id != owner_id:
-        raise ApiError(404, "source_not_found", "Resource not found", retryable=False)
-    if source.workspace_id != workspace.id:
-        raise ApiError(
-            403,
-            "source_not_in_workspace",
-            "Source does not belong to this workspace.",
-            retryable=False,
+    source = (
+        await session.execute(
+            select(Source)
+            .where(
+                Source.id == source_id,
+                Source.workspace_id == workspace.id,
+                Source.owner_id == owner_id,
+            )
+            .execution_options(populate_existing=True)
         )
+    ).scalar_one_or_none()
+    if source is None:
+        access = (
+            await session.execute(
+                select(Source.owner_id, Source.workspace_id).where(Source.id == source_id)
+            )
+        ).one_or_none()
+        if access is None or access.owner_id != owner_id:
+            raise ApiError(404, "source_not_found", "Resource not found", retryable=False)
+        if access.workspace_id != workspace.id:
+            raise ApiError(
+                403,
+                "source_not_in_workspace",
+                "Source does not belong to this workspace.",
+                retryable=False,
+            )
+        raise ApiError(404, "source_not_found", "Resource not found", retryable=False)
     if source.deleted_at is not None:
         raise ApiError(404, "source_deleted", "Source has been deleted.", retryable=False)
     return await _source_detail(session, source, versions_limit, versions_offset)
@@ -568,9 +617,8 @@ async def _purge_source(
         )
     now = _now()
     candidate_hashes = sorted(
-        {
-            str(value)
-            for value in (
+        set(
+            (
                 await session.execute(
                     select(SourceVersion.content_hash).where(
                         SourceVersion.workspace_id == source.workspace_id,
@@ -580,7 +628,7 @@ async def _purge_source(
             )
             .scalars()
             .all()
-        }
+        )
     )
     source.deleted_at = now
     source.excluded = True
@@ -609,41 +657,33 @@ async def _purge_source(
 
     purged_contents = 0
     if candidate_hashes:
-        content_rows = (
-            (
-                await session.execute(
-                    select(Content)
-                    .where(
-                        Content.workspace_id == source.workspace_id,
-                        Content.content_hash.in_(candidate_hashes),
-                    )
-                    .order_by(Content.content_hash.asc())
-                    .with_for_update()
-                )
+        await session.execute(
+            select(Content.content_hash)
+            .where(
+                Content.workspace_id == source.workspace_id,
+                Content.content_hash.in_(candidate_hashes),
             )
-            .scalars()
-            .all()
+            .order_by(Content.content_hash.asc())
+            .with_for_update()
+        )
+        remaining_reference = (
+            select(SourceVersion.id)
+            .where(
+                SourceVersion.workspace_id == Content.workspace_id,
+                SourceVersion.content_hash == Content.content_hash,
+            )
+            .correlate(Content)
+            .exists()
         )
         await session.execute(text("SELECT set_config('scout.allow_content_delete', 'on', true)"))
-        for content in content_rows:
-            remaining = (
-                await session.execute(
-                    select(SourceVersion.id)
-                    .where(
-                        SourceVersion.workspace_id == source.workspace_id,
-                        SourceVersion.content_hash == content.content_hash,
-                    )
-                    .limit(1)
-                )
-            ).scalar_one_or_none()
-            if remaining is None:
-                delete_result = await session.execute(
-                    delete(Content).where(
-                        Content.workspace_id == source.workspace_id,
-                        Content.content_hash == content.content_hash,
-                    )
-                )
-                purged_contents += int(getattr(delete_result, "rowcount", 0) or 0)
+        delete_result = await session.execute(
+            delete(Content).where(
+                Content.workspace_id == source.workspace_id,
+                Content.content_hash.in_(candidate_hashes),
+                ~remaining_reference,
+            )
+        )
+        purged_contents = int(getattr(delete_result, "rowcount", 0) or 0)
         await session.execute(text("SELECT set_config('scout.allow_content_delete', 'off', true)"))
     return DeleteOut(
         source_id=source.id,
@@ -674,18 +714,26 @@ async def delete_source_global(
     owner_id: UUID,
 ) -> DeleteOut:
     async with session.begin():
-        preview = await session.get(Source, source_id)
-        if preview is None or preview.owner_id != owner_id:
+        target = (
+            await session.execute(
+                select(Source.workspace_id, Source.owner_id).where(Source.id == source_id)
+            )
+        ).one_or_none()
+        if target is None:
+            raise ApiError(404, "source_not_found", "Resource not found", retryable=False)
+        if target.workspace_id == DEMO_WORKSPACE_ID:
+            raise ApiError(
+                403,
+                "demo_workspace_read_only",
+                "The demo workspace is read-only.",
+                retryable=False,
+            )
+        if target.owner_id != owner_id:
             raise ApiError(404, "source_not_found", "Resource not found", retryable=False)
         workspace = await _require_personal_workspace(
-            session, preview.workspace_id, owner_id, for_update=True
+            session, target.workspace_id, owner_id, for_update=True
         )
-        result = await session.execute(
-            select(Source).where(Source.id == source_id).with_for_update()
-        )
-        source = result.scalar_one_or_none()
-        if source is None or source.owner_id != owner_id or source.workspace_id != workspace.id:
-            raise ApiError(404, "source_not_found", "Resource not found", retryable=False)
+        source = await _lock_source_in_workspace(session, workspace, source_id, owner_id)
         return await _purge_source(session, workspace, source)
 
 
@@ -708,7 +756,7 @@ def _current_version_join() -> Any:
     )
 
 
-async def get_dedup(
+async def _read_dedup(
     session: AsyncSession,
     workspace_id: UUID,
     owner_id: UUID,
@@ -814,7 +862,7 @@ async def get_dedup(
     )
 
 
-async def get_dedup_group_sources(
+async def _read_dedup_group_sources(
     session: AsyncSession,
     workspace_id: UUID,
     owner_id: UUID,
@@ -866,3 +914,41 @@ async def get_dedup_group_sources(
         items=[row[0] for row in rows],
         pagination=PaginationOut(limit=limit, offset=offset, total=total),
     )
+
+
+async def get_dedup(
+    session: AsyncSession,
+    workspace_id: UUID,
+    owner_id: UUID,
+    groups_limit: int,
+    groups_offset: int,
+) -> DedupOut:
+    async with _consistent_read_transaction(session):
+        return await _read_dedup(
+            session,
+            workspace_id,
+            owner_id,
+            groups_limit,
+            groups_offset,
+        )
+
+
+async def get_dedup_group_sources(
+    session: AsyncSession,
+    workspace_id: UUID,
+    owner_id: UUID,
+    kind: str,
+    content_hash_value: str,
+    limit: int,
+    offset: int,
+) -> DedupGroupSourcesOut:
+    async with _consistent_read_transaction(session):
+        return await _read_dedup_group_sources(
+            session,
+            workspace_id,
+            owner_id,
+            kind,
+            content_hash_value,
+            limit,
+            offset,
+        )

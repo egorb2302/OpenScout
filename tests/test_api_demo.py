@@ -213,6 +213,8 @@ async def test_filter_validation_negative(seeded_url: str) -> None:
             {"limit": "-1"},
             {"offset": "-1"},
             {"offset": "abc"},
+            {"offset": "2147483648"},
+            {"offset": "9223372036854775808"},
         ]
         for params in bad_requests:
             response = await client.get("/api/v1/demo/corpus", params=params)

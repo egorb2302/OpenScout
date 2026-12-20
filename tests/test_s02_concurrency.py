@@ -1,12 +1,17 @@
 import asyncio
-from uuid import uuid4
+import time
+from typing import Any
+from uuid import UUID, uuid4
 
 import pytest
+from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.pool import NullPool
 
 from scout.corpus.generator import load_corpus
 from scout.corpus.ids import DEMO_WORKSPACE_ID
 from scout.corpus.text import content_hash, normalize_text
+from scout.workspaces_service import get_dedup, get_dedup_group_sources
 from tests.s02_support import (
     OWNER_A,
     TEXT_A,
@@ -18,13 +23,61 @@ from tests.s02_support import (
 )
 from tests.support import (
     asgi_client,
+    assert_safe_test_database,
     execute_test_sql,
     execute_test_sql_params,
     execute_test_sql_transaction,
     fetch_test_scalar,
+    sync_database_url,
 )
 
 DEMO_ID = str(DEMO_WORKSPACE_ID)
+
+
+class _PausingSession:
+    def __init__(
+        self,
+        session: Any,
+        pause_after_call: int,
+        paused: asyncio.Event,
+        release: asyncio.Event,
+    ) -> None:
+        self._session = session
+        self._pause_after_call = pause_after_call
+        self._paused = paused
+        self._release = release
+        self.calls = 0
+
+    def begin(self) -> Any:
+        return self._session.begin()
+
+    async def execute(self, *args: Any, **kwargs: Any) -> Any:
+        result = await self._session.execute(*args, **kwargs)
+        self.calls += 1
+        if self.calls == self._pause_after_call:
+            self._paused.set()
+            await self._release.wait()
+        return result
+
+
+async def _wait_for_lock_waiters(
+    test_url: str,
+    main_url: str,
+    expected: int,
+    timeout: float = 5.0,
+) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        count = fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT count(*) FROM pg_stat_activity "
+            "WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        if int(count) >= expected:
+            return
+        await asyncio.sleep(0.02)
+    raise AssertionError(f"Timed out waiting for {expected} lock waiters")
 
 
 async def test_transaction_isolation_is_read_committed(test_url: str, main_url: str) -> None:
@@ -415,6 +468,251 @@ async def test_concurrent_delete_shared_copy_and_import_delete_invariants(
         detail = (await client.get(f"/api/v1/spaces/{space_id}/sources/{imported['id']}")).json()
         assert detail["current_content"] == normalize_text(TEXT_B)
         assert detail["current_version"]["content_hash"] == content_hash(normalize_text(TEXT_B))
+
+
+async def test_short_delete_patch_race_clears_concurrent_private_fields(
+    test_url: str,
+    main_url: str,
+) -> None:
+    app = app_for(test_url, OWNER_A)
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Patch delete race")
+        space_id = space["id"]
+        source = await import_source(client, space_id, title="Race target", content=TEXT_A)
+        assert source["source_uri"] is None
+        assert_safe_test_database(test_url, main_url)
+        holder_engine = create_engine(sync_database_url(test_url), poolclass=NullPool)
+        holder = holder_engine.connect()
+        holder_tx = holder.begin()
+        try:
+            holder.execute(
+                text("SELECT id FROM sources WHERE id = CAST(:id AS uuid) FOR UPDATE"),
+                {"id": source["id"]},
+            )
+            patch_task = asyncio.create_task(
+                client.patch(
+                    f"/api/v1/spaces/{space_id}/sources/{source['id']}",
+                    json={"source_uri": "https://secret.invalid/token-xyz"},
+                )
+            )
+            await _wait_for_lock_waiters(test_url, main_url, 1)
+            delete_task = asyncio.create_task(client.delete(f"/api/v1/sources/{source['id']}"))
+            await _wait_for_lock_waiters(test_url, main_url, 2)
+            holder_tx.rollback()
+            patch_response, delete_response = await asyncio.wait_for(
+                asyncio.gather(patch_task, delete_task),
+                timeout=10,
+            )
+        finally:
+            if holder_tx.is_active:
+                holder_tx.rollback()
+            holder.close()
+            holder_engine.dispose()
+        assert patch_response.status_code == 200
+        assert patch_response.json()["source_uri"] == "https://secret.invalid/token-xyz"
+        assert delete_response.status_code == 200
+        assert delete_response.json()["already_deleted"] is False
+        assert "token-xyz" not in delete_response.text
+        cleared = fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT source_uri IS NULL AND title IS NULL AND slug IS NULL "
+            "AND current_version_id IS NULL AND archived_at IS NULL "
+            "AND deleted_at IS NOT NULL FROM sources "
+            f"WHERE id = '{source['id']}'",
+        )
+        assert cleared is True
+
+
+async def test_concurrent_short_deletes_return_one_idempotent_result(
+    test_url: str,
+    main_url: str,
+) -> None:
+    app = app_for(test_url, OWNER_A)
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Delete delete race")
+        space_id = space["id"]
+        source = await import_source(client, space_id, title="Delete twice", content=TEXT_A)
+        assert_safe_test_database(test_url, main_url)
+        holder_engine = create_engine(sync_database_url(test_url), poolclass=NullPool)
+        holder = holder_engine.connect()
+        holder_tx = holder.begin()
+        try:
+            holder.execute(
+                text("SELECT id FROM workspaces WHERE id = CAST(:id AS uuid) FOR UPDATE"),
+                {"id": space_id},
+            )
+            first_task = asyncio.create_task(client.delete(f"/api/v1/sources/{source['id']}"))
+            second_task = asyncio.create_task(client.delete(f"/api/v1/sources/{source['id']}"))
+            await _wait_for_lock_waiters(test_url, main_url, 2)
+            holder_tx.rollback()
+            first_response, second_response = await asyncio.wait_for(
+                asyncio.gather(first_task, second_task),
+                timeout=10,
+            )
+        finally:
+            if holder_tx.is_active:
+                holder_tx.rollback()
+            holder.close()
+            holder_engine.dispose()
+        assert first_response.status_code == 200
+        assert second_response.status_code == 200
+        bodies = [first_response.json(), second_response.json()]
+        assert sorted(body["already_deleted"] for body in bodies) == [False, True]
+        assert bodies[0]["deleted_at"] == bodies[1]["deleted_at"]
+        real_delete = next(body for body in bodies if not body["already_deleted"])
+        repeated_delete = next(body for body in bodies if body["already_deleted"])
+        assert real_delete["purged_versions"] == 1
+        assert real_delete["purged_contents"] == 1
+        assert repeated_delete["purged_versions"] == 0
+        assert repeated_delete["purged_contents"] == 0
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT updated_at = deleted_at AND deleted_at IS NOT NULL "
+                f"FROM sources WHERE id = '{source['id']}'",
+            )
+            is True
+        )
+
+
+async def test_nested_source_access_does_not_lock_foreign_workspace_source(
+    test_url: str,
+    main_url: str,
+) -> None:
+    app = app_for(test_url, OWNER_A)
+    async with asgi_client(app) as client:
+        space_a = await create_workspace(client, "Access workspace A")
+        space_b = await create_workspace(client, "Access workspace B")
+        source_b = await import_source(client, space_b["id"], title="B source", content=TEXT_B)
+        assert_safe_test_database(test_url, main_url)
+        holder_engine = create_engine(sync_database_url(test_url), poolclass=NullPool)
+        holder = holder_engine.connect()
+        holder_tx = holder.begin()
+        try:
+            holder.execute(
+                text("SELECT id FROM sources WHERE id = CAST(:id AS uuid) FOR UPDATE"),
+                {"id": source_b["id"]},
+            )
+            patch_response = await asyncio.wait_for(
+                client.patch(
+                    f"/api/v1/spaces/{space_a['id']}/sources/{source_b['id']}",
+                    json={"title": "Should not lock B"},
+                ),
+                timeout=3,
+            )
+            detail_response = await asyncio.wait_for(
+                client.get(f"/api/v1/spaces/{space_a['id']}/sources/{source_b['id']}"),
+                timeout=3,
+            )
+        finally:
+            if holder_tx.is_active:
+                holder_tx.rollback()
+            holder.close()
+            holder_engine.dispose()
+        assert patch_response.status_code == 403
+        assert patch_response.json()["code"] == "source_not_in_workspace"
+        assert detail_response.status_code == 403
+        assert detail_response.json()["code"] == "source_not_in_workspace"
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                f"SELECT title FROM sources WHERE id = '{source_b['id']}'",
+            )
+            == "B source"
+        )
+
+
+async def test_dedup_uses_consistent_snapshot_under_concurrent_delete(
+    test_url: str,
+) -> None:
+    app = app_for(test_url, OWNER_A)
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Snapshot dedup")
+        space_id = space["id"]
+        first = await import_source(client, space_id, title="Snapshot A", content=TEXT_A)
+        duplicate = await import_source(client, space_id, title="Snapshot A copy", content=TEXT_A)
+        paused = asyncio.Event()
+        release = asyncio.Event()
+        real_session = app.state.sessionmaker()
+        wrapper = _PausingSession(real_session, 3, paused, release)
+
+        async def run_dedup() -> Any:
+            try:
+                return await get_dedup(wrapper, UUID(space_id), OWNER_A, 50, 0)
+            finally:
+                await real_session.close()
+
+        task = asyncio.create_task(run_dedup())
+        try:
+            await asyncio.wait_for(paused.wait(), timeout=5)
+            deleted = await client.delete(f"/api/v1/sources/{duplicate['id']}")
+            assert deleted.status_code == 200
+            release.set()
+            result = await asyncio.wait_for(task, timeout=5)
+        finally:
+            release.set()
+            if not task.done():
+                task.cancel()
+        assert result.active_sources == 2
+        assert result.active_versions == 2
+        assert result.unique_allowed_content_hashes == 1
+        assert result.unique_allowed_vacancy_contents == 1
+        assert result.duplicate_groups_total == 1
+        assert result.pagination.total == 1
+        assert len(result.duplicate_groups) == 1
+        assert result.duplicate_groups[0].source_count == 2
+        assert set(result.duplicate_groups[0].source_ids) == {
+            UUID(first["id"]),
+            UUID(duplicate["id"]),
+        }
+
+
+async def test_dedup_group_sources_uses_consistent_snapshot_under_concurrent_delete(
+    test_url: str,
+) -> None:
+    app = app_for(test_url, OWNER_A)
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Snapshot group sources")
+        space_id = space["id"]
+        first = await import_source(client, space_id, title="Group A", content=TEXT_B)
+        duplicate = await import_source(client, space_id, title="Group A copy", content=TEXT_B)
+        content_hash_value = first["current_version"]["content_hash"]
+        paused = asyncio.Event()
+        release = asyncio.Event()
+        real_session = app.state.sessionmaker()
+        wrapper = _PausingSession(real_session, 3, paused, release)
+
+        async def run_group_sources() -> Any:
+            try:
+                return await get_dedup_group_sources(
+                    wrapper,
+                    UUID(space_id),
+                    OWNER_A,
+                    "vacancy",
+                    content_hash_value,
+                    50,
+                    0,
+                )
+            finally:
+                await real_session.close()
+
+        task = asyncio.create_task(run_group_sources())
+        try:
+            await asyncio.wait_for(paused.wait(), timeout=5)
+            deleted = await client.delete(f"/api/v1/sources/{duplicate['id']}")
+            assert deleted.status_code == 200
+            release.set()
+            result = await asyncio.wait_for(task, timeout=5)
+        finally:
+            release.set()
+            if not task.done():
+                task.cancel()
+        assert result.total == 2
+        assert result.pagination.total == 2
+        assert set(result.items) == {UUID(first["id"]), UUID(duplicate["id"])}
 
 
 async def test_trigger_delete_guards_with_flags_set(seeded_url: str, main_url: str) -> None:

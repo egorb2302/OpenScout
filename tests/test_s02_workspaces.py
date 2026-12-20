@@ -260,6 +260,49 @@ async def test_demo_workspace_is_read_only_in_personal_api(
     assert meta == 45
 
 
+async def test_demo_workspace_is_protected_for_any_configured_owner(
+    seeded_url: str,
+) -> None:
+    app = app_for(seeded_url, OWNER_B)
+    demo_source = next(doc for doc in load_corpus() if doc.slug == "vacancy-control-a")
+    sentinel = "SENTINEL_OTHER_OWNER_DEMO_888"
+    async with asgi_client(app) as client:
+        listing = await client.get("/api/v1/spaces")
+        assert listing.status_code == 200
+        assert listing.json()["items"] == []
+        calls = [
+            client.get(f"/api/v1/spaces/{DEMO_ID}"),
+            client.get(f"/api/v1/spaces/{DEMO_ID}/sources"),
+            client.get(f"/api/v1/spaces/{DEMO_ID}/sources/{demo_source.source_id}"),
+            client.post(
+                f"/api/v1/spaces/{DEMO_ID}/sources/import-text",
+                json={"kind": "vacancy", "title": "Hack", "content": sentinel},
+            ),
+            client.patch(
+                f"/api/v1/spaces/{DEMO_ID}/sources/{demo_source.source_id}",
+                json={"title": "Hack"},
+            ),
+            client.post(
+                f"/api/v1/spaces/{DEMO_ID}/sources/{demo_source.source_id}/versions",
+                json={"content": sentinel},
+            ),
+            client.delete(f"/api/v1/spaces/{DEMO_ID}/sources/{demo_source.source_id}"),
+            client.delete(f"/api/v1/sources/{demo_source.source_id}"),
+            client.get(f"/api/v1/spaces/{DEMO_ID}/dedup"),
+        ]
+        for call in calls:
+            response = await call
+            assert response.status_code == 403
+            assert response.json()["code"] == "demo_workspace_read_only"
+            assert sentinel not in response.text
+
+    from scout.seed import check_database
+
+    check = await check_database(seeded_url)
+    assert check["ok"] is True
+    assert check["integrity"] == "ok"
+
+
 async def test_demo_workspace_protection_survives_corrupted_template(
     seeded_url: str,
     main_url: str,

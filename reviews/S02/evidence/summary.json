@@ -7,7 +7,7 @@
           "body": {
             "code": "demo_corpus_unavailable",
             "message": "Demo corpus is unavailable or does not match the recorded answer.",
-            "request_id": "de3fe1d778f1e9a964d8994bc4518490",
+            "request_id": "f0414609453e6ffc3372b23f3ae86ea3",
             "retryable": false
           },
           "status": 409
@@ -115,13 +115,13 @@
     },
     "delayed_source_keeps_api_responsive": {
       "detail": {
-        "active_meta_sample_count": 35,
-        "active_sample_count": 70,
-        "detection_offset_ms": 67.213,
-        "max_active_probe_duration_ms": 74.571,
-        "max_active_sample_end_ms": 2030.142,
-        "min_active_sample_start_ms": 46.965,
-        "pull_completed_offset_ms": 2050.388,
+        "active_meta_sample_count": 36,
+        "active_sample_count": 71,
+        "detection_offset_ms": 81.415,
+        "max_active_probe_duration_ms": 64.446,
+        "max_active_sample_end_ms": 2045.976,
+        "min_active_sample_start_ms": 45.522,
+        "pull_completed_offset_ms": 2052.412,
         "pull_start_offset_ms": 0.0
       },
       "passed": true
@@ -140,7 +140,7 @@
         "ask_known": {
           "code": "live_unavailable",
           "message": "Live model integration is not available in Scout S01.",
-          "request_id": "119292acf3cedc93c5b5be5d53a23baa",
+          "request_id": "540875021ff74f10297ea87aa1c1e0ee",
           "retryable": false
         },
         "demo_statuses": [
@@ -186,9 +186,9 @@
     },
     "logs_content_free": {
       "detail": {
-        "delay_log_bytes": 14044,
+        "delay_log_bytes": 14413,
         "delay_log_contains_document_content": false,
-        "demo_log_bytes": 4491,
+        "demo_log_bytes": 4492,
         "demo_log_contains_document_content": false,
         "demo_log_contains_sentinels": false,
         "demo_log_has_access_log": false,
@@ -203,7 +203,7 @@
           "upgrade",
           "head"
         ],
-        "elapsed_ms": 963.112,
+        "elapsed_ms": 963.172,
         "returncode": 0,
         "stderr": "",
         "stdout": ""
@@ -285,7 +285,7 @@
   "golden_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
   "mode": "local-windows-postgres18-uvicorn",
   "secret_leak_check": {
-    "files_scanned": 10,
+    "files_scanned": 15,
     "leaks": [],
     "passed": true,
     "secrets_checked": 0

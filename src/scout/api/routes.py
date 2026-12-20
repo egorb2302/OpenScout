@@ -30,6 +30,7 @@ from scout.corpus.generator import CorpusDocument
 from scout.corpus.ids import DEMO_WORKSPACE_ID
 from scout.demo_state import DemoAudit, audit_demo_state, load_demo_documents
 from scout.errors import ApiError, error_payload
+from scout.limits import MAX_QUERY_OFFSET
 from scout.models import Source, SourceVersion
 from scout.readiness import check_readiness
 
@@ -147,7 +148,7 @@ async def list_corpus(
     ] = None,
     source_id: Annotated[UUID | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=MAX_QUERY_OFFSET)] = 0,
 ) -> CorpusListOut:
     _require_demo(settings)
     docs = await load_demo_documents(session)

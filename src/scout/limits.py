@@ -12,6 +12,7 @@ MAX_METADATA_DEPTH = 5
 DEDUP_PREVIEW_LIMIT = 50
 DEFAULT_PAGE_LIMIT = 50
 MAX_PAGE_LIMIT = 100
+MAX_QUERY_OFFSET = 2_147_483_647
 
 
 def has_forbidden_chars(value: str) -> bool:
