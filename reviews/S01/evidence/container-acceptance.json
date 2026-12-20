@@ -1,0 +1,2872 @@
+{
+  "all_passed": true,
+  "checks": {
+    "clean_start_empty_corpus": {
+      "detail": null,
+      "passed": true
+    },
+    "container_delayed_source_responsive": {
+      "detail": {
+        "active_meta_sample_count": 54,
+        "active_sample_count": 108,
+        "detection_offset_ms": 39.968,
+        "max_active_probe_duration_ms": 14.466,
+        "max_active_sample_end_ms": 2023.888,
+        "min_active_sample_start_ms": 31.384,
+        "pull_completed_offset_ms": 2024.365,
+        "pull_start_offset_ms": 0.0
+      },
+      "passed": true
+    },
+    "container_live_mode_explicitly_unavailable": {
+      "detail": null,
+      "passed": true
+    },
+    "container_logs_content_free": {
+      "detail": {
+        "has_access_log": false,
+        "has_document_content": false,
+        "has_structured_request_log": true,
+        "log_bytes": 622
+      },
+      "passed": true
+    },
+    "container_seed_twice_same_corpus": {
+      "detail": {
+        "counts": {
+          "by_kind": {
+            "course": 1,
+            "note": 10,
+            "project": 3,
+            "resume": 1,
+            "vacancy": 30
+          },
+          "content_hashes": 44,
+          "sources": 40,
+          "total": 45
+        },
+        "digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8"
+      },
+      "passed": true
+    },
+    "containers_healthy": {
+      "detail": {
+        "api_health": "healthy",
+        "db_health": "healthy"
+      },
+      "passed": true
+    },
+    "demo_container_offline_fixture_and_corpus": {
+      "detail": null,
+      "passed": true
+    },
+    "persisted_volume_restart_keeps_corpus": {
+      "detail": null,
+      "passed": true
+    }
+  },
+  "cleanup": {
+    "command": [
+      "docker",
+      "compose",
+      "-f",
+      "compose.yaml",
+      "-f",
+      "compose.dev.yaml",
+      "down",
+      "-v"
+    ],
+    "returncode": 0
+  },
+  "docker": {
+    "compose": "Docker Compose version v5.5.0",
+    "server": "29.7.2 OS=linux Driver=overlayfs",
+    "version": "Docker version 29.7.2, build a7dcaa6"
+  },
+  "failed_checks": [],
+  "steps": {
+    "before_seed": {
+      "ask": {
+        "body": {
+          "code": "demo_corpus_unavailable",
+          "message": "Demo corpus is unavailable or does not match the recorded answer.",
+          "request_id": "78e205e9c80c31e47b7a851ff0efc8ec",
+          "retryable": false
+        },
+        "request_id": "78e205e9c80c31e47b7a851ff0efc8ec",
+        "status": 409
+      },
+      "corpus": {
+        "body": {
+          "actual_digest": null,
+          "corpus_revision": "s01-v1",
+          "counts": {
+            "by_kind": {
+              "course": 0,
+              "note": 0,
+              "project": 0,
+              "resume": 0,
+              "vacancy": 0
+            },
+            "content_hashes": 0,
+            "sources": 0,
+            "total": 0
+          },
+          "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "integrity": "empty",
+          "items": [],
+          "origin": "synthetic",
+          "pagination": {
+            "limit": 50,
+            "offset": 0,
+            "total": 0
+          },
+          "seeded": false,
+          "synthetic": true
+        },
+        "request_id": "6477b2792ea3424fc76b27b7f98c65e0",
+        "status": 200
+      },
+      "live": {
+        "body": {
+          "mode": "demo",
+          "status": "live"
+        },
+        "request_id": "926dd617cf15feb484fbf1a909251aee",
+        "status": 200
+      },
+      "meta": {
+        "body": {
+          "corpus": {
+            "actual_digest": null,
+            "corpus_revision": "s01-v1",
+            "counts": {
+              "by_kind": {
+                "course": 0,
+                "note": 0,
+                "project": 0,
+                "resume": 0,
+                "vacancy": 0
+              },
+              "content_hashes": 0,
+              "sources": 0,
+              "total": 0
+            },
+            "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "integrity": "empty",
+            "origin": "synthetic",
+            "seeded": false,
+            "synthetic": true
+          },
+          "corpus_revision": "s01-v1",
+          "demo_available": true,
+          "live_available": false,
+          "mode": "demo",
+          "model_available": false,
+          "runtime": {
+            "active_demo_pulls": 0,
+            "pull_started_count": 0
+          },
+          "spec_revision": "0.1"
+        },
+        "request_id": "4bc94909f8da7394bed7e7076f994fb9",
+        "status": 200
+      },
+      "ready": {
+        "body": {
+          "checks": {
+            "database": "ok",
+            "migrations": "ok"
+          },
+          "mode": "demo",
+          "status": "ready"
+        },
+        "request_id": "8d30442fd91311ae502be9eb5e0ec4e4",
+        "status": 200
+      }
+    },
+    "delayed_source": {
+      "compose_up_exit": 0,
+      "measurement": {
+        "detection_offset_ms": 39.968,
+        "failure_reasons": [],
+        "max_detection_ms": 500.0,
+        "max_probe_ms": 500.0,
+        "min_coverage_offset_ms": 1500.0,
+        "passed": true,
+        "pull": {
+          "body": {
+            "content_hash": "36a9e37ba0f5f71ee139efc43796178d6147c1f7047a237601f314375c8e6047",
+            "corpus_revision": "s01-v1",
+            "delay_ms": 2000,
+            "elapsed_ms": 2001.823,
+            "origin": "synthetic",
+            "revision": 2,
+            "source_id": "2dec6617-1715-5b08-b713-b0203b0fd30e",
+            "synthetic": true,
+            "unchanged": true,
+            "version_id": "e047d1fa-a1b9-59d4-9379-92009cb09b0e"
+          },
+          "completed_offset_ms": 2024.365,
+          "elapsed_ms": 2012.011,
+          "error": null,
+          "start_offset_ms": 12.354,
+          "status": 200
+        },
+        "samples": [
+          {
+            "active_demo_pulls": 0,
+            "active_window": false,
+            "duration_ms": 10.267,
+            "end_offset_ms": 10.754,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 0,
+            "start_offset_ms": 0.487,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 8.583,
+            "end_offset_ms": 39.968,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 31.384,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 3.333,
+            "end_offset_ms": 43.349,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 40.016,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.405,
+            "end_offset_ms": 73.79,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 64.385,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 8.223,
+            "end_offset_ms": 82.054,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 73.832,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.872,
+            "end_offset_ms": 112.299,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 102.427,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 9.46,
+            "end_offset_ms": 121.798,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 112.338,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.401,
+            "end_offset_ms": 152.047,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 142.647,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 3.891,
+            "end_offset_ms": 155.975,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 152.084,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.809,
+            "end_offset_ms": 186.061,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 176.252,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 8.443,
+            "end_offset_ms": 194.54,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 186.097,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.574,
+            "end_offset_ms": 224.586,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 215.012,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 8.906,
+            "end_offset_ms": 233.53,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 224.624,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.635,
+            "end_offset_ms": 263.71,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 254.075,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 3.015,
+            "end_offset_ms": 266.766,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 263.751,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.707,
+            "end_offset_ms": 297.147,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 287.44,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 7.955,
+            "end_offset_ms": 305.15,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 297.195,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.046,
+            "end_offset_ms": 334.745,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 325.699,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 9.02,
+            "end_offset_ms": 343.813,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 334.793,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.108,
+            "end_offset_ms": 373.294,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 364.186,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 2.849,
+            "end_offset_ms": 376.181,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 373.331,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.733,
+            "end_offset_ms": 406.986,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 397.253,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 8.191,
+            "end_offset_ms": 415.212,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 407.022,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 10.084,
+            "end_offset_ms": 446.202,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 436.118,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 9.162,
+            "end_offset_ms": 455.409,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 446.247,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 10.149,
+            "end_offset_ms": 485.954,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 475.805,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 3.346,
+            "end_offset_ms": 489.34,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 485.994,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 8.985,
+            "end_offset_ms": 518.827,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 509.842,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 7.446,
+            "end_offset_ms": 526.315,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 518.869,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.163,
+            "end_offset_ms": 556.53,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 547.368,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 9.01,
+            "end_offset_ms": 565.585,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 556.575,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 8.996,
+            "end_offset_ms": 595.193,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 586.197,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 2.856,
+            "end_offset_ms": 598.087,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 595.232,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 8.653,
+            "end_offset_ms": 627.325,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 618.672,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 8.155,
+            "end_offset_ms": 635.519,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 627.364,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 10.091,
+            "end_offset_ms": 665.86,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 655.769,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 9.015,
+            "end_offset_ms": 674.917,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 665.902,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.367,
+            "end_offset_ms": 705.276,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 695.909,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 3.898,
+            "end_offset_ms": 709.219,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 705.321,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.887,
+            "end_offset_ms": 739.654,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 729.766,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 8.454,
+            "end_offset_ms": 748.153,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 739.699,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.007,
+            "end_offset_ms": 777.759,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 768.753,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 8.731,
+            "end_offset_ms": 786.544,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 777.814,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.638,
+            "end_offset_ms": 816.76,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 807.122,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 3.797,
+            "end_offset_ms": 820.625,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 816.828,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.451,
+            "end_offset_ms": 850.779,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 841.328,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 8.816,
+            "end_offset_ms": 859.633,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 850.817,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.353,
+            "end_offset_ms": 889.265,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 879.912,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 9.201,
+            "end_offset_ms": 898.503,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 889.302,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 10.306,
+            "end_offset_ms": 928.966,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 918.66,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 3.347,
+            "end_offset_ms": 932.35,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 929.004,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 8.729,
+            "end_offset_ms": 961.358,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 952.629,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 8.538,
+            "end_offset_ms": 969.936,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 961.399,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.578,
+            "end_offset_ms": 999.744,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 990.165,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 8.287,
+            "end_offset_ms": 1008.075,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 999.788,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.082,
+            "end_offset_ms": 1038.027,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1028.945,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 3.373,
+            "end_offset_ms": 1041.44,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 1038.067,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 8.831,
+            "end_offset_ms": 1070.531,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1061.7,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 7.54,
+            "end_offset_ms": 1078.115,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 1070.574,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.269,
+            "end_offset_ms": 1107.664,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1098.394,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 9.238,
+            "end_offset_ms": 1116.945,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 1107.707,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.153,
+            "end_offset_ms": 1146.46,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1137.307,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 3.818,
+            "end_offset_ms": 1150.317,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 1146.499,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.056,
+            "end_offset_ms": 1179.545,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1170.489,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 8.139,
+            "end_offset_ms": 1187.728,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 1179.588,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.004,
+            "end_offset_ms": 1217.038,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1208.034,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 9.237,
+            "end_offset_ms": 1226.313,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 1217.076,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 8.992,
+            "end_offset_ms": 1255.57,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1246.579,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 3.464,
+            "end_offset_ms": 1259.077,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 1255.613,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 8.942,
+            "end_offset_ms": 1289.252,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1280.31,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 8.179,
+            "end_offset_ms": 1297.466,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 1289.288,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 8.79,
+            "end_offset_ms": 1326.732,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1317.943,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 8.735,
+            "end_offset_ms": 1335.506,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 1326.771,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 10.004,
+            "end_offset_ms": 1366.654,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1356.65,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 3.205,
+            "end_offset_ms": 1369.897,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 1366.692,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.486,
+            "end_offset_ms": 1399.729,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1390.243,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 7.619,
+            "end_offset_ms": 1407.386,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 1399.767,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 8.604,
+            "end_offset_ms": 1436.773,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1428.169,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 9.09,
+            "end_offset_ms": 1445.92,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 1436.83,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.235,
+            "end_offset_ms": 1475.529,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1466.293,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 3.542,
+            "end_offset_ms": 1479.108,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 1475.567,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.255,
+            "end_offset_ms": 1509.322,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1500.067,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 8.22,
+            "end_offset_ms": 1517.581,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 1509.362,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.389,
+            "end_offset_ms": 1547.752,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1538.362,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 9.128,
+            "end_offset_ms": 1556.921,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 1547.793,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 12.814,
+            "end_offset_ms": 1590.199,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1577.386,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 5.686,
+            "end_offset_ms": 1595.952,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 1590.266,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 13.355,
+            "end_offset_ms": 1629.883,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1616.527,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 13.561,
+            "end_offset_ms": 1643.502,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 1629.941,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 13.726,
+            "end_offset_ms": 1677.768,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1664.042,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 14.466,
+            "end_offset_ms": 1692.299,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 1677.833,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 8.6,
+            "end_offset_ms": 1721.122,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1712.523,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 2.642,
+            "end_offset_ms": 1723.804,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 1721.162,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.338,
+            "end_offset_ms": 1753.976,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1744.638,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 8.444,
+            "end_offset_ms": 1762.461,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 1754.017,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 8.916,
+            "end_offset_ms": 1791.848,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1782.932,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 9.488,
+            "end_offset_ms": 1801.393,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 1791.905,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.295,
+            "end_offset_ms": 1831.047,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1821.752,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 2.856,
+            "end_offset_ms": 1833.942,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 1831.086,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.833,
+            "end_offset_ms": 1863.906,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1854.073,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 8.226,
+            "end_offset_ms": 1872.192,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 1863.966,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.758,
+            "end_offset_ms": 1902.375,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1892.617,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 9.264,
+            "end_offset_ms": 1911.677,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 1902.413,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 8.642,
+            "end_offset_ms": 1941.55,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1932.909,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 3.258,
+            "end_offset_ms": 1944.849,
+            "error": null,
+            "kind": "live",
+            "path": "/api/v1/health/live",
+            "start_offset_ms": 1941.59,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 11.502,
+            "end_offset_ms": 1977.088,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 1965.586,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 7.865,
+            "end_offset_ms": 1984.987,
+            "error": null,
+            "kind": "ready",
+            "path": "/api/v1/health/ready",
+            "start_offset_ms": 1977.122,
+            "status": 200
+          },
+          {
+            "active_demo_pulls": 1,
+            "active_window": true,
+            "duration_ms": 9.02,
+            "end_offset_ms": 2014.792,
+            "error": null,
+            "kind": "meta",
+            "path": "/api/v1/meta",
+            "pull_started_count": 1,
+            "start_offset_ms": 2005.772,
+            "status": 200
+          },
+          {
+            "active_window": true,
+            "duration_ms": 9.059,
+            "end_offset_ms": 2023.888,
+            "error": null,
+            "kind": "corpus",
+            "path": "/api/v1/demo/corpus?limit=1",
+            "start_offset_ms": 2014.829,
+            "status": 200
+          }
+        ],
+        "timeline": {
+          "active_meta_sample_count": 54,
+          "active_sample_count": 108,
+          "detection_offset_ms": 39.968,
+          "max_active_probe_duration_ms": 14.466,
+          "max_active_sample_end_ms": 2023.888,
+          "min_active_sample_start_ms": 31.384,
+          "pull_completed_offset_ms": 2024.365,
+          "pull_start_offset_ms": 0.0
+        }
+      }
+    },
+    "demo_container": {
+      "ask": {
+        "body": {
+          "answer": "В материалах профиля нет подтверждения коммерческого опыта оценки RAG. Учебный курс показывает только учебное знакомство с RAG, а проекты и резюме не заявляют коммерческую практику RAG.",
+          "citations": [
+            {
+              "char_end": 440,
+              "char_start": 292,
+              "content_hash": "dbf4db84f2ab59fb09c1f83bcb408007949ce013ad1c3506bedb750204fcead1",
+              "quote": "Учебное знакомство с RAG: в рамках курса собран учебный прототип поиска по конспектам; промышленного внедрения и коммерческого опыта оценки RAG нет.",
+              "revision": 1,
+              "source_id": "c530ce25-8000-5bd8-a7ec-c051560bc06a",
+              "version_id": "1aed8c14-7e6f-5a68-a469-20e740ebcc3a"
+            },
+            {
+              "char_end": 602,
+              "char_start": 492,
+              "content_hash": "eca46890334e9e71d4ac1a49445a1dacb41a5a19d425868ee8a83de162140586",
+              "quote": "Retrieval-augmented generation (RAG): no commercial experience claimed. Completed an introductory course only.",
+              "revision": 1,
+              "source_id": "af0f352e-0a34-5948-84c3-2f8074afa4e3",
+              "version_id": "d5029579-ab1a-5a6e-9835-7a986553b242"
+            }
+          ],
+          "claims": [
+            {
+              "citation_version_ids": [],
+              "claim": "Коммерческий опыт оценки RAG не подтверждён материалами профиля.",
+              "status": "not_confirmed"
+            }
+          ],
+          "corpus_revision": "s01-v1",
+          "fixture_id": "control-commercial-rag-v1",
+          "fixture_revision": "s01-fixtures-v1",
+          "missing_evidence": [
+            "Нет проекта или резюме с подтверждением коммерческого опыта оценки RAG.",
+            "Учебный курс не является коммерческой практикой."
+          ],
+          "model_usage": null,
+          "origin": "prerecorded",
+          "outcome": "insufficient_evidence",
+          "simulated": true,
+          "synthetic": true
+        },
+        "request_id": "a0dff96363cde7fe3d47fd9180321500",
+        "status": 200
+      },
+      "ask_unknown": {
+        "body": {
+          "code": "demo_fixture_not_found",
+          "message": "No pre-recorded answer exists for this question in demo mode.",
+          "request_id": "b29517d8381efbebd9e7de02a9b7f99d",
+          "retryable": false
+        },
+        "request_id": "b29517d8381efbebd9e7de02a9b7f99d",
+        "status": 404
+      },
+      "corpus": {
+        "body": {
+          "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "corpus_revision": "s01-v1",
+          "counts": {
+            "by_kind": {
+              "course": 1,
+              "note": 10,
+              "project": 3,
+              "resume": 1,
+              "vacancy": 30
+            },
+            "content_hashes": 44,
+            "sources": 40,
+            "total": 45
+          },
+          "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "integrity": "ok",
+          "items": [
+            {
+              "content": "Готовность к релокации: нет, рассматриваю только удалённую работу.",
+              "content_hash": "dfbd5c9ac6bfb131a2aab37a9f2128d596133dd329b249bcc519e862c0d0d307",
+              "corpus_revision": "s01-v1",
+              "id": "b9f10203-8758-5da3-ae7c-f0b4f9cf04c8",
+              "kind": "note",
+              "metadata": {
+                "conflict": true,
+                "language": "ru",
+                "preference_only": true,
+                "topic": "relocation"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "note-relocation",
+              "source_id": "2dec6617-1715-5b08-b713-b0203b0fd30e",
+              "synthetic": true,
+              "title": "Заметка: релокация"
+            },
+            {
+              "content": "Готовность к релокации: да, рассматриваю переезд (удалённая работа не обязательна).",
+              "content_hash": "36a9e37ba0f5f71ee139efc43796178d6147c1f7047a237601f314375c8e6047",
+              "corpus_revision": "s01-v1",
+              "id": "e047d1fa-a1b9-59d4-9379-92009cb09b0e",
+              "kind": "note",
+              "metadata": {
+                "conflict": true,
+                "language": "ru",
+                "preference_only": true,
+                "topic": "relocation"
+              },
+              "origin": "synthetic",
+              "revision": 2,
+              "slug": "note-relocation",
+              "source_id": "2dec6617-1715-5b08-b713-b0203b0fd30e",
+              "synthetic": true,
+              "title": "Заметка: релокация"
+            },
+            {
+              "content": "Target salary: from 200,000 RUB per month.",
+              "content_hash": "ee306ad9915d207fbfe207195847195c9b6103083d033b5f5c612c661496e1f3",
+              "corpus_revision": "s01-v1",
+              "id": "07f5813e-eb01-5102-8371-85049fa070ec",
+              "kind": "note",
+              "metadata": {
+                "conflict": true,
+                "language": "en",
+                "preference_only": true,
+                "topic": "salary_currency"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "note-salary-currency",
+              "source_id": "27723a80-e5ef-5eab-ae8b-c1723e5ee104",
+              "synthetic": true,
+              "title": "Note: target salary"
+            },
+            {
+              "content": "Target salary: from 3,000 USD per month (not RUB).",
+              "content_hash": "043ccf276229ddc28045b7df9288ae6b7ce5652d9cab3309d585d850876b2914",
+              "corpus_revision": "s01-v1",
+              "id": "c6d28e1c-33b9-5cac-823e-b19bf9ee93fa",
+              "kind": "note",
+              "metadata": {
+                "conflict": true,
+                "language": "en",
+                "preference_only": true,
+                "topic": "salary_currency"
+              },
+              "origin": "synthetic",
+              "revision": 2,
+              "slug": "note-salary-currency",
+              "source_id": "27723a80-e5ef-5eab-ae8b-c1723e5ee104",
+              "synthetic": true,
+              "title": "Note: target salary"
+            },
+            {
+              "content": "Target seniority for the next role: middle.",
+              "content_hash": "62da4e41a93fb3e29e3ccc355071d33e525eee3f4b03ec4ca46452fc61872215",
+              "corpus_revision": "s01-v1",
+              "id": "a3d94ebf-99bb-5a7f-9496-6568b46ad85e",
+              "kind": "note",
+              "metadata": {
+                "conflict": true,
+                "language": "en",
+                "preference_only": true,
+                "topic": "seniority"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "note-seniority",
+              "source_id": "f7e840b0-1980-519c-a056-9790b18cbfd1",
+              "synthetic": true,
+              "title": "Note: target seniority"
+            },
+            {
+              "content": "Target seniority for the next role: senior (not middle).",
+              "content_hash": "fdd5a78b54c779091b2770019d83548661d36b17289f266edffc96fad5b4bc86",
+              "corpus_revision": "s01-v1",
+              "id": "aede0553-0653-52cc-a297-73637fb511ee",
+              "kind": "note",
+              "metadata": {
+                "conflict": true,
+                "language": "en",
+                "preference_only": true,
+                "topic": "seniority"
+              },
+              "origin": "synthetic",
+              "revision": 2,
+              "slug": "note-seniority",
+              "source_id": "f7e840b0-1980-519c-a056-9790b18cbfd1",
+              "synthetic": true,
+              "title": "Note: target seniority"
+            },
+            {
+              "content": "Целевая роль для поиска работы: backend-разработчик на Python.",
+              "content_hash": "2bcb6beeb8a7ec9452e11d276a01e9f2f28ca9064bd8ba19536775e64fe058dd",
+              "corpus_revision": "s01-v1",
+              "id": "5302b353-b7cb-5d11-a18b-f41601a031c2",
+              "kind": "note",
+              "metadata": {
+                "conflict": true,
+                "language": "ru",
+                "preference_only": true,
+                "topic": "target_role"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "note-target-role",
+              "source_id": "3ea0646a-3bc4-5c3d-9313-95e7e4efabea",
+              "synthetic": true,
+              "title": "Заметка: целевая роль"
+            },
+            {
+              "content": "Целевая роль для поиска работы: инженер по данным и поисковым системам (не backend-разработчик).",
+              "content_hash": "e4a9f9f890a93f424ab337e9d4c16aee26f03a6db1ed21205d6cb289854e641c",
+              "corpus_revision": "s01-v1",
+              "id": "c80cc7a9-52d5-5ca4-8070-5b92a185cbc2",
+              "kind": "note",
+              "metadata": {
+                "conflict": true,
+                "language": "ru",
+                "preference_only": true,
+                "topic": "target_role"
+              },
+              "origin": "synthetic",
+              "revision": 2,
+              "slug": "note-target-role",
+              "source_id": "3ea0646a-3bc4-5c3d-9313-95e7e4efabea",
+              "synthetic": true,
+              "title": "Заметка: целевая роль"
+            },
+            {
+              "content": "Предпочтительный формат работы: удалённая работа.",
+              "content_hash": "5ff78923ebb4642cf9fa3584fd096e8a1db46f9c8d7360ca32ed68f9b235625e",
+              "corpus_revision": "s01-v1",
+              "id": "e0494c01-7bcf-56c6-91ca-2aeced2c63eb",
+              "kind": "note",
+              "metadata": {
+                "conflict": true,
+                "language": "ru",
+                "preference_only": true,
+                "topic": "work_format"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "note-work-format",
+              "source_id": "12b68412-e09b-5c95-81bf-b7db28d7aee8",
+              "synthetic": true,
+              "title": "Заметка: формат работы"
+            },
+            {
+              "content": "Предпочтительный формат работы: гибрид с офисом (удалённая работа не подходит).",
+              "content_hash": "ee301d4fd8ad971b6f258b36e41bc05bbcf677213d35e114057b7815f4d551e3",
+              "corpus_revision": "s01-v1",
+              "id": "22e85f69-061e-5de0-b6c4-b4867775d1d7",
+              "kind": "note",
+              "metadata": {
+                "conflict": true,
+                "language": "ru",
+                "preference_only": true,
+                "topic": "work_format"
+              },
+              "origin": "synthetic",
+              "revision": 2,
+              "slug": "note-work-format",
+              "source_id": "12b68412-e09b-5c95-81bf-b7db28d7aee8",
+              "synthetic": true,
+              "title": "Заметка: формат работы"
+            },
+            {
+              "content": "Курс «Введение в retrieval-augmented generation (RAG)» — учебный материал.\n\nЧто изучено\n- Базовые принципы поиска по документам и векторным представлениям.\n- Учебный прототип ответов по конспектам без промышленного развёртывания.\n- Метрики качества поиска: recall и точность цитат.\n\nСтатус\n- Учебное знакомство с RAG: в рамках курса собран учебный прототип поиска по конспектам; промышленного внедрения и коммерческого опыта оценки RAG нет.\n- Категория опыта: учебный курс. Это не коммерческая практика.",
+              "content_hash": "dbf4db84f2ab59fb09c1f83bcb408007949ce013ad1c3506bedb750204fcead1",
+              "corpus_revision": "s01-v1",
+              "id": "1aed8c14-7e6f-5a68-a469-20e740ebcc3a",
+              "kind": "course",
+              "metadata": {
+                "commercial": false,
+                "completed": true,
+                "evidence_type": "coursework",
+                "language": "ru",
+                "provider": "Synthetic Learning Lab",
+                "skills": [
+                  "RAG"
+                ]
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "profile-course-rag-intro",
+              "source_id": "c530ce25-8000-5bd8-a7ec-c051560bc06a",
+              "synthetic": true,
+              "title": "Course — Introduction to Retrieval-Augmented Generation"
+            },
+            {
+              "content": "Ledger ETL is a personal project for turning monthly CSV exports into SQL reports.\n\nWhat I built\n- Python scripts that validate CSV files and load them into PostgreSQL.\n- SQL views for monthly totals and anomaly checks.\n- A small dashboard for exploring the result.\n\nMy role\n- Sole author.\n\nEvidence category: personal project. Scope: Python, SQL, PostgreSQL. No RAG or LLM components are used in this project.",
+              "content_hash": "7979f06f5e5adfe2e6e13ce0dd2ae018bfac0c99a9d27270f3603e92f828c5e6",
+              "corpus_revision": "s01-v1",
+              "id": "a043da10-9e6f-57d3-9d8d-aad6046af784",
+              "kind": "project",
+              "metadata": {
+                "commercial": false,
+                "evidence_type": "personal_project",
+                "language": "en",
+                "skills": [
+                  "Python",
+                  "SQL",
+                  "PostgreSQL"
+                ]
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "profile-project-ledger-etl",
+              "source_id": "9d6323a0-18af-5d5c-986a-1a6f670bc814",
+              "synthetic": true,
+              "title": "Project — Ledger ETL (Python)"
+            },
+            {
+              "content": "SQL Practice Notebook is a personal learning repository with solutions to analytical SQL exercises.\n\nWhat is inside\n- Fifty PostgreSQL queries covering joins, window functions and aggregation.\n- Short notes explain the reasoning behind each query.\n- A small test script checks expected row counts.\n\nEvidence category: personal project. Scope: SQL and PostgreSQL. No RAG or LLM components are used.",
+              "content_hash": "9db36c363cdcca6a81270e1b1f9d9d8b0d8a2acda250200264f34df3c60a9df5",
+              "corpus_revision": "s01-v1",
+              "id": "756e0d93-27ee-5565-a578-d7d230826a68",
+              "kind": "project",
+              "metadata": {
+                "commercial": false,
+                "evidence_type": "personal_project",
+                "language": "en",
+                "skills": [
+                  "SQL",
+                  "PostgreSQL"
+                ]
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "profile-project-sql-notebook",
+              "source_id": "308e4ef2-c13b-591a-88b5-dd5c3ad8beb3",
+              "synthetic": true,
+              "title": "Project — SQL Practice Notebook"
+            },
+            {
+              "content": "TaskFlow Board is a personal open-source project written in TypeScript.\n\nWhat I built\n- A kanban board using TypeScript, React and a Node.js API.\n- A PostgreSQL schema with optimistic updates and keyboard navigation.\n- Unit tests and a small continuous integration script.\n\nMy role\n- Sole maintainer: architecture, implementation and documentation.\n\nEvidence category: personal project. Scope: TypeScript, React, Node.js, PostgreSQL. No RAG components are used in this project.",
+              "content_hash": "748dce9308d692a6c0d3a97b362e6034381685b1c71dfdc26d5a006cce3546bf",
+              "corpus_revision": "s01-v1",
+              "id": "b64376c9-e37f-5dc4-bce6-0ef13d05d675",
+              "kind": "project",
+              "metadata": {
+                "commercial": false,
+                "evidence_type": "personal_project",
+                "language": "en",
+                "skills": [
+                  "TypeScript",
+                  "React",
+                  "Node.js",
+                  "PostgreSQL"
+                ]
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "profile-project-taskflow",
+              "source_id": "95c54405-218c-53db-895c-4281b09372ac",
+              "synthetic": true,
+              "title": "Project — TaskFlow Board (TypeScript)"
+            },
+            {
+              "content": "Synthetic Candidate — Backend and AI Engineering (synthetic demo profile)\n\nSummary\nJunior backend engineer with two years of commercial experience building TypeScript services and REST APIs.\n\nExperience\n- Freelance contract (2024–2025): built TypeScript and Node.js services with PostgreSQL storage and a React interface.\n- Internal reporting scripts: automated CSV and SQL reports with Python.\n\nSkills\n- TypeScript, JavaScript, Node.js, React, PostgreSQL, SQL, Python (working knowledge).\n- Retrieval-augmented generation (RAG): no commercial experience claimed. Completed an introductory course only.\n\nEvidence category: resume. All details are synthetic demo data.",
+              "content_hash": "eca46890334e9e71d4ac1a49445a1dacb41a5a19d425868ee8a83de162140586",
+              "corpus_revision": "s01-v1",
+              "id": "d5029579-ab1a-5a6e-9835-7a986553b242",
+              "kind": "resume",
+              "metadata": {
+                "commercial_rag": false,
+                "evidence_type": "resume",
+                "language": "en",
+                "synthetic_persona": "Synthetic Candidate"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "profile-resume",
+              "source_id": "af0f352e-0a34-5948-84c3-2f8074afa4e3",
+              "synthetic": true,
+              "title": "Resume — Synthetic Candidate"
+            },
+            {
+              "content": "Blue Harbor Logistics is hiring a Backend Python Engineer for its shipment tracking platform.\n\nRequirements (required):\n- Python and FastAPI experience in production services.\n- SQL and PostgreSQL schema design.\n\nNice to have (preferred):\n- Docker and Kubernetes basics.\n\nResponsibilities:\n- Build and maintain REST APIs for shipment tracking.\n- Review query performance and write automated tests.\n\nWork mode: remote. Posted: 2026-10-12.",
+              "content_hash": "fab9196dc215d2fcf3135bd31c85bd784125305c5a96f75c0c49b763de81fe11",
+              "corpus_revision": "s01-v1",
+              "id": "ccf3f9a5-eff4-501a-8e11-a225d2647278",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Blue Harbor Logistics",
+                "language": "en",
+                "posted_at": "2026-10-12",
+                "role": "Backend Python Engineer",
+                "salary": {
+                  "amount_max": 135000,
+                  "amount_min": 110000,
+                  "currency": "USD"
+                },
+                "scenario": "general",
+                "work_mode": "remote"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-001",
+              "source_id": "ea13d8f3-8928-5305-a108-7edbd1ae1f69",
+              "synthetic": true,
+              "title": "Backend Python Engineer — Blue Harbor Logistics"
+            },
+            {
+              "content": "Cedar Peak Retail needs a Senior Data Engineer for its demand forecasting warehouse.\n\nRequirements (required):\n- Python for data pipelines and SQL for analytical modeling.\n- Apache Airflow orchestration in production.\n\nNice to have (preferred):\n- dbt and Spark experience.\n\nResponsibilities:\n- Maintain reliable ingestion pipelines for store sales data.\n- Partner with analysts to document data quality checks.\n\nWork mode: hybrid. Posted: 2026-10-14.",
+              "content_hash": "e8bc4ce51332ddbcb09eb9182ca082d2f4cb0b6862f6b7dc140f2789a8d7c41c",
+              "corpus_revision": "s01-v1",
+              "id": "f908e9d2-bcd0-503e-a923-1bd022315fec",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Cedar Peak Retail",
+                "language": "en",
+                "posted_at": "2026-10-14",
+                "role": "Senior Data Engineer",
+                "salary": {
+                  "amount_max": 115000,
+                  "amount_min": 90000,
+                  "currency": "EUR"
+                },
+                "scenario": "general",
+                "work_mode": "hybrid"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-002",
+              "source_id": "a7d8eb3e-556a-5afb-bba5-2d4a8a4a2e57",
+              "synthetic": true,
+              "title": "Senior Data Engineer — Cedar Peak Retail"
+            },
+            {
+              "content": "Quiet Current AI is seeking an ML Engineer for recommendation quality work.\n\nRequirements (required):\n- Python and PyTorch model development.\n- Ability to design offline evaluation experiments.\n\nNice to have (preferred):\n- Vector database experience.\n- Experience with model monitoring.\n\nResponsibilities:\n- Train and evaluate ranking models.\n- Document experiment results and failure modes.\n\nWork mode: remote. Posted: 2026-10-18.",
+              "content_hash": "472d47be9ffea435f8c79789da30c78c756e9de802a42469b2301ca0bd1525cd",
+              "corpus_revision": "s01-v1",
+              "id": "4c67c69e-b998-5610-a8f2-d717388abd85",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Quiet Current AI",
+                "language": "en",
+                "posted_at": "2026-10-18",
+                "role": "ML Engineer",
+                "salary": {
+                  "amount_max": 170000,
+                  "amount_min": 140000,
+                  "currency": "USD"
+                },
+                "scenario": "general",
+                "work_mode": "remote"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-003",
+              "source_id": "78e08737-4040-550b-b4f8-3a7470a43451",
+              "synthetic": true,
+              "title": "ML Engineer — Quiet Current AI"
+            },
+            {
+              "content": "Linden and Field Studio is hiring a Full-Stack Developer for client web products.\n\nRequirements (required):\n- TypeScript and React for frontend features.\n- Node.js API development.\n\nNice to have (preferred):\n- PostgreSQL and containerized local development.\n\nResponsibilities:\n- Deliver accessible interfaces and supporting APIs.\n- Write integration tests for critical user flows.\n\nWork mode: hybrid. Posted: 2026-10-20.",
+              "content_hash": "4e3d1617052d44bdf082d93391def1e56b3871f27f97396211686296ae2c6c93",
+              "corpus_revision": "s01-v1",
+              "id": "89d91365-6006-5d91-881c-6f4d29b33e2e",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Linden and Field Studio",
+                "language": "en",
+                "posted_at": "2026-10-20",
+                "role": "Full-Stack Developer",
+                "salary": null,
+                "scenario": "general",
+                "work_mode": "hybrid"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-004",
+              "source_id": "c4474aa8-3cd2-51b6-938e-786585549b63",
+              "synthetic": true,
+              "title": "Full-Stack Developer — Linden and Field Studio"
+            },
+            {
+              "content": "Granite Rail Systems is looking for a .NET Backend Developer for timetable services.\n\nRequirements (required):\n- C# and .NET backend development.\n- SQL Server queries and performance tuning.\n\nNice to have (preferred):\n- Azure deployment experience.\n\nResponsibilities:\n- Develop scheduled timetable APIs.\n- Maintain integration tests for service boundaries.\n\nWork mode: onsite. Posted: 2026-10-22.",
+              "content_hash": "ae6b9e2eed96de4e4c98210209098b41ca8e34bc274dfa77782a8ba0ef961fb4",
+              "corpus_revision": "s01-v1",
+              "id": "57315348-bc01-513b-9ef6-2751b7d646fa",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Granite Rail Systems",
+                "language": "en",
+                "posted_at": "2026-10-22",
+                "role": ".NET Backend Developer",
+                "salary": {
+                  "amount_max": 125000,
+                  "amount_min": 100000,
+                  "currency": "USD"
+                },
+                "scenario": "general",
+                "work_mode": "onsite"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-005",
+              "source_id": "afb43586-4ba3-57fb-82b9-53d4141ec3f5",
+              "synthetic": true,
+              "title": ".NET Backend Developer — Granite Rail Systems"
+            },
+            {
+              "content": "Orbital Kite Robotics is hiring a C++ Simulation Engineer for warehouse robot planning.\n\nRequirements (required):\n- C++ development with modern standard library features.\n- Strong algorithms and data structures knowledge.\n\nNice to have (preferred):\n- Python scripting for test harnesses.\n\nResponsibilities:\n- Build deterministic motion simulation tools.\n- Profile and optimize path planning components.\n\nWork mode: onsite. Posted: 2026-10-24.",
+              "content_hash": "54f7ca2b4fc5c748bbaadd575d04b9cdb838d9f7c5cb2655590dfd0ae8ac4c9f",
+              "corpus_revision": "s01-v1",
+              "id": "4347bc34-df57-5e76-aed0-3cd5cc719cb6",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Orbital Kite Robotics",
+                "language": "en",
+                "posted_at": "2026-10-24",
+                "role": "C++ Simulation Engineer",
+                "salary": {
+                  "amount_max": 105000,
+                  "amount_min": 85000,
+                  "currency": "EUR"
+                },
+                "scenario": "general",
+                "work_mode": "onsite"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-006",
+              "source_id": "ebb85b24-5934-55e7-aed8-135922b74d07",
+              "synthetic": true,
+              "title": "C++ Simulation Engineer — Orbital Kite Robotics"
+            },
+            {
+              "content": "Sable Water Utilities is seeking a Java Platform Engineer for billing integrations.\n\nRequirements (required):\n- Java or Kotlin for backend services.\n- Spring Boot experience.\n\nNice to have (preferred):\n- PostgreSQL and message queues.\n\nResponsibilities:\n- Maintain billing integration services.\n- Improve observability and error handling.\n\nWork mode: hybrid. Posted: 2026-10-26.",
+              "content_hash": "6cf2833dc0738c6c0d04f4435b56f38d12a340806f54edc117fd2e111aaa0450",
+              "corpus_revision": "s01-v1",
+              "id": "c5c0d0be-389b-5b36-aeed-ca0753a7ba01",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Sable Water Utilities",
+                "language": "en",
+                "posted_at": "2026-10-26",
+                "role": "Java Platform Engineer",
+                "salary": {
+                  "amount_max": 90000,
+                  "amount_min": 70000,
+                  "currency": "GBP"
+                },
+                "scenario": "general",
+                "work_mode": "hybrid"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-007",
+              "source_id": "d5e87ca1-4758-5a46-b5a3-c27ed0b4421d",
+              "synthetic": true,
+              "title": "Java Platform Engineer — Sable Water Utilities"
+            },
+            {
+              "content": "Mosaic Leaf Media is hiring a JavaScript Frontend Developer for editorial dashboards.\n\nRequirements (required):\n- JavaScript and Vue for interactive dashboards.\n- Accessible HTML and CSS.\n\nNice to have (preferred):\n- Experience with content management systems.\n\nResponsibilities:\n- Build and maintain editing dashboards.\n- Collaborate with designers on component libraries.\n\nWork mode: remote. Posted: 2026-10-28.",
+              "content_hash": "5462b9da732e57385084c225d59e5edc1a418ea57ab4eae3a1be490a1987846c",
+              "corpus_revision": "s01-v1",
+              "id": "1167f597-005f-512c-9e08-5e501dba2d9b",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Mosaic Leaf Media",
+                "language": "en",
+                "posted_at": "2026-10-28",
+                "role": "JavaScript Frontend Developer",
+                "salary": null,
+                "scenario": "general",
+                "work_mode": "remote"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-008",
+              "source_id": "f4de6d6f-5b28-5eb0-85b1-d162e830436c",
+              "synthetic": true,
+              "title": "JavaScript Frontend Developer — Mosaic Leaf Media"
+            },
+            {
+              "content": "Timberline Cloud is looking for a DevOps Engineer to support its managed platform.\n\nRequirements (required):\n- Kubernetes and Terraform in production environments.\n- Docker image build and release workflows.\n\nNice to have (preferred):\n- Python automation scripts.\n\nResponsibilities:\n- Maintain cluster upgrades and deployment pipelines.\n- Improve incident runbooks and monitoring alerts.\n\nWork mode: remote. Posted: 2026-10-30.",
+              "content_hash": "5ea623e195dce058b7ce85a0ac89bbfd4c27462a9b74bb7a091e5a974d849ec3",
+              "corpus_revision": "s01-v1",
+              "id": "8323da92-7b59-5fd0-b4e4-35e42c236601",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Timberline Cloud",
+                "language": "en",
+                "posted_at": "2026-10-30",
+                "role": "DevOps Engineer",
+                "salary": {
+                  "amount_max": 150000,
+                  "amount_min": 125000,
+                  "currency": "USD"
+                },
+                "scenario": "general",
+                "work_mode": "remote"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-009",
+              "source_id": "fb5d6c7b-8bfa-5b84-98ec-b52263321784",
+              "synthetic": true,
+              "title": "DevOps Engineer — Timberline Cloud"
+            },
+            {
+              "content": "Harborlight Fintech is hiring a Product Analyst for its savings product team.\n\nRequirements (required):\n- SQL for cohort and funnel analysis.\n- Python for data cleaning and reporting.\n\nNice to have (preferred):\n- A/B testing design and interpretation.\n\nResponsibilities:\n- Build product metrics and dashboard queries.\n- Present weekly insights to product managers.\n\nWork mode: hybrid. Posted: 2026-11-01.",
+              "content_hash": "021197da2f88a2b285a87ae0c094e763d0e69d7997d5358cc846f938c34de7d7",
+              "corpus_revision": "s01-v1",
+              "id": "d67a4a64-2fb8-5813-a80c-bf4e5ff6c654",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Harborlight Fintech",
+                "language": "en",
+                "posted_at": "2026-11-01",
+                "role": "Product Analyst",
+                "salary": {
+                  "amount_max": 100000,
+                  "amount_min": 80000,
+                  "currency": "USD"
+                },
+                "scenario": "general",
+                "work_mode": "hybrid"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-010",
+              "source_id": "4181ee9f-fca0-5a5a-94f4-9085c4985374",
+              "synthetic": true,
+              "title": "Product Analyst — Harborlight Fintech"
+            },
+            {
+              "content": "Paper Lantern Health is seeking an LLM Application Engineer for clinical documentation helpers.\n\nRequirements (required):\n- Python service development.\n- LangChain orchestration for LLM workflows.\n\nNice to have (preferred):\n- LangGraph stateful workflows and prompt evaluation.\n\nResponsibilities:\n- Build guarded document summarization workflows.\n- Maintain evaluation suites for generated summaries.\n\nWork mode: hybrid. Posted: 2026-11-08.",
+              "content_hash": "9e56612a7ff7a83389e51498ab69ee045df0b8403eec03992fe8e4ba534140f7",
+              "corpus_revision": "s01-v1",
+              "id": "7c44e1e4-d306-576c-98de-032837902f27",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Paper Lantern Health",
+                "language": "en",
+                "posted_at": "2026-11-08",
+                "role": "LLM Application Engineer",
+                "salary": {
+                  "amount_max": 160000,
+                  "amount_min": 135000,
+                  "currency": "USD"
+                },
+                "scenario": "general",
+                "work_mode": "hybrid"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-011",
+              "source_id": "52dc8dc9-6f30-541d-b1c2-d824e6efb527",
+              "synthetic": true,
+              "title": "LLM Application Engineer — Paper Lantern Health"
+            },
+            {
+              "content": "Summit Meridian Search needs a Retrieval Engineer for enterprise document search.\n\nRequirements (required):\n- Python backend development.\n- Solid understanding of ranking and RRF fusion.\n\nNice to have (preferred):\n- RAG evaluation and pgvector experience.\n\nResponsibilities:\n- Implement hybrid retrieval experiments.\n- Analyze query failures and report metrics.\n\nWork mode: remote. Posted: 2026-11-10.",
+              "content_hash": "e6c76940471d9afffd1ffcd2e39906ce4a835b1eaf57fc2464eb902b82b91e50",
+              "corpus_revision": "s01-v1",
+              "id": "6285fbab-8bfc-5214-957e-6c4b6dc1a81f",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Summit Meridian Search",
+                "language": "en",
+                "posted_at": "2026-11-10",
+                "role": "Retrieval Engineer",
+                "salary": {
+                  "amount_max": 155000,
+                  "amount_min": 130000,
+                  "currency": "USD"
+                },
+                "scenario": "general",
+                "work_mode": "remote"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-012",
+              "source_id": "ef2adb12-4d1f-5039-bf4f-9528f08c64ac",
+              "synthetic": true,
+              "title": "Retrieval Engineer — Summit Meridian Search"
+            },
+            {
+              "content": "Fjordline Travel is hiring a Mobile Engineer for its booking app.\n\nRequirements (required):\n- Kotlin and Android development.\n- REST API integration and offline caching.\n\nNice to have (preferred):\n- Jetpack Compose experience.\n\nResponsibilities:\n- Build booking and check-in flows.\n- Improve automated UI tests.\n\nWork mode: remote. Posted: 2026-11-12.",
+              "content_hash": "266de802cc447e246fee334f0c555dcfebcb0b58c2f64d3021b5266165c5906e",
+              "corpus_revision": "s01-v1",
+              "id": "8cd47b2f-ef39-5d01-ada2-b030a7ad00da",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Fjordline Travel",
+                "language": "en",
+                "posted_at": "2026-11-12",
+                "role": "Mobile Engineer",
+                "salary": {
+                  "amount_max": 95000,
+                  "amount_min": 75000,
+                  "currency": "EUR"
+                },
+                "scenario": "general",
+                "work_mode": "remote"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-013",
+              "source_id": "ff99ef2a-2fb5-51c5-b2ab-f9597d9a0de4",
+              "synthetic": true,
+              "title": "Mobile Engineer — Fjordline Travel"
+            },
+            {
+              "content": "Alder Creek Payments is looking for a Go Platform Engineer for ledger services.\n\nRequirements (required):\n- Go for backend services.\n- PostgreSQL transaction design.\n\nNice to have (preferred):\n- Docker and OpenTelemetry.\n\nResponsibilities:\n- Build reliable payment ledger endpoints.\n- Write property-based tests for posting rules.\n\nWork mode: hybrid. Posted: 2026-11-14.",
+              "content_hash": "5a3b05111a99011a962f2777bf3e04b8979703002804f1813e6e001f12282e8f",
+              "corpus_revision": "s01-v1",
+              "id": "ee2569f6-b5bb-5db3-83b1-856ce9654577",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Alder Creek Payments",
+                "language": "en",
+                "posted_at": "2026-11-14",
+                "role": "Go Platform Engineer",
+                "salary": {
+                  "amount_max": 145000,
+                  "amount_min": 120000,
+                  "currency": "USD"
+                },
+                "scenario": "general",
+                "work_mode": "hybrid"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-014",
+              "source_id": "07c0630d-f535-5d89-831b-cabd7a639d0d",
+              "synthetic": true,
+              "title": "Go Platform Engineer — Alder Creek Payments"
+            },
+            {
+              "content": "Компания Северный Контур ищет Python-разработчика в команду внутренних сервисов.\n\nТребования (обязательно):\n- Python и FastAPI в коммерческих проектах.\n- PostgreSQL и написание SQL-запросов.\n\nЖелательно:\n- Опыт работы с Docker.\n\nЗадачи:\n- Разрабатывать API для внутренних сервисов.\n- Покрывать критичные сценарии автотестами.\n\nФормат работы: удалённо. Дата публикации: 2026-11-15.",
+              "content_hash": "dfaacf84367d8e2adec242c04ed419562375cbd27d216e613f979dc7d6b9b054",
+              "corpus_revision": "s01-v1",
+              "id": "0a807411-7eed-55f2-9197-c622479436d3",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Северный Контур",
+                "language": "ru",
+                "posted_at": "2026-11-15",
+                "role": "Python-разработчик (backend)",
+                "salary": {
+                  "amount_max": 280000,
+                  "amount_min": 220000,
+                  "currency": "RUB"
+                },
+                "scenario": "general",
+                "work_mode": "remote"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-015",
+              "source_id": "8a8ef445-655f-5d6a-b2e3-127387d1ff2c",
+              "synthetic": true,
+              "title": "Python-разработчик (backend) — Северный Контур"
+            },
+            {
+              "content": "Команда Речной Берег Аналитика приглашает аналитика данных для работы с продуктовыми метриками.\n\nТребования (обязательно):\n- SQL и PostgreSQL для аналитических запросов.\n- Умение строить понятные отчёты.\n\nЖелательно:\n- Python для автоматизации выгрузок.\n\nЗадачи:\n- Готовить регулярные отчёты по воронке продукта.\n- Проверять качество исходных данных.\n\nФормат работы: гибрид. Дата публикации: 2026-11-16.",
+              "content_hash": "4d13ad8de0eb4f3ed80503c74d8cae8c88d3df8e773314472cda8ba4d5d878f7",
+              "corpus_revision": "s01-v1",
+              "id": "595a0cbb-3cd8-56e9-87c2-03af3422a9e0",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Речной Берег Аналитика",
+                "language": "ru",
+                "posted_at": "2026-11-16",
+                "role": "Аналитик данных",
+                "salary": {
+                  "amount_max": 190000,
+                  "amount_min": 150000,
+                  "currency": "RUB"
+                },
+                "scenario": "general",
+                "work_mode": "hybrid"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-016",
+              "source_id": "332d3329-a032-5ede-922f-0a59ea272f24",
+              "synthetic": true,
+              "title": "Аналитик данных — Речной Берег Аналитика"
+            },
+            {
+              "content": "Липовый Двор ищет frontend-разработчика для клиентских интерфейсов.\n\nТребования (обязательно):\n- TypeScript и React.\n- Понимание доступности интерфейсов и клавиатурной навигации.\n\nЖелательно:\n- Опыт со сборкой Vite.\n\nЗадачи:\n- Разрабатывать компоненты личного кабинета.\n- Писать тесты для ключевых сценариев.\n\nФормат работы: удалённо. Дата публикации: 2026-11-17.",
+              "content_hash": "cdcff008abb351aad314d33c2d67142de49a362aa2ecbbb61d680bde0da193a8",
+              "corpus_revision": "s01-v1",
+              "id": "cf8c5b7e-69c4-5573-a8a2-b31376ba0a66",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Липовый Двор",
+                "language": "ru",
+                "posted_at": "2026-11-17",
+                "role": "Frontend-разработчик",
+                "salary": {
+                  "amount_max": 230000,
+                  "amount_min": 180000,
+                  "currency": "RUB"
+                },
+                "scenario": "general",
+                "work_mode": "remote"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-017",
+              "source_id": "f83494c5-b908-55c6-9a52-316ae351ada6",
+              "synthetic": true,
+              "title": "Frontend-разработчик — Липовый Двор"
+            },
+            {
+              "content": "Тихая Бухта Лабс ищет ML-инженера для задач ранжирования.\n\nТребования (обязательно):\n- Python и PyTorch.\n- Опыт проведения офлайн-экспериментов.\n\nЖелательно:\n- Навыки мониторинга моделей в продакшене.\n\nЗадачи:\n- Обучать и оценивать модели ранжирования.\n- Описывать результаты экспериментов и ограничения.\n\nФормат работы: удалённо. Дата публикации: 2026-11-18.",
+              "content_hash": "bdf1c968a5fd6abff3ebe8f208e6ba6b9c40c57aef43142763e293546855d913",
+              "corpus_revision": "s01-v1",
+              "id": "942999d4-aa5e-5ca9-a060-5b39740046db",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Тихая Бухта Лабс",
+                "language": "ru",
+                "posted_at": "2026-11-18",
+                "role": "ML-инженер",
+                "salary": {
+                  "amount_max": 320000,
+                  "amount_min": 250000,
+                  "currency": "RUB"
+                },
+                "scenario": "general",
+                "work_mode": "remote"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-018",
+              "source_id": "96f377a7-6fce-583f-9253-0cdd462a7bf0",
+              "synthetic": true,
+              "title": "ML-инженер — Тихая Бухта Лабс"
+            },
+            {
+              "content": "Гранитный Путь приглашает backend-разработчика в платёжную команду.\n\nТребования (обязательно):\n- Java или Kotlin для серверной разработки.\n- PostgreSQL.\n\nЖелательно:\n- Опыт работы с Docker и очередями сообщений.\n\nЗадачи:\n- Поддерживать платёжные интеграции.\n- Улучшать наблюдаемость сервисов.\n\nФормат работы: офис. Дата публикации: 2026-11-19.",
+              "content_hash": "39d0764d8c33034374b8e6ace06256950659e0946f22c5bff80791e8c781cf07",
+              "corpus_revision": "s01-v1",
+              "id": "87980b91-c7ee-5ce1-9121-10d4755872be",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Гранитный Путь",
+                "language": "ru",
+                "posted_at": "2026-11-19",
+                "role": "Backend-разработчик",
+                "salary": {
+                  "amount_max": 260000,
+                  "amount_min": 200000,
+                  "currency": "RUB"
+                },
+                "scenario": "general",
+                "work_mode": "onsite"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-019",
+              "source_id": "129e2e1e-2678-5026-94c9-201e46620d17",
+              "synthetic": true,
+              "title": "Backend-разработчик — Гранитный Путь"
+            },
+            {
+              "content": "Мозаичный Лист ищет инженера по автоматизации тестирования.\n\nТребования (обязательно):\n- Python и pytest для API-тестов.\n- Опыт описания тест-кейсов.\n\nЖелательно:\n- Playwright для браузерных сценариев.\n\nЗадачи:\n- Развивать набор регрессионных тестов.\n- Сопровождать CI-проверки перед релизом.\n\nФормат работы: гибрид. Дата публикации: 2026-11-20.",
+              "content_hash": "0a6b57ebd1f63badc34a80af3cd798b896a126db228298b3e7e04c0db7e034d1",
+              "corpus_revision": "s01-v1",
+              "id": "e04dff79-954e-5396-8abe-eb655154bc10",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Мозаичный Лист",
+                "language": "ru",
+                "posted_at": "2026-11-20",
+                "role": "QA Automation Engineer",
+                "salary": {
+                  "amount_max": 180000,
+                  "amount_min": 140000,
+                  "currency": "RUB"
+                },
+                "scenario": "general",
+                "work_mode": "hybrid"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-020",
+              "source_id": "5b506caf-0b4e-5b7f-b0b9-3fe88c8adc01",
+              "synthetic": true,
+              "title": "QA Automation Engineer — Мозаичный Лист"
+            },
+            {
+              "content": "Тайга Клауд ищет DevOps-инженера для поддержки облачной платформы.\n\nТребования (обязательно):\n- Docker и Kubernetes.\n- Опыт настройки CI/CD-пайплайнов.\n\nЖелательно:\n- Python для автоматизации.\n\nЗадачи:\n- Обновлять кластеры и пайплайны деплоя.\n- Улучшать мониторинг и алерты.\n\nДата публикации: 2026-11-21.",
+              "content_hash": "5d5fe98a0e3e1db72292db1b6daa80ebc7053f731bf4a63b68f671a0ddef79b8",
+              "corpus_revision": "s01-v1",
+              "id": "f5a028f6-0bcb-5f33-85d2-3569f3d9770d",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Тайга Клауд",
+                "language": "ru",
+                "posted_at": "2026-11-21",
+                "role": "DevOps-инженер",
+                "salary": null,
+                "scenario": "general",
+                "work_mode": "unspecified"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-021",
+              "source_id": "e162fc82-d24d-5a9a-b08c-17e64f41254c",
+              "synthetic": true,
+              "title": "DevOps-инженер — Тайга Клауд"
+            },
+            {
+              "content": "Copper Finch Labs is hiring a Security Engineer for application security reviews.\n\nRequirements (required):\n- Python scripting for automation and threat modeling.\n- Experience reviewing web application security.\n\nNice to have (preferred):\n- Go development.\n\nResponsibilities:\n- Run security reviews and document findings.\n- Build checks for common vulnerabilities.\n\nWork mode: hybrid. Posted: 2026-11-22.",
+              "content_hash": "765db987fe6e80bc3e867d20821c139f864228dd409985f96ed8c7c0333b9a27",
+              "corpus_revision": "s01-v1",
+              "id": "ecb6a2d6-98a8-5f4e-b648-532dd6d80948",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Copper Finch Labs",
+                "language": "en",
+                "posted_at": "2026-11-22",
+                "role": "Security Engineer",
+                "salary": null,
+                "scenario": "general",
+                "work_mode": "hybrid"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-022",
+              "source_id": "f273d356-474d-51d7-8e71-f75e6a55a00e",
+              "synthetic": true,
+              "title": "Security Engineer — Copper Finch Labs"
+            },
+            {
+              "content": "Bright Map Docs is seeking a Technical Writer for developer documentation.\n\nRequirements (required):\n- English editing and Markdown documentation.\n- Ability to interview engineers and verify examples.\n\nNice to have (preferred):\n- Python scripting for documentation examples.\n\nResponsibilities:\n- Write and maintain API guides.\n- Test code samples in documentation.\n\nWork mode: remote. Posted: 2026-11-23.",
+              "content_hash": "ac569ca2b76305bf21a23da90d6d5caed84b2ec0af76e6c37c0247846329146a",
+              "corpus_revision": "s01-v1",
+              "id": "33f923dd-b751-5592-8fdc-ec10824e7bd5",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Bright Map Docs",
+                "language": "en",
+                "posted_at": "2026-11-23",
+                "role": "Technical Writer",
+                "salary": {
+                  "amount_max": 80000,
+                  "amount_min": 65000,
+                  "currency": "USD"
+                },
+                "scenario": "general",
+                "work_mode": "remote"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-023",
+              "source_id": "74ac24ad-4df2-51f3-b540-a3c3ded8680b",
+              "synthetic": true,
+              "title": "Technical Writer — Bright Map Docs"
+            },
+            {
+              "content": "Stonebridge Census is hiring a Database Administrator for statistical data services.\n\nRequirements (required):\n- PostgreSQL administration and SQL tuning.\n- Backup and restore planning.\n\nNice to have (preferred):\n- Python automation for maintenance tasks.\n\nResponsibilities:\n- Monitor database health and query latency.\n- Plan schema upgrades with engineering teams.\n\nWork mode: onsite. Posted: 2026-11-24.",
+              "content_hash": "85865e788a3d631fa11eae1aa23a48a5b116dd81a601bd7b6460eeb46862fa28",
+              "corpus_revision": "s01-v1",
+              "id": "ac9266ba-7581-5032-b98c-d53d7feb473a",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Stonebridge Census",
+                "language": "en",
+                "posted_at": "2026-11-24",
+                "role": "Database Administrator",
+                "salary": {
+                  "amount_max": 85000,
+                  "amount_min": 70000,
+                  "currency": "EUR"
+                },
+                "scenario": "general",
+                "work_mode": "onsite"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-024",
+              "source_id": "d10278c5-0e0d-5d03-9969-5d9da6eaedd0",
+              "synthetic": true,
+              "title": "Database Administrator — Stonebridge Census"
+            },
+            {
+              "content": "Willow Byte Games is looking for a QA Engineer for its web client.\n\nRequirements (required):\n- TypeScript and Playwright for end-to-end tests.\n- Clear bug reports with steps to reproduce.\n\nNice to have (preferred):\n- Python for test data preparation.\n\nResponsibilities:\n- Maintain browser test suites.\n- Verify release candidates before deployment.\n\nWork mode: unspecified. Posted: 2026-11-25.",
+              "content_hash": "b0f95cbce041edf3ef75f091aa3982bdd294cd1293f05db53f1336e6956198d2",
+              "corpus_revision": "s01-v1",
+              "id": "d6c2d4e7-8f3f-588d-bde4-d5a61d0b17fd",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Willow Byte Games",
+                "language": "en",
+                "posted_at": "2026-11-25",
+                "role": "QA Engineer",
+                "salary": null,
+                "scenario": "general",
+                "work_mode": "unspecified"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-025",
+              "source_id": "3623064d-4adb-55bd-99c7-3260d0e3b6ea",
+              "synthetic": true,
+              "title": "QA Engineer — Willow Byte Games"
+            },
+            {
+              "content": "Harbor Finch Systems is hiring a Platform Engineering Lead for its developer platform.\n\nRequirements (required):\n- Python services and Kubernetes operations.\n- Experience leading a small engineering team.\n\nNice to have (preferred):\n- Incident response process design.\n\nResponsibilities:\n- Set technical direction for the platform team.\n- Coordinate reliability reviews and mentoring.\n\nWork mode: hybrid. Posted: 2026-11-26.",
+              "content_hash": "919499122a780be8f45c384ffb691f7f34bb7f893aa7645d3f701ca938fa4fdc",
+              "corpus_revision": "s01-v1",
+              "id": "4361da9f-ec31-58d3-9e1a-d7343dcacf61",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Harbor Finch Systems",
+                "language": "en",
+                "posted_at": "2026-11-26",
+                "role": "Platform Engineering Lead",
+                "salary": {
+                  "amount_max": 200000,
+                  "amount_min": 170000,
+                  "currency": "USD"
+                },
+                "scenario": "general",
+                "work_mode": "hybrid"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-026",
+              "source_id": "2120ecfe-8afc-5e28-a8b3-532525148ce9",
+              "synthetic": true,
+              "title": "Platform Engineering Lead — Harbor Finch Systems"
+            },
+            {
+              "content": "Northwind Analytics is hiring an Applied AI Engineer for its document intelligence team.\n\nRequirements (required):\n- Strong Python engineering experience in commercial projects.\n- Familiarity with retrieval systems and software testing.\n\nNice to have (preferred):\n- Experience evaluating RAG pipelines (retrieval-augmented generation) and their answer quality.\n\nResponsibilities:\n- Build Python services that index internal documents.\n- Design evaluation datasets and review retrieval quality with product teams.\n\nWork mode: hybrid. Posted: 2026-11-03.",
+              "content_hash": "7c387b2606e33b9cfd69eadeac3a6108f5959289e8bf1a9ada6fee4767ecabcd",
+              "corpus_revision": "s01-v1",
+              "id": "3958d381-5906-5113-ba62-f95ac68f7054",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Northwind Analytics",
+                "language": "en",
+                "posted_at": "2026-11-03",
+                "role": "Applied AI Engineer",
+                "role_in_scenario": "A",
+                "salary": {
+                  "amount_max": 150000,
+                  "amount_min": 120000,
+                  "currency": "USD"
+                },
+                "scenario": "control_story",
+                "work_mode": "hybrid"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-control-a",
+              "source_id": "7d5955f2-5afe-586e-8bae-afc27c13a8b0",
+              "synthetic": true,
+              "title": "Applied AI Engineer — Northwind Analytics"
+            },
+            {
+              "content": "Northwind Analytics is hiring an Applied AI Engineer for its document intelligence team.\n\nRequirements (required):\n- Strong Python engineering experience in commercial projects.\n- Familiarity with retrieval systems and software testing.\n\nNice to have (preferred):\n- Experience evaluating RAG pipelines (retrieval-augmented generation) and their answer quality.\n\nResponsibilities:\n- Build Python services that index internal documents.\n- Design evaluation datasets and review retrieval quality with product teams.\n\nWork mode: hybrid. Posted: 2026-11-03.",
+              "content_hash": "7c387b2606e33b9cfd69eadeac3a6108f5959289e8bf1a9ada6fee4767ecabcd",
+              "corpus_revision": "s01-v1",
+              "id": "1a0bd054-c46d-5480-bf55-958d6c36ca41",
+              "kind": "vacancy",
+              "metadata": {
+                "copy_of_slug": "vacancy-control-a",
+                "employer": "Northwind Analytics",
+                "language": "en",
+                "posted_at": "2026-11-03",
+                "role": "Applied AI Engineer",
+                "role_in_scenario": "A_copy",
+                "salary": {
+                  "amount_max": 150000,
+                  "amount_min": 120000,
+                  "currency": "USD"
+                },
+                "scenario": "control_story",
+                "work_mode": "hybrid"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-control-a-copy",
+              "source_id": "0d19b5f9-4aa1-58cd-9d2d-9f650ce33a04",
+              "synthetic": true,
+              "title": "Applied AI Engineer — Northwind Analytics"
+            },
+            {
+              "content": "Vector Grove Labs is looking for a RAG Engineer to own its knowledge assistant.\n\nRequirements (required):\n- Python: production experience building backend services.\n- RAG: hands-on experience evaluating retrieval-augmented generation pipelines, including retrieval metrics and answer grounding.\n\nPreferred:\n- Experience with PostgreSQL.\n\nResponsibilities:\n- Build retrieval and evaluation tooling for the knowledge assistant.\n- Report retrieval quality metrics to the product team.\n\nWork mode: remote. Posted: 2026-11-05.",
+              "content_hash": "e89b0dbecd4c1377a4562a05b9210532259be18ac4067cec34ce7d34e3dcec6b",
+              "corpus_revision": "s01-v1",
+              "id": "38453e13-9e8e-5b4f-836b-6937a8f8eaf0",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Vector Grove Labs",
+                "language": "en",
+                "posted_at": "2026-11-05",
+                "role": "RAG Engineer",
+                "role_in_scenario": "B",
+                "salary": {
+                  "amount_max": 160000,
+                  "amount_min": 130000,
+                  "currency": "USD"
+                },
+                "scenario": "control_story",
+                "work_mode": "remote"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-control-b",
+              "source_id": "51274b8b-1513-512b-b10f-3de5eeaa9209",
+              "synthetic": true,
+              "title": "RAG Engineer — Vector Grove Labs"
+            },
+            {
+              "content": "Juniper Grid is hiring a Frontend Platform Engineer for its design-system team.\n\nRequirements (required):\n- TypeScript: strong commercial experience building web applications.\n- Modern component architecture and testing.\n\nPreferred:\n- Experience with accessibility audits.\n\nResponsibilities:\n- Maintain shared TypeScript UI components.\n- Improve build tooling and developer experience for frontend teams.\n\nWork mode: remote. Posted: 2026-11-06.",
+              "content_hash": "6cdab28739055188995046a28026dc786e97ddefb467426654b0e8d5d2be696d",
+              "corpus_revision": "s01-v1",
+              "id": "0fcb0c04-6c4e-57ce-ba73-a9bc39461ce4",
+              "kind": "vacancy",
+              "metadata": {
+                "employer": "Juniper Grid",
+                "language": "en",
+                "posted_at": "2026-11-06",
+                "role": "Frontend Platform Engineer",
+                "role_in_scenario": "C",
+                "salary": {
+                  "amount_max": 120000,
+                  "amount_min": 95000,
+                  "currency": "EUR"
+                },
+                "scenario": "control_story",
+                "work_mode": "remote"
+              },
+              "origin": "synthetic",
+              "revision": 1,
+              "slug": "vacancy-control-c",
+              "source_id": "324e4dc0-4f7d-5408-a57a-924f736fc091",
+              "synthetic": true,
+              "title": "Frontend Platform Engineer — Juniper Grid"
+            }
+          ],
+          "origin": "synthetic",
+          "pagination": {
+            "limit": 50,
+            "offset": 0,
+            "total": 45
+          },
+          "seeded": true,
+          "synthetic": true
+        },
+        "request_id": "9d0954c64cb3b0fc19e190b099e54d46",
+        "status": 200
+      },
+      "listing_count": 45,
+      "meta": {
+        "body": {
+          "corpus": {
+            "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "corpus_revision": "s01-v1",
+            "counts": {
+              "by_kind": {
+                "course": 1,
+                "note": 10,
+                "project": 3,
+                "resume": 1,
+                "vacancy": 30
+              },
+              "content_hashes": 44,
+              "sources": 40,
+              "total": 45
+            },
+            "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "integrity": "ok",
+            "origin": "synthetic",
+            "seeded": true,
+            "synthetic": true
+          },
+          "corpus_revision": "s01-v1",
+          "demo_available": true,
+          "live_available": false,
+          "mode": "demo",
+          "model_available": false,
+          "runtime": {
+            "active_demo_pulls": 0,
+            "pull_started_count": 0
+          },
+          "spec_revision": "0.1"
+        },
+        "request_id": "5837d573ee551eab5b44cffa6e651f3e",
+        "status": 200
+      }
+    },
+    "live_container": {
+      "ask_known": {
+        "body": {
+          "code": "live_unavailable",
+          "message": "Live model integration is not available in Scout S01.",
+          "request_id": "c9398ae8fb1c7919e5089cd3d6ea9193",
+          "retryable": false
+        },
+        "request_id": "c9398ae8fb1c7919e5089cd3d6ea9193",
+        "status": 503
+      },
+      "ask_unknown": {
+        "body": {
+          "code": "live_unavailable",
+          "message": "Live model integration is not available in Scout S01.",
+          "request_id": "ba66cd926c50e4dfa610655d8f3c59e2",
+          "retryable": false
+        },
+        "request_id": "ba66cd926c50e4dfa610655d8f3c59e2",
+        "status": 503
+      },
+      "corpus": {
+        "body": {
+          "code": "demo_mode_required",
+          "message": "This endpoint is available only in demo mode.",
+          "request_id": "5f23fe2e5d63069bcd4d889bbf47b1cc",
+          "retryable": false
+        },
+        "request_id": "5f23fe2e5d63069bcd4d889bbf47b1cc",
+        "status": 409
+      },
+      "detail": {
+        "body": {
+          "code": "demo_mode_required",
+          "message": "This endpoint is available only in demo mode.",
+          "request_id": "becb455d1aab2e750be8d89fe2a4d52d",
+          "retryable": false
+        },
+        "request_id": "becb455d1aab2e750be8d89fe2a4d52d",
+        "status": 409
+      },
+      "health": {
+        "live": {
+          "body": {
+            "mode": "live",
+            "status": "live"
+          },
+          "request_id": "fc729f83be6e1b228b5d1fa693d8a3fc",
+          "status": 200
+        },
+        "ready": {
+          "body": {
+            "checks": {
+              "database": "ok",
+              "migrations": "ok"
+            },
+            "mode": "live",
+            "status": "ready"
+          },
+          "request_id": "83783c79d1f5d833dab2a532b4a13f9a",
+          "status": 200
+        }
+      },
+      "meta": {
+        "body": {
+          "corpus": {
+            "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "corpus_revision": "s01-v1",
+            "counts": {
+              "by_kind": {
+                "course": 1,
+                "note": 10,
+                "project": 3,
+                "resume": 1,
+                "vacancy": 30
+              },
+              "content_hashes": 44,
+              "sources": 40,
+              "total": 45
+            },
+            "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "integrity": "ok",
+            "origin": "synthetic",
+            "seeded": true,
+            "synthetic": true
+          },
+          "corpus_revision": "s01-v1",
+          "demo_available": false,
+          "live_available": false,
+          "mode": "live",
+          "model_available": false,
+          "runtime": {
+            "active_demo_pulls": 0,
+            "pull_started_count": 0
+          },
+          "spec_revision": "0.1"
+        },
+        "request_id": "8b2ca4c840ec3e748bbe376c3e11e78e",
+        "status": 200
+      },
+      "pull": {
+        "body": {
+          "code": "demo_mode_required",
+          "message": "This endpoint is available only in demo mode.",
+          "request_id": "65dcb17cc7deb1531e17297963789581",
+          "retryable": false
+        },
+        "request_id": "65dcb17cc7deb1531e17297963789581",
+        "status": 409
+      },
+      "up_exit": 0
+    },
+    "persisted_volume_restart": {
+      "ask_status": 200,
+      "down_keep_exit": 0,
+      "listing_count": 45,
+      "meta": {
+        "body": {
+          "corpus": {
+            "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "corpus_revision": "s01-v1",
+            "counts": {
+              "by_kind": {
+                "course": 1,
+                "note": 10,
+                "project": 3,
+                "resume": 1,
+                "vacancy": 30
+              },
+              "content_hashes": 44,
+              "sources": 40,
+              "total": 45
+            },
+            "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "integrity": "ok",
+            "origin": "synthetic",
+            "seeded": true,
+            "synthetic": true
+          },
+          "corpus_revision": "s01-v1",
+          "demo_available": true,
+          "live_available": false,
+          "mode": "demo",
+          "model_available": false,
+          "runtime": {
+            "active_demo_pulls": 0,
+            "pull_started_count": 0
+          },
+          "spec_revision": "0.1"
+        },
+        "request_id": "01b75b9fe508026f603d627876246287",
+        "status": 200
+      },
+      "up_exit": 0
+    },
+    "restore_delay_exit": 0,
+    "seeds": {
+      "check": {
+        "exit": 0,
+        "result": {
+          "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "content_hashes": 44,
+          "corpus_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "corpus_revision": "s01-v1",
+          "counts": {
+            "by_kind": {
+              "course": 1,
+              "note": 10,
+              "project": 3,
+              "resume": 1,
+              "vacancy": 30
+            },
+            "content_hashes": 44,
+            "sources": 40,
+            "total": 45
+          },
+          "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "integrity": "ok",
+          "missing": [],
+          "ok": true,
+          "problems": [],
+          "unexpected": []
+        }
+      },
+      "run_1": {
+        "exit": 0,
+        "result": {
+          "audit": {
+            "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "integrity": "ok"
+          },
+          "content_hashes": 44,
+          "corpus_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "corpus_revision": "s01-v1",
+          "counts": {
+            "by_kind": {
+              "course": 1,
+              "note": 10,
+              "project": 3,
+              "resume": 1,
+              "vacancy": 30
+            },
+            "content_hashes": 44,
+            "sources": 40,
+            "total": 45
+          },
+          "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "inserted": 45,
+          "ok": true,
+          "unchanged": 0,
+          "updated": 0
+        }
+      },
+      "run_2": {
+        "exit": 0,
+        "result": {
+          "audit": {
+            "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "integrity": "ok",
+            "missing": [],
+            "problems": [],
+            "unexpected": []
+          },
+          "content_hashes": 44,
+          "corpus_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "corpus_revision": "s01-v1",
+          "counts": {
+            "by_kind": {
+              "course": 1,
+              "note": 10,
+              "project": 3,
+              "resume": 1,
+              "vacancy": 30
+            },
+            "content_hashes": 44,
+            "sources": 40,
+            "total": 45
+          },
+          "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "inserted": 0,
+          "ok": true,
+          "unchanged": 45,
+          "updated": 0
+        }
+      }
+    }
+  }
+}

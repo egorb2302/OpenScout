@@ -1,6 +1,6 @@
 # S01 · Review — выводы по ревью и статус обучения
 
-- **Инженерный статус S01:** `verified` (implementation review + recheck-06 PASS; 117 тестов, 12 локальных проверок; ограничение — Docker runtime и целевая среда Linux/Python 3.13/PostgreSQL 17 не проверены).
+- **Инженерный статус S01:** `verified` (implementation review + recheck-06 PASS; 117 тестов, 12 локальных проверок; после включения гипервизора Windows Docker Desktop заработал, контейнерная приёмка на образах Python 3.13 / PostgreSQL 17 + pgvector — 8/8 проверок, `reviews/S01/evidence/container-acceptance.json`; непроверенных runtime-путей S01 не осталось).
 - **Статус обучения:** `pending` → `walkthrough` → `practice` → `understood`. Сейчас `pending`. Последний статус ставит только Егор; таблица ниже заполняется по мере разбора и практики, инженерные исправления не меняют статус обучения автоматически.
 - **Ревизия кода:** `1c62ec014c694a914cd8a7efa76823e6cfd20544`. Учебный пакет и этот файл добавлены следующим коммитом.
 - **Основной учебный файл:** `learning/S01/index.md`.
@@ -31,11 +31,11 @@
 6. **Async — это кооперативная конкурентность в одном потоке.** `asyncio.sleep` отдаёт управление event loop, `time.sleep` блокирует все запросы; доказательство должно быть строгим (обнаружение активного окна, длительность каждого запроса включая `/meta`, интервалы между завершениями, покрытие окна), иначе блокирующая реализация может пройти проверку.
 7. **Приватность логов и артефактов.** Серверный `X-Request-ID`, шаблон маршрута вместо пути, статические сообщения валидации без `input`, отключённый access log; в acceptance-скрипте временная БД вместо сброса основной, маскировка JSON по ключам до сериализации, проверка секретов по всем артефактам и гарантированное удаление временной БД.
 
-## 3. Что осталось непроверенным (честные границы S01)
+## 3. Что было непроверенным и как закрыт Docker-хвост
 
-- Docker build/up, контейнерные healthchecks, контейнерный seed, перезапуск с сохранённым томом и целевая среда Linux / Python 3.13 / PostgreSQL 17 — не проверены, потому что Docker Desktop на машине подготовки не стартует («Virtualization support not detected»); `compose.json` фиксирует фактический таймаут Docker-пробы, а не причину. После починки Docker нужно повторить контейнерные проверки из `README.md`/`reviews/S01/plan.md` и обновить доказательства.
-- В S01 нет live-модели, загрузки файлов, парсинга, нарезки, эмбеддингов, поиска, RAG, карьерной матрицы, интерфейса и экспорта — это S02–S09.
-- `/ask` — временный replay-интерфейс; в S05 его заменят основной API вопросов и запусков.
+- Изначально Docker Desktop на машине не стартовал («Virtualization support not detected»), поэтому `compose.json` того прогона фиксировал таймаут Docker-пробы, а приложение проверялось только на локальном PostgreSQL 18.6 + Uvicorn. После включения WSL2/VirtualMachinePlatform и перезагрузки (`HypervisorPresent=True`, WSL default version 2) Docker Desktop 29.7.2 (Linux engine, Compose v5.5.0) заработал.
+- Контейнерная приёмка на закреплённых образах `python:3.13-slim-bookworm` и `pgvector/pgvector:1.0.0-pg17` прошла **8/8** проверок (`reviews/S01/evidence/container-acceptance.json`): сборка и `up -d --build`; `migrate` завершается до готовности `api`; healthchecks контейнеров; чистый старт с пустым томом (`seeded=false`, `integrity=empty`, `/ask` → `409` до seed); два seed в контейнере с тем же golden digest (`inserted=45`, затем `inserted=0, updated=0, unchanged=45`, 40 источников, 45 версий); demo-ответ с 45 версиями и двумя проверенными цитатами; задержанный источник 2000 мс (обнаружение 39.968 мс, активное окно 31.384–2023.888 мс, pull завершён на 2024.365 мс, длительность pull 2012.011 мс, максимальный активный не-`/meta` запрос 14.466 мс); перезапуск с сохранённым томом без повторного seed (45 версий на месте); live-режим в контейнере (`503 live_unavailable` на `/ask`, `409 demo_mode_required` на `/demo/*`, согласованный `/meta`); логи контейнера без содержимого документов и access-лога. Очистка `docker compose down -v` удалила контейнеры и демо-том.
+- Непроверенных runtime-путей S01 не осталось: локальный путь (Windows / Python 3.14.7 / PostgreSQL 18.6) и контейнерный путь (Linux / Python 3.13 / PostgreSQL 17) проверены отдельно. В S01 по-прежнему нет live-модели, загрузки файлов, парсинга, нарезки, эмбеддингов, поиска, RAG, карьерной матрицы, интерфейса и экспорта — это S02–S09; `/ask` — временный replay-интерфейс, в S05 его заменят основной API вопросов и запусков.
 
 ## 4. Статус обучения и самостоятельная практика Егора
 
@@ -49,6 +49,7 @@
 
 ## 5. Доказательства
 
+- `reviews/S01/evidence/container-acceptance.json` — 8/8 контейнерных проверок на Docker Desktop Linux engine (Docker 29.7.2, Compose v5.5.0): build/up, healthchecks, seed дважды, demo, delayed source 2 с, persisted volume restart, live 503/409, content-free логи; очистка `down -v`.
 - `reviews/S01/evidence/summary.json` — 12 локальных проверок, `all_local_checks_passed: true`, `secret_leak_check` чистый, `compose_runtime: daemon_check_did_not_succeed_containers_not_started`, наблюдение пользователя вынесено в `docker_user_observation`.
 - `reviews/S01/evidence/pytest.txt`, `pytest.xml` — 117 тестов, 0 ошибок и пропусков.
 - `reviews/S01/evidence/quality-gates.txt` — `ruff check .`, `ruff format --check .`, `mypy` — exit 0.
