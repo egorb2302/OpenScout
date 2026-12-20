@@ -2,6 +2,8 @@
 
 Newest entries on top. Each entry: decision, reason/evidence, status. Links to review files are relative to the repository root.
 
+> Status note (2026-12-20, after recheck-06 PASS): entries D-001…D-024 are implemented and verified by review and evidence, except the Docker runtime/container and target Linux/Python 3.13/PostgreSQL 17 checks that remain untested (D-016, D-021, D-022, D-023). The phrase "implementation pending" inside historical rows means pending at the time that decision was recorded. Final code revision: `1c62ec0`; final review: `reviews/S01/recheck-06-review.md` (PASS). Learning status remains `pending` and is marked only by Egor.
+
 ## 2026-12-20 — S01 design contract (post-review revision 2)
 
 | ID | Decision | Reason / evidence | Status |
