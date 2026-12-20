@@ -17,7 +17,7 @@ from scout.corpus.generator import (
     load_corpus,
 )
 from scout.corpus.ids import DEMO_WORKSPACE_ID, DEMO_WORKSPACE_TITLE, LOCAL_OWNER_ID
-from scout.db import build_engine
+from scout.db import build_engine, consistent_read_transaction
 from scout.demo_state import DemoAudit, audit_demo_state
 from scout.models import Content, Source, SourceVersion, Workspace
 
@@ -220,25 +220,33 @@ async def seed_database(database_url: str) -> dict[str, Any]:
         await engine.dispose()
 
 
+async def _check_database_session(
+    session: AsyncSession,
+    expected: list[CorpusDocument],
+) -> dict[str, Any]:
+    async with consistent_read_transaction(session):
+        audit = await audit_demo_state(session)
+    return {
+        "ok": audit.ok,
+        "corpus_revision": CORPUS_REVISION,
+        "integrity": audit.integrity,
+        "counts": audit.counts.as_dict(),
+        "content_hashes": audit.counts.content_hashes,
+        "corpus_digest": corpus_digest(expected),
+        "expected_digest": audit.expected_digest,
+        "actual_digest": audit.actual_digest,
+        "missing": audit.missing,
+        "unexpected": audit.unexpected,
+        "problems": audit.problems,
+    }
+
+
 async def check_database(database_url: str) -> dict[str, Any]:
     expected = load_corpus()
     engine = build_engine(database_url)
     try:
         async with AsyncSession(engine, expire_on_commit=False) as session:
-            audit = await audit_demo_state(session)
-            return {
-                "ok": audit.ok,
-                "corpus_revision": CORPUS_REVISION,
-                "integrity": audit.integrity,
-                "counts": audit.counts.as_dict(),
-                "content_hashes": audit.counts.content_hashes,
-                "corpus_digest": corpus_digest(expected),
-                "expected_digest": audit.expected_digest,
-                "actual_digest": audit.actual_digest,
-                "missing": audit.missing,
-                "unexpected": audit.unexpected,
-                "problems": audit.problems,
-            }
+            return await _check_database_session(session, expected)
     finally:
         await engine.dispose()
 

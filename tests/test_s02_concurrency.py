@@ -12,7 +12,7 @@ from scout.api.routes import list_corpus
 from scout.corpus.generator import load_corpus
 from scout.corpus.ids import DEMO_WORKSPACE_ID
 from scout.corpus.text import content_hash, normalize_text
-from scout.seed import seed_database
+from scout.seed import _check_database_session, seed_database
 from scout.workspaces_service import (
     get_dedup,
     get_dedup_group_sources,
@@ -855,6 +855,40 @@ async def test_demo_corpus_list_uses_single_snapshot_during_concurrent_first_see
     assert result.integrity == "empty"
     assert result.items == []
     assert result.pagination.total == 0
+
+
+async def test_seed_check_uses_single_snapshot_during_concurrent_first_seed(
+    test_url: str,
+) -> None:
+    app = app_for(test_url, OWNER_A)
+    paused = asyncio.Event()
+    release = asyncio.Event()
+    real_session = app.state.sessionmaker()
+    wrapper = _PausingSession(real_session, 2, paused, release)
+    expected = load_corpus()
+
+    async def run_check() -> Any:
+        try:
+            return await _check_database_session(wrapper, expected)
+        finally:
+            await real_session.close()
+
+    task = asyncio.create_task(run_check())
+    try:
+        await asyncio.wait_for(paused.wait(), timeout=5)
+        seeded = await seed_database(test_url)
+        assert seeded["ok"] is True
+        assert seeded["inserted"] == 45
+        release.set()
+        result = await asyncio.wait_for(task, timeout=5)
+    finally:
+        release.set()
+        if not task.done():
+            task.cancel()
+        await app.state.engine.dispose()
+    assert result["ok"] is False
+    assert result["integrity"] == "empty"
+    assert result["counts"]["total"] == 0
 
 
 async def test_trigger_delete_guards_with_flags_set(seeded_url: str, main_url: str) -> None:

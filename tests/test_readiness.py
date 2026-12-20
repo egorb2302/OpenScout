@@ -1,13 +1,16 @@
 import json
 import shutil
 import socket
+import threading
 import time
 from pathlib import Path
 from uuid import uuid4
 
 import httpx
 import pytest
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.pool import NullPool
 
 from scout.api.main import create_app
 from scout.corpus.generator import load_corpus
@@ -22,15 +25,24 @@ from tests.support import (
     fetch_test_scalar,
     make_settings,
     run_alembic,
+    sync_database_url,
 )
 
 HEAD = "0003_s02_workspaces_versions"
 GOLDEN_DIGEST = "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8"
 
 
-def _insert_legacy_corpus(test_url: str, main_url: str) -> None:
+LEGACY_INSERT_SQL = (
+    "INSERT INTO demo_documents (id, source_id, slug, kind, revision, title, content, "
+    "content_hash, metadata, corpus_revision, synthetic, origin) VALUES "
+    "(CAST(:id AS uuid), CAST(:source_id AS uuid), :slug, :kind, :revision, :title, "
+    ":content, :content_hash, CAST(:metadata AS jsonb), :corpus_revision, true, 'synthetic')"
+)
+
+
+def _legacy_corpus_params() -> list[dict[str, object]]:
     docs = load_corpus()
-    params = [
+    return [
         {
             "id": str(doc.id),
             "source_id": str(doc.source_id),
@@ -45,14 +57,14 @@ def _insert_legacy_corpus(test_url: str, main_url: str) -> None:
         }
         for doc in docs
     ]
+
+
+def _insert_legacy_corpus(test_url: str, main_url: str) -> None:
     execute_test_sql_many(
         test_url,
         main_url,
-        "INSERT INTO demo_documents (id, source_id, slug, kind, revision, title, content, "
-        "content_hash, metadata, corpus_revision, synthetic, origin) VALUES "
-        "(CAST(:id AS uuid), CAST(:source_id AS uuid), :slug, :kind, :revision, :title, "
-        ":content, :content_hash, CAST(:metadata AS jsonb), :corpus_revision, true, 'synthetic')",
-        params,
+        LEGACY_INSERT_SQL,
+        _legacy_corpus_params(),
     )
 
 
@@ -400,6 +412,68 @@ async def test_upgrade_from_0002_legacy_corpus_is_preserved(
             ready = await client.get("/api/v1/health/ready")
             assert ready.status_code == 200
             assert ready.json()["checks"] == {"database": "ok", "migrations": "ok"}
+    finally:
+        run_alembic(test_url, "upgrade", "head")
+
+
+@pytest.mark.asyncio
+async def test_upgrade_0002_blocks_concurrent_s01_seed_and_preserves_corpus(
+    test_url: str,
+    main_url: str,
+) -> None:
+    run_alembic(test_url, "downgrade", "base")
+    try:
+        run_alembic(test_url, "upgrade", "0002_s01_metadata_object")
+        params = _legacy_corpus_params()
+        engine = create_engine(sync_database_url(test_url), poolclass=NullPool)
+        writer = engine.connect()
+        writer_tx = writer.begin()
+        errors: list[BaseException] = []
+        try:
+            writer.execute(text(LEGACY_INSERT_SQL), params)
+            assert fetch_test_scalar(test_url, main_url, "SELECT 1") == 1
+
+            def run_upgrade() -> None:
+                try:
+                    run_alembic(test_url, "upgrade", "head")
+                except BaseException as exc:
+                    errors.append(exc)
+
+            thread = threading.Thread(target=run_upgrade, daemon=True)
+            thread.start()
+            deadline = time.monotonic() + 10.0
+            blocked = False
+            while time.monotonic() < deadline and thread.is_alive():
+                waiters = fetch_test_scalar(
+                    test_url,
+                    main_url,
+                    "SELECT count(*) FROM pg_stat_activity "
+                    "WHERE datname = current_database() AND wait_event_type = 'Lock'",
+                )
+                if int(waiters) >= 1:
+                    blocked = True
+                    break
+                time.sleep(0.05)
+            assert blocked, errors
+            writer_tx.commit()
+        finally:
+            if writer_tx.is_active:
+                writer_tx.rollback()
+            writer.close()
+            engine.dispose()
+        thread.join(timeout=60)
+        assert not thread.is_alive()
+        assert errors == []
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+        )
+        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM source_versions") == 45
+        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM sources") == 40
+        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM contents") == 44
+        check = await check_database(test_url)
+        assert check["ok"] is True
+        assert check["integrity"] == "ok"
+        assert check["actual_digest"] == GOLDEN_DIGEST
     finally:
         run_alembic(test_url, "upgrade", "head")
 

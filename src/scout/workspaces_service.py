@@ -175,8 +175,15 @@ async def _require_personal_workspace(
     workspace = (await session.execute(statement)).scalar_one_or_none()
     if workspace is not None:
         return workspace
-    existing = await session.get(Workspace, workspace_id)
-    if existing is None or existing.owner_id != owner_id:
+    existing = (
+        await session.execute(
+            select(Workspace.id).where(
+                Workspace.id == workspace_id,
+                Workspace.owner_id == owner_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is None:
         raise ApiError(404, "workspace_not_found", "Resource not found", retryable=False)
     raise ApiError(
         403,
@@ -208,12 +215,15 @@ async def _lock_source_in_workspace(
         return locked
     access = (
         await session.execute(
-            select(Source.owner_id, Source.workspace_id).where(Source.id == source_id)
+            select(Source.workspace_id).where(
+                Source.id == source_id,
+                Source.owner_id == owner_id,
+            )
         )
-    ).one_or_none()
-    if access is None or access.owner_id != owner_id:
+    ).scalar_one_or_none()
+    if access is None:
         raise ApiError(404, "source_not_found", "Resource not found", retryable=False)
-    if access.workspace_id != workspace.id:
+    if access != workspace.id:
         raise ApiError(
             403,
             "source_not_in_workspace",
@@ -555,12 +565,15 @@ async def _read_source_detail(
     if source is None:
         access = (
             await session.execute(
-                select(Source.owner_id, Source.workspace_id).where(Source.id == source_id)
+                select(Source.workspace_id).where(
+                    Source.id == source_id,
+                    Source.owner_id == owner_id,
+                )
             )
-        ).one_or_none()
-        if access is None or access.owner_id != owner_id:
+        ).scalar_one_or_none()
+        if access is None:
             raise ApiError(404, "source_not_found", "Resource not found", retryable=False)
-        if access.workspace_id != workspace.id:
+        if access != workspace.id:
             raise ApiError(
                 403,
                 "source_not_in_workspace",
@@ -726,24 +739,40 @@ async def delete_source_global(
     owner_id: UUID,
 ) -> DeleteOut:
     async with session.begin():
-        target = (
+        target_workspace = (
             await session.execute(
-                select(Source.workspace_id, Source.owner_id).where(Source.id == source_id)
+                select(Source.workspace_id).where(
+                    Source.id == source_id,
+                    Source.owner_id == owner_id,
+                )
             )
-        ).one_or_none()
-        if target is None:
+        ).scalar_one_or_none()
+        if target_workspace is None:
+            demo_source_exists = (
+                await session.execute(
+                    select(Source.id).where(
+                        Source.id == source_id,
+                        Source.workspace_id == DEMO_WORKSPACE_ID,
+                    )
+                )
+            ).scalar_one_or_none()
+            if demo_source_exists is not None:
+                raise ApiError(
+                    403,
+                    "demo_workspace_read_only",
+                    "The demo workspace is read-only.",
+                    retryable=False,
+                )
             raise ApiError(404, "source_not_found", "Resource not found", retryable=False)
-        if target.workspace_id == DEMO_WORKSPACE_ID:
+        if target_workspace == DEMO_WORKSPACE_ID:
             raise ApiError(
                 403,
                 "demo_workspace_read_only",
                 "The demo workspace is read-only.",
                 retryable=False,
             )
-        if target.owner_id != owner_id:
-            raise ApiError(404, "source_not_found", "Resource not found", retryable=False)
         workspace = await _require_personal_workspace(
-            session, target.workspace_id, owner_id, for_update=True
+            session, target_workspace, owner_id, for_update=True
         )
         source = await _lock_source_in_workspace(session, workspace, source_id, owner_id)
         return await _purge_source(session, workspace, source)

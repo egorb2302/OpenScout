@@ -357,6 +357,8 @@ def _create_legacy_demo_documents() -> None:
 
 
 def upgrade() -> None:
+    conn = op.get_bind()
+    conn.execute(sa.text("LOCK TABLE demo_documents IN ACCESS EXCLUSIVE MODE"))
     _create_workspaces()
     _create_contents()
     _create_sources()
@@ -371,7 +373,6 @@ def upgrade() -> None:
     )
     _create_triggers()
 
-    conn = op.get_bind()
     legacy_rows = (
         conn.execute(
             sa.text(
