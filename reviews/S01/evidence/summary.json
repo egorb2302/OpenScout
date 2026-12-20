@@ -7,7 +7,7 @@
           "body": {
             "code": "demo_corpus_unavailable",
             "message": "Demo corpus is unavailable or does not match the recorded answer.",
-            "request_id": "8d03d9c6bcb2eb503ba19c3712e30c1d",
+            "request_id": "e7927c356497528668eb9f83ebc53732",
             "retryable": false
           },
           "status": 409
@@ -92,8 +92,7 @@
     },
     "compose_no_db_port_in_base_and_loopback_in_dev": {
       "detail": {
-        "base_db_ports": [],
-        "base_has_55432": false,
+        "base_db_ports": null,
         "dev_db_ports": [
           {
             "host_ip": "127.0.0.1",
@@ -103,7 +102,7 @@
             "target": 5432
           }
         ],
-        "dev_has_loopback_db": true
+        "dev_has_exactly_one_loopback_binding": true
       },
       "passed": true
     },
@@ -118,11 +117,11 @@
       "detail": {
         "active_meta_sample_count": 62,
         "active_sample_count": 124,
-        "detection_offset_ms": 39.594,
-        "max_active_probe_duration_ms": 9.099,
-        "max_active_sample_end_ms": 2026.74,
-        "min_active_sample_start_ms": 29.806,
-        "pull_completed_offset_ms": 2041.157,
+        "detection_offset_ms": 39.1,
+        "max_active_probe_duration_ms": 8.526,
+        "max_active_sample_end_ms": 2009.9,
+        "min_active_sample_start_ms": 28.905,
+        "pull_completed_offset_ms": 2026.291,
         "pull_start_offset_ms": 0.0
       },
       "passed": true
@@ -141,7 +140,7 @@
         "ask_known": {
           "code": "live_unavailable",
           "message": "Live model integration is not available in Scout S01.",
-          "request_id": "ff108425423b8ca733eafb9a3156ad84",
+          "request_id": "88bed0a5c7183f6061a1930c42a9e693",
           "retryable": false
         },
         "demo_statuses": [
@@ -187,7 +186,7 @@
     },
     "logs_content_free": {
       "detail": {
-        "delay_log_bytes": 23910,
+        "delay_log_bytes": 23905,
         "delay_log_contains_document_content": false,
         "demo_log_bytes": 4485,
         "demo_log_contains_document_content": false,
@@ -204,7 +203,7 @@
           "upgrade",
           "head"
         ],
-        "elapsed_ms": 1142.949,
+        "elapsed_ms": 1083.202,
         "returncode": 0,
         "stderr": "",
         "stdout": ""
@@ -222,6 +221,10 @@
           "wrong_method"
         ]
       },
+      "passed": true
+    },
+    "processes_stopped_cleanly": {
+      "detail": [],
       "passed": true
     },
     "recorded_fixture_marked_and_citations_verified": {

@@ -223,6 +223,143 @@ def test_create_acceptance_database_drops_temp_database_when_admin_dispose_fails
     assert all(engine.disposed for engine in engines)
 
 
+def _good_compose_exposure() -> tuple[dict[str, Any], dict[str, Any]]:
+    base = {"services": {"db": {"image": "pgvector/pgvector:1.0.0-pg17"}, "api": {}}}
+    dev = {
+        "services": {
+            "db": {
+                "image": "pgvector/pgvector:1.0.0-pg17",
+                "ports": [
+                    {
+                        "host_ip": "127.0.0.1",
+                        "target": 5432,
+                        "published": "55432",
+                        "protocol": "tcp",
+                        "mode": "ingress",
+                    }
+                ],
+            },
+            "api": {},
+        }
+    }
+    return base, dev
+
+
+def test_compose_db_exposure_accepts_single_expected_loopback_binding() -> None:
+    module = _load_acceptance_module()
+    base, dev = _good_compose_exposure()
+    assert module._compose_db_exposure_ok(base, dev) is True
+
+
+def test_compose_db_exposure_rejects_extra_publication_binding() -> None:
+    module = _load_acceptance_module()
+    base, dev = _good_compose_exposure()
+    dev["services"]["db"]["ports"].append(
+        {
+            "host_ip": "0.0.0.0",
+            "target": 5432,
+            "published": "55433",
+            "protocol": "tcp",
+            "mode": "ingress",
+        }
+    )
+    assert module._compose_db_exposure_ok(base, dev) is False
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("host_ip", "0.0.0.0"),
+        ("published", "55433"),
+        ("target", 5433),
+        ("protocol", "udp"),
+        ("mode", "host"),
+    ],
+)
+def test_compose_db_exposure_rejects_wrong_single_binding(field: str, value: Any) -> None:
+    module = _load_acceptance_module()
+    base, dev = _good_compose_exposure()
+    dev["services"]["db"]["ports"][0][field] = value
+    assert module._compose_db_exposure_ok(base, dev) is False
+
+
+def test_compose_db_exposure_rejects_missing_or_duplicate_or_base_ports() -> None:
+    module = _load_acceptance_module()
+    base, dev = _good_compose_exposure()
+    dev["services"]["db"]["ports"] = None
+    assert module._compose_db_exposure_ok(base, dev) is False
+
+    base, dev = _good_compose_exposure()
+    expected_port = dict(dev["services"]["db"]["ports"][0])
+    dev["services"]["db"]["ports"].append(dict(expected_port))
+    assert module._compose_db_exposure_ok(base, dev) is False
+
+    base, dev = _good_compose_exposure()
+    base["services"]["db"]["ports"] = [dict(expected_port)]
+    assert module._compose_db_exposure_ok(base, dev) is False
+
+    base, dev = _good_compose_exposure()
+    base["services"]["db"]["environment"] = {"URL": "postgresql://db:55432/scout"}
+    assert module._compose_db_exposure_ok(base, dev) is False
+
+
+def test_cleanup_after_acceptance_drops_database_when_stop_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _load_acceptance_module()
+    attempted: list[Any] = []
+    dropped: list[tuple[str | None, str | None]] = []
+
+    def fake_stop(process: Any, handle: Any) -> None:
+        attempted.append(process)
+        raise OSError("stop failed")
+
+    def fake_drop(admin_url: str | None, database_name: str | None) -> None:
+        dropped.append((admin_url, database_name))
+
+    monkeypatch.setattr(module, "_stop_process", fake_stop)
+    monkeypatch.setattr(module, "_drop_acceptance_database", fake_drop)
+    errors = module._cleanup_after_acceptance(
+        [("live", "p1", None), ("delay", "p2", None), ("demo", "p3", None)],
+        "postgresql+psycopg://admin@127.0.0.1:55432/postgres",
+        "scout_acceptance_deadbeef",
+    )
+    assert attempted == ["p1", "p2", "p3"]
+    assert dropped == [
+        ("postgresql+psycopg://admin@127.0.0.1:55432/postgres", "scout_acceptance_deadbeef")
+    ]
+    assert errors == ["live:OSError", "delay:OSError", "demo:OSError"]
+
+
+def test_cleanup_after_acceptance_stops_remaining_processes_after_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _load_acceptance_module()
+    attempted: list[Any] = []
+    dropped: list[tuple[str | None, str | None]] = []
+
+    def fake_stop(process: Any, handle: Any) -> None:
+        attempted.append(process)
+        if process == "p1":
+            raise OSError("stop failed")
+
+    def fake_drop(admin_url: str | None, database_name: str | None) -> None:
+        dropped.append((admin_url, database_name))
+
+    monkeypatch.setattr(module, "_stop_process", fake_stop)
+    monkeypatch.setattr(module, "_drop_acceptance_database", fake_drop)
+    errors = module._cleanup_after_acceptance(
+        [("live", "p1", None), ("delay", "p2", None), ("demo", "p3", None)],
+        "postgresql+psycopg://admin@127.0.0.1:55432/postgres",
+        "scout_acceptance_deadbeef",
+    )
+    assert attempted == ["p1", "p2", "p3"]
+    assert dropped == [
+        ("postgresql+psycopg://admin@127.0.0.1:55432/postgres", "scout_acceptance_deadbeef")
+    ]
+    assert errors == ["live:OSError"]
+
+
 def test_sanitize_config_json_masks_long_passwords_before_serialization() -> None:
     module = _load_acceptance_module()
     long_password = "LONG_SECRET_FRAGMENT_" + ("x" * 55) + "_END_FRAGMENT"

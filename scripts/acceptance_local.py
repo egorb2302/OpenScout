@@ -271,6 +271,36 @@ def _sanitize_config_json(text_value: str) -> Any:
     return _mask_json_value(json.loads(text_value))
 
 
+def _compose_db_exposure_ok(base_config: Any, dev_config: Any) -> bool:
+    if not isinstance(base_config, dict) or not isinstance(dev_config, dict):
+        return False
+    base_services = base_config.get("services")
+    dev_services = dev_config.get("services")
+    if not isinstance(base_services, dict) or not isinstance(dev_services, dict):
+        return False
+    base_db = base_services.get("db")
+    dev_db = dev_services.get("db")
+    if not isinstance(base_db, dict) or not isinstance(dev_db, dict):
+        return False
+    if base_db.get("ports") not in (None, []):
+        return False
+    if "55432" in json.dumps(base_config):
+        return False
+    dev_ports = dev_db.get("ports")
+    if not isinstance(dev_ports, list) or len(dev_ports) != 1:
+        return False
+    port = dev_ports[0]
+    if not isinstance(port, dict):
+        return False
+    return (
+        str(port.get("host_ip")) == "127.0.0.1"
+        and str(port.get("target")) == "5432"
+        and str(port.get("published")) == "55432"
+        and str(port.get("protocol")) == "tcp"
+        and str(port.get("mode", "ingress")) == "ingress"
+    )
+
+
 def _sanitized_endpoint(url: str) -> dict[str, Any]:
     parsed = make_url(url)
     return {"host": parsed.host, "port": parsed.port or 5432, "database": parsed.database}
@@ -379,6 +409,35 @@ def _stop_process(process: subprocess.Popen[bytes] | None, log_handle: Any) -> N
     if log_handle is not None:
         with suppress(Exception):
             log_handle.close()
+
+
+def _stop_all_processes(
+    processes: list[tuple[str, subprocess.Popen[bytes] | None, Any]],
+) -> list[str]:
+    errors: list[str] = []
+    for name, process, handle in processes:
+        try:
+            _stop_process(process, handle)
+        except Exception as exc:
+            errors.append(f"{name}:{type(exc).__name__}")
+            if handle is not None:
+                with suppress(Exception):
+                    handle.close()
+    return errors
+
+
+def _cleanup_after_acceptance(
+    processes: list[tuple[str, subprocess.Popen[bytes] | None, Any]],
+    admin_url: str | None,
+    temp_name: str | None,
+) -> list[str]:
+    errors: list[str] = []
+    try:
+        errors = _stop_all_processes(processes)
+    finally:
+        if admin_url is not None and temp_name is not None:
+            _drop_acceptance_database(admin_url, temp_name)
+    return errors
 
 
 def _wait_ready(base_url: str, timeout: float = 15.0) -> dict[str, Any]:
@@ -493,6 +552,7 @@ def run_acceptance(args: argparse.Namespace) -> int:
     admin_url: str | None = None
     temp_name: str | None = None
     compose_runtime_status = "not_run"
+    stop_errors: list[str] = []
     try:
         db_info = _create_acceptance_database(args.main_db_url)
         admin_url = str(db_info["admin_url"])
@@ -568,25 +628,23 @@ def run_acceptance(args: argparse.Namespace) -> int:
             compose_base["returncode"] == 0 and compose_dev["returncode"] == 0,
             {"base": compose_base["returncode"], "dev": compose_dev["returncode"]},
         )
-        base_db_ports = base_config.get("services", {}).get("db", {}).get("ports") or []
-        dev_db_ports = dev_config.get("services", {}).get("db", {}).get("ports") or []
-        base_has_55432 = "55432" in json.dumps(base_config)
-        dev_has_loopback_db = any(
-            isinstance(port, dict)
-            and str(port.get("host_ip")) == "127.0.0.1"
-            and str(port.get("target")) == "5432"
-            and str(port.get("published")) == "55432"
-            for port in dev_db_ports
+        base_services = base_config.get("services") if isinstance(base_config, dict) else {}
+        dev_services = dev_config.get("services") if isinstance(dev_config, dict) else {}
+        base_db_ports = (
+            base_services.get("db", {}).get("ports") if isinstance(base_services, dict) else None
+        )
+        dev_db_ports = (
+            dev_services.get("db", {}).get("ports") if isinstance(dev_services, dict) else None
         )
         _check(
             checks,
             "compose_no_db_port_in_base_and_loopback_in_dev",
-            not base_db_ports and not base_has_55432 and dev_has_loopback_db,
+            _compose_db_exposure_ok(base_config, dev_config),
             {
                 "base_db_ports": base_db_ports,
-                "base_has_55432": base_has_55432,
                 "dev_db_ports": dev_db_ports,
-                "dev_has_loopback_db": dev_has_loopback_db,
+                "dev_has_exactly_one_loopback_binding": isinstance(dev_db_ports, list)
+                and len(dev_db_ports) == 1,
             },
         )
         demo_log = evidence_dir / "demo-uvicorn.log"
@@ -955,12 +1013,20 @@ def run_acceptance(args: argparse.Namespace) -> int:
             },
         )
     finally:
-        _stop_process(live_process, live_handle)
-        _stop_process(delay_process, delay_handle)
-        _stop_process(demo_process, demo_handle)
-        if admin_url is not None and temp_name is not None:
-            _drop_acceptance_database(admin_url, temp_name)
+        stop_errors = _cleanup_after_acceptance(
+            [
+                ("live", live_process, live_handle),
+                ("delay", delay_process, delay_handle),
+                ("demo", demo_process, demo_handle),
+            ],
+            admin_url,
+            temp_name,
+        )
 
+    checks["processes_stopped_cleanly"] = {
+        "passed": not stop_errors,
+        "detail": stop_errors,
+    }
     summary["environment"] = environment
     summary["checks"] = checks
     summary["compose_runtime"] = compose_runtime_status
