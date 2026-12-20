@@ -158,36 +158,34 @@ def _create_acceptance_database(template_url: str) -> dict[str, Any]:
         poolclass=NullPool,
     )
     try:
-        with engine.connect() as connection:
-            admin_db = str(connection.execute(text("SELECT current_database()")).scalar_one())
-            if admin_db != "postgres":
-                raise RuntimeError("Acceptance admin connection is not the postgres database")
-            server_addr = connection.execute(
-                text("SELECT coalesce(host(inet_server_addr()), 'local')")
-            ).scalar_one()
-            if str(server_addr) not in {"127.0.0.1", "::1", "local"}:
-                raise RuntimeError("Acceptance requires a loopback PostgreSQL server")
-            version = str(connection.execute(text("SELECT version()")).scalar_one())
-            connection.execute(text(f'CREATE DATABASE "{database_name}"'))
-            created = True
-    finally:
-        engine.dispose()
-    temp_url = _build_database_url(template_url, database_name)
-    if created:
         try:
-            verification_engine = create_engine(sync_database_url(temp_url), poolclass=NullPool)
-            try:
-                with verification_engine.connect() as connection:
-                    actual_db = str(
-                        connection.execute(text("SELECT current_database()")).scalar_one()
-                    )
-            finally:
-                verification_engine.dispose()
-            if actual_db != database_name:
-                raise RuntimeError("Acceptance connection did not reach the temporary database")
-        except BaseException:
+            with engine.connect() as connection:
+                admin_db = str(connection.execute(text("SELECT current_database()")).scalar_one())
+                if admin_db != "postgres":
+                    raise RuntimeError("Acceptance admin connection is not the postgres database")
+                server_addr = connection.execute(
+                    text("SELECT coalesce(host(inet_server_addr()), 'local')")
+                ).scalar_one()
+                if str(server_addr) not in {"127.0.0.1", "::1", "local"}:
+                    raise RuntimeError("Acceptance requires a loopback PostgreSQL server")
+                version = str(connection.execute(text("SELECT version()")).scalar_one())
+                connection.execute(text(f'CREATE DATABASE "{database_name}"'))
+                created = True
+        finally:
+            engine.dispose()
+        temp_url = _build_database_url(template_url, database_name)
+        verification_engine = create_engine(sync_database_url(temp_url), poolclass=NullPool)
+        try:
+            with verification_engine.connect() as connection:
+                actual_db = str(connection.execute(text("SELECT current_database()")).scalar_one())
+        finally:
+            verification_engine.dispose()
+        if actual_db != database_name:
+            raise RuntimeError("Acceptance connection did not reach the temporary database")
+    except BaseException:
+        if created:
             _drop_acceptance_database(admin_url, database_name)
-            raise
+        raise
     return {
         "admin_url": admin_url,
         "temp_name": database_name,
@@ -244,6 +242,33 @@ def _sanitize_config_text(text_value: str) -> str:
             continue
         cleaned.append(line)
     return "\n".join(cleaned)
+
+
+def _mask_json_value(value: Any) -> Any:
+    if isinstance(value, dict):
+        masked: dict[str, Any] = {}
+        for key, item in value.items():
+            key_str = str(key)
+            if SENSITIVE_KEY_PATTERN.search(key_str):
+                masked[key_str] = "***"
+            else:
+                masked[key_str] = _mask_json_value(item)
+        return masked
+    if isinstance(value, list):
+        return [_mask_json_value(item) for item in value]
+    if isinstance(value, str):
+        if "://" in value:
+            return "***"
+        if "=" in value:
+            left, right = value.split("=", 1)
+            if SENSITIVE_KEY_PATTERN.search(left.strip()):
+                return f"{left}=***"
+        return value
+    return value
+
+
+def _sanitize_config_json(text_value: str) -> Any:
+    return _mask_json_value(json.loads(text_value))
 
 
 def _sanitized_endpoint(url: str) -> dict[str, Any]:
@@ -467,6 +492,7 @@ def run_acceptance(args: argparse.Namespace) -> int:
     ]
     admin_url: str | None = None
     temp_name: str | None = None
+    compose_runtime_status = "not_run"
     try:
         db_info = _create_acceptance_database(args.main_db_url)
         admin_url = str(db_info["admin_url"])
@@ -492,29 +518,48 @@ def run_acceptance(args: argparse.Namespace) -> int:
 
         docker_probe = _probe_docker_daemon()
         compose_base = _run(
-            ["docker", "compose", "-f", "compose.yaml", "config"],
+            ["docker", "compose", "-f", "compose.yaml", "config", "--format", "json"],
             os.environ.copy(),
         )
         compose_dev = _run(
-            ["docker", "compose", "-f", "compose.yaml", "-f", "compose.dev.yaml", "config"],
+            [
+                "docker",
+                "compose",
+                "-f",
+                "compose.yaml",
+                "-f",
+                "compose.dev.yaml",
+                "config",
+                "--format",
+                "json",
+            ],
             os.environ.copy(),
         )
-        base_config_text = _sanitize_config_text(compose_base["stdout"])
-        dev_config_text = _sanitize_config_text(compose_dev["stdout"])
+        base_config = (
+            _sanitize_config_json(compose_base["stdout"])
+            if compose_base["returncode"] == 0 and compose_base["stdout"]
+            else {}
+        )
+        dev_config = (
+            _sanitize_config_json(compose_dev["stdout"])
+            if compose_dev["returncode"] == 0 and compose_dev["stdout"]
+            else {}
+        )
         daemon_ok = docker_probe["returncode"] == 0 and bool(
             str(docker_probe["stdout_sanitized"]).strip()
+        )
+        compose_runtime_status = (
+            "daemon_reported_version_but_containers_not_started"
+            if daemon_ok
+            else "daemon_check_did_not_succeed_containers_not_started"
         )
         compose_payload = {
             "static_config_base_exit": compose_base["returncode"],
             "static_config_dev_exit": compose_dev["returncode"],
-            "base_config_text": base_config_text,
-            "dev_config_text": dev_config_text,
+            "base_config": base_config,
+            "dev_config": dev_config,
             "docker_daemon_check": docker_probe,
-            "container_runtime": (
-                "daemon_reported_version_but_containers_not_started"
-                if daemon_ok
-                else "daemon_check_did_not_succeed_containers_not_started"
-            ),
+            "container_runtime": compose_runtime_status,
         }
         _write_json(evidence_dir / "compose.json", compose_payload)
         _check(
@@ -523,16 +568,25 @@ def run_acceptance(args: argparse.Namespace) -> int:
             compose_base["returncode"] == 0 and compose_dev["returncode"] == 0,
             {"base": compose_base["returncode"], "dev": compose_dev["returncode"]},
         )
+        base_db_ports = base_config.get("services", {}).get("db", {}).get("ports") or []
+        dev_db_ports = dev_config.get("services", {}).get("db", {}).get("ports") or []
+        base_has_55432 = "55432" in json.dumps(base_config)
+        dev_has_loopback_db = any(
+            isinstance(port, dict)
+            and str(port.get("host_ip")) == "127.0.0.1"
+            and str(port.get("target")) == "5432"
+            and str(port.get("published")) == "55432"
+            for port in dev_db_ports
+        )
         _check(
             checks,
             "compose_no_db_port_in_base_and_loopback_in_dev",
-            "55432" not in base_config_text
-            and 'published: "55432"' in dev_config_text
-            and "host_ip: 127.0.0.1" in dev_config_text,
+            not base_db_ports and not base_has_55432 and dev_has_loopback_db,
             {
-                "base_has_55432": "55432" in base_config_text,
-                "dev_has_published_55432": 'published: "55432"' in dev_config_text,
-                "dev_has_loopback_host_ip": "host_ip: 127.0.0.1" in dev_config_text,
+                "base_db_ports": base_db_ports,
+                "base_has_55432": base_has_55432,
+                "dev_db_ports": dev_db_ports,
+                "dev_has_loopback_db": dev_has_loopback_db,
             },
         )
         demo_log = evidence_dir / "demo-uvicorn.log"
@@ -909,7 +963,8 @@ def run_acceptance(args: argparse.Namespace) -> int:
 
     summary["environment"] = environment
     summary["checks"] = checks
-    summary["compose_runtime"] = "blocked_untested_due_to_docker_virtualization_error"
+    summary["compose_runtime"] = compose_runtime_status
+    summary["docker_user_observation"] = getattr(args, "docker_observation", None)
     secret_candidates = _secret_candidates(args.main_db_url, test_url)
     extra_summary_text = json.dumps(summary, ensure_ascii=False, sort_keys=True)
     secret_report = _scan_evidence_for_secrets(evidence_dir, secret_candidates, extra_summary_text)
@@ -950,6 +1005,7 @@ def main() -> int:
             "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout_test",
         ),
     )
+    parser.add_argument("--docker-observation", default=None)
     return run_acceptance(parser.parse_args())
 
 

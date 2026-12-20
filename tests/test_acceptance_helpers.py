@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -159,6 +160,7 @@ class _FakeEngine:
         self.current_db = self.database or ""
         self.statements: list[str] = []
         self.disposed = False
+        self.fail_dispose = False
 
     def connect(self) -> _FakeConnection:
         if self.database and self.database.startswith("scout_acceptance_"):
@@ -167,6 +169,8 @@ class _FakeEngine:
 
     def dispose(self) -> None:
         self.disposed = True
+        if self.fail_dispose:
+            raise RuntimeError("dispose failed")
 
 
 def test_create_acceptance_database_drops_temp_database_on_verification_error(
@@ -189,3 +193,79 @@ def test_create_acceptance_database_drops_temp_database_on_verification_error(
     assert any(statement.startswith("DROP DATABASE") for statement in all_statements)
     assert any("pg_terminate_backend" in statement for statement in all_statements)
     assert all(engine.disposed for engine in engines)
+
+
+def test_create_acceptance_database_drops_temp_database_when_admin_dispose_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _load_acceptance_module()
+    engines: list[_FakeEngine] = []
+    admin_calls = 0
+
+    def fake_create_engine(url: str, **_: Any) -> _FakeEngine:
+        nonlocal admin_calls
+        engine = _FakeEngine(url)
+        if engine.database == "postgres":
+            admin_calls += 1
+            if admin_calls == 1:
+                engine.fail_dispose = True
+        engines.append(engine)
+        return engine
+
+    monkeypatch.setattr(module, "create_engine", fake_create_engine)
+    template = "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout"
+    with pytest.raises(RuntimeError, match="dispose failed"):
+        module._create_acceptance_database(template)
+    all_statements = [statement for engine in engines for statement in engine.statements]
+    assert any(statement.startswith("CREATE DATABASE") for statement in all_statements)
+    assert any(statement.startswith("DROP DATABASE") for statement in all_statements)
+    assert any("pg_terminate_backend" in statement for statement in all_statements)
+    assert all(engine.disposed for engine in engines)
+
+
+def test_sanitize_config_json_masks_long_passwords_before_serialization() -> None:
+    module = _load_acceptance_module()
+    long_password = "LONG_SECRET_FRAGMENT_" + ("x" * 55) + "_END_FRAGMENT"
+    payload = {
+        "services": {
+            "db": {
+                "environment": {
+                    "POSTGRES_PASSWORD": long_password,
+                    "POSTGRES_USER": "scout",
+                },
+                "image": "pgvector/pgvector:1.0.0-pg17",
+            },
+            "api": {
+                "environment": {
+                    "SCOUT_DATABASE_URL": (
+                        f"postgresql+asyncpg://scout:{long_password}@db:5432/scout"
+                    ),
+                    "SCOUT_MODE": "demo",
+                    "ENV_LIST": [f"POSTGRES_PASSWORD={long_password}", "SCOUT_MODE=demo"],
+                },
+                "ports": [
+                    {
+                        "host_ip": "127.0.0.1",
+                        "target": 8000,
+                        "published": "8087",
+                    }
+                ],
+            },
+        }
+    }
+    sanitized = module._sanitize_config_json(json.dumps(payload))
+    rendered = json.dumps(sanitized, ensure_ascii=False, indent=2, sort_keys=True)
+    assert long_password not in rendered
+    assert "LONG_SECRET_FRAGMENT" not in rendered
+    assert "x" * 20 not in rendered
+    assert "END_FRAGMENT" not in rendered
+    assert sanitized["services"]["db"]["environment"]["POSTGRES_PASSWORD"] == "***"
+    assert sanitized["services"]["db"]["environment"]["POSTGRES_USER"] == "scout"
+    assert sanitized["services"]["db"]["image"] == "pgvector/pgvector:1.0.0-pg17"
+    assert sanitized["services"]["api"]["environment"]["SCOUT_DATABASE_URL"] == "***"
+    assert sanitized["services"]["api"]["environment"]["SCOUT_MODE"] == "demo"
+    assert sanitized["services"]["api"]["environment"]["ENV_LIST"] == [
+        "POSTGRES_PASSWORD=***",
+        "SCOUT_MODE=demo",
+    ]
+    assert sanitized["services"]["api"]["ports"] == payload["services"]["api"]["ports"]

@@ -1,7 +1,288 @@
 {
-  "base_config_text": "name: scout\nservices:\n  api:\n    build:\n      context: D:\\projwcts\\OpenScout\n      dockerfile: Dockerfile\n    command:\n      - uvicorn\n      - scout.api.main:app\n      - --host\n      - 0.0.0.0\n      - --port\n      - \"8000\"\n      - --no-access-log\n    depends_on:\n      db:\n        condition: service_healthy\n        required: true\n      migrate:\n        condition: service_completed_successfully\n        required: true\n    environment:\n      SCOUT_DATABASE_URL: ***\n      SCOUT_DEMO_SOURCE_DELAY_MS: \"0\"\n      SCOUT_LOG_LEVEL: INFO\n      SCOUT_MODE: demo\n      SCOUT_TEST_DATABASE_URL: ***\n    healthcheck:\n      test:\n        - CMD-SHELL\n***\n          timeout=3)\"\n      timeout: 5s\n      interval: 5s\n      retries: 10\n      start_period: 5s\n    networks:\n      default: null\n    ports:\n      - mode: ingress\n        host_ip: 127.0.0.1\n        target: 8000\n        published: \"8087\"\n        protocol: tcp\n  db:\n    environment:\n      POSTGRES_DB: scout\n      POSTGRES_PASSWORD: ***\n      POSTGRES_USER: scout\n    healthcheck:\n      test:\n        - CMD-SHELL\n        - pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}\n      timeout: 3s\n      interval: 5s\n      retries: 20\n    image: pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061\n    networks:\n      default: null\n    volumes:\n      - type: volume\n        source: scout-db-data\n        target: /var/lib/postgresql/data\n        volume: {}\n      - type: bind\n        source: D:\\projwcts\\OpenScout\\docker\\postgres\\init\n        target: /docker-entrypoint-initdb.d\n        read_only: true\n        bind: {}\n  migrate:\n    build:\n      context: D:\\projwcts\\OpenScout\n      dockerfile: Dockerfile\n    command:\n      - alembic\n      - upgrade\n      - head\n    depends_on:\n      db:\n        condition: service_healthy\n        required: true\n    environment:\n      SCOUT_DATABASE_URL: ***\n      SCOUT_DEMO_SOURCE_DELAY_MS: \"0\"\n      SCOUT_LOG_LEVEL: INFO\n      SCOUT_MODE: demo\n      SCOUT_TEST_DATABASE_URL: ***\n    networks:\n      default: null\n    restart: 'no'\nnetworks:\n  default:\n    name: scout_default\nvolumes:\n  scout-db-data:\n    name: scout_scout-db-data",
+  "base_config": {
+    "name": "scout",
+    "networks": {
+      "default": {
+        "ipam": {},
+        "name": "scout_default"
+      }
+    },
+    "services": {
+      "api": {
+        "build": {
+          "context": "D:\\projwcts\\OpenScout",
+          "dockerfile": "Dockerfile"
+        },
+        "command": [
+          "uvicorn",
+          "scout.api.main:app",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "8000",
+          "--no-access-log"
+        ],
+        "depends_on": {
+          "db": {
+            "condition": "service_healthy",
+            "required": true
+          },
+          "migrate": {
+            "condition": "service_completed_successfully",
+            "required": true
+          }
+        },
+        "entrypoint": null,
+        "environment": {
+          "SCOUT_DATABASE_URL": "***",
+          "SCOUT_DEMO_SOURCE_DELAY_MS": "0",
+          "SCOUT_LOG_LEVEL": "INFO",
+          "SCOUT_MODE": "demo",
+          "SCOUT_TEST_DATABASE_URL": "***"
+        },
+        "healthcheck": {
+          "interval": "5s",
+          "retries": 10,
+          "start_period": "5s",
+          "test": [
+            "CMD-SHELL",
+            "***"
+          ],
+          "timeout": "5s"
+        },
+        "networks": {
+          "default": null
+        },
+        "ports": [
+          {
+            "host_ip": "127.0.0.1",
+            "mode": "ingress",
+            "protocol": "tcp",
+            "published": "8087",
+            "target": 8000
+          }
+        ]
+      },
+      "db": {
+        "command": null,
+        "entrypoint": null,
+        "environment": {
+          "POSTGRES_DB": "scout",
+          "POSTGRES_PASSWORD": "***",
+          "POSTGRES_USER": "scout"
+        },
+        "healthcheck": {
+          "interval": "5s",
+          "retries": 20,
+          "test": [
+            "CMD-SHELL",
+            "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"
+          ],
+          "timeout": "3s"
+        },
+        "image": "pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
+        "networks": {
+          "default": null
+        },
+        "volumes": [
+          {
+            "source": "scout-db-data",
+            "target": "/var/lib/postgresql/data",
+            "type": "volume",
+            "volume": {}
+          },
+          {
+            "bind": {},
+            "read_only": true,
+            "source": "D:\\projwcts\\OpenScout\\docker\\postgres\\init",
+            "target": "/docker-entrypoint-initdb.d",
+            "type": "bind"
+          }
+        ]
+      },
+      "migrate": {
+        "build": {
+          "context": "D:\\projwcts\\OpenScout",
+          "dockerfile": "Dockerfile"
+        },
+        "command": [
+          "alembic",
+          "upgrade",
+          "head"
+        ],
+        "depends_on": {
+          "db": {
+            "condition": "service_healthy",
+            "required": true
+          }
+        },
+        "entrypoint": null,
+        "environment": {
+          "SCOUT_DATABASE_URL": "***",
+          "SCOUT_DEMO_SOURCE_DELAY_MS": "0",
+          "SCOUT_LOG_LEVEL": "INFO",
+          "SCOUT_MODE": "demo",
+          "SCOUT_TEST_DATABASE_URL": "***"
+        },
+        "networks": {
+          "default": null
+        },
+        "restart": "no"
+      }
+    },
+    "volumes": {
+      "scout-db-data": {
+        "name": "scout_scout-db-data"
+      }
+    }
+  },
   "container_runtime": "daemon_check_did_not_succeed_containers_not_started",
-  "dev_config_text": "name: scout\nservices:\n  api:\n    build:\n      context: D:\\projwcts\\OpenScout\n      dockerfile: Dockerfile\n    command:\n      - uvicorn\n      - scout.api.main:app\n      - --host\n      - 0.0.0.0\n      - --port\n      - \"8000\"\n      - --no-access-log\n    depends_on:\n      db:\n        condition: service_healthy\n        required: true\n      migrate:\n        condition: service_completed_successfully\n        required: true\n    environment:\n      SCOUT_DATABASE_URL: ***\n      SCOUT_DEMO_SOURCE_DELAY_MS: \"0\"\n      SCOUT_LOG_LEVEL: INFO\n      SCOUT_MODE: demo\n      SCOUT_TEST_DATABASE_URL: ***\n    healthcheck:\n      test:\n        - CMD-SHELL\n***\n          timeout=3)\"\n      timeout: 5s\n      interval: 5s\n      retries: 10\n      start_period: 5s\n    networks:\n      default: null\n    ports:\n      - mode: ingress\n        host_ip: 127.0.0.1\n        target: 8000\n        published: \"8087\"\n        protocol: tcp\n  db:\n    environment:\n      POSTGRES_DB: scout\n      POSTGRES_PASSWORD: ***\n      POSTGRES_USER: scout\n    healthcheck:\n      test:\n        - CMD-SHELL\n        - pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}\n      timeout: 3s\n      interval: 5s\n      retries: 20\n    image: pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061\n    networks:\n      default: null\n    ports:\n      - mode: ingress\n        host_ip: 127.0.0.1\n        target: 5432\n        published: \"55432\"\n        protocol: tcp\n    volumes:\n      - type: volume\n        source: scout-db-data\n        target: /var/lib/postgresql/data\n        volume: {}\n      - type: bind\n        source: D:\\projwcts\\OpenScout\\docker\\postgres\\init\n        target: /docker-entrypoint-initdb.d\n        read_only: true\n        bind: {}\n  migrate:\n    build:\n      context: D:\\projwcts\\OpenScout\n      dockerfile: Dockerfile\n    command:\n      - alembic\n      - upgrade\n      - head\n    depends_on:\n      db:\n        condition: service_healthy\n        required: true\n    environment:\n      SCOUT_DATABASE_URL: ***\n      SCOUT_DEMO_SOURCE_DELAY_MS: \"0\"\n      SCOUT_LOG_LEVEL: INFO\n      SCOUT_MODE: demo\n      SCOUT_TEST_DATABASE_URL: ***\n    networks:\n      default: null\n    restart: 'no'\nnetworks:\n  default:\n    name: scout_default\nvolumes:\n  scout-db-data:\n    name: scout_scout-db-data",
+  "dev_config": {
+    "name": "scout",
+    "networks": {
+      "default": {
+        "ipam": {},
+        "name": "scout_default"
+      }
+    },
+    "services": {
+      "api": {
+        "build": {
+          "context": "D:\\projwcts\\OpenScout",
+          "dockerfile": "Dockerfile"
+        },
+        "command": [
+          "uvicorn",
+          "scout.api.main:app",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "8000",
+          "--no-access-log"
+        ],
+        "depends_on": {
+          "db": {
+            "condition": "service_healthy",
+            "required": true
+          },
+          "migrate": {
+            "condition": "service_completed_successfully",
+            "required": true
+          }
+        },
+        "entrypoint": null,
+        "environment": {
+          "SCOUT_DATABASE_URL": "***",
+          "SCOUT_DEMO_SOURCE_DELAY_MS": "0",
+          "SCOUT_LOG_LEVEL": "INFO",
+          "SCOUT_MODE": "demo",
+          "SCOUT_TEST_DATABASE_URL": "***"
+        },
+        "healthcheck": {
+          "interval": "5s",
+          "retries": 10,
+          "start_period": "5s",
+          "test": [
+            "CMD-SHELL",
+            "***"
+          ],
+          "timeout": "5s"
+        },
+        "networks": {
+          "default": null
+        },
+        "ports": [
+          {
+            "host_ip": "127.0.0.1",
+            "mode": "ingress",
+            "protocol": "tcp",
+            "published": "8087",
+            "target": 8000
+          }
+        ]
+      },
+      "db": {
+        "command": null,
+        "entrypoint": null,
+        "environment": {
+          "POSTGRES_DB": "scout",
+          "POSTGRES_PASSWORD": "***",
+          "POSTGRES_USER": "scout"
+        },
+        "healthcheck": {
+          "interval": "5s",
+          "retries": 20,
+          "test": [
+            "CMD-SHELL",
+            "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"
+          ],
+          "timeout": "3s"
+        },
+        "image": "pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
+        "networks": {
+          "default": null
+        },
+        "ports": [
+          {
+            "host_ip": "127.0.0.1",
+            "mode": "ingress",
+            "protocol": "tcp",
+            "published": "55432",
+            "target": 5432
+          }
+        ],
+        "volumes": [
+          {
+            "source": "scout-db-data",
+            "target": "/var/lib/postgresql/data",
+            "type": "volume",
+            "volume": {}
+          },
+          {
+            "bind": {},
+            "read_only": true,
+            "source": "D:\\projwcts\\OpenScout\\docker\\postgres\\init",
+            "target": "/docker-entrypoint-initdb.d",
+            "type": "bind"
+          }
+        ]
+      },
+      "migrate": {
+        "build": {
+          "context": "D:\\projwcts\\OpenScout",
+          "dockerfile": "Dockerfile"
+        },
+        "command": [
+          "alembic",
+          "upgrade",
+          "head"
+        ],
+        "depends_on": {
+          "db": {
+            "condition": "service_healthy",
+            "required": true
+          }
+        },
+        "entrypoint": null,
+        "environment": {
+          "SCOUT_DATABASE_URL": "***",
+          "SCOUT_DEMO_SOURCE_DELAY_MS": "0",
+          "SCOUT_LOG_LEVEL": "INFO",
+          "SCOUT_MODE": "demo",
+          "SCOUT_TEST_DATABASE_URL": "***"
+        },
+        "networks": {
+          "default": null
+        },
+        "restart": "no"
+      }
+    },
+    "volumes": {
+      "scout-db-data": {
+        "name": "scout_scout-db-data"
+      }
+    }
+  },
   "docker_daemon_check": {
     "command": [
       "docker",
