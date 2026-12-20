@@ -180,7 +180,7 @@ src/scout/
     main.py              create_app, middleware, обработчики ошибок, безопасные 422
     routes.py            /api/v1/health/*, /meta, /demo/*, /ask
     schemas.py           Pydantic-схемы ответов и запросов
-alembic/                 миграция 0001_s01_scaffold + триггер неизменяемости
+alembic/                 миграции 0001_s01_scaffold (таблица + триггер) и 0002_s01_metadata_object (CHECK типа JSONB metadata)
 tests/                   pytest + тестовая обвязка (Uvicorn, TCP-прокси, измерение pull)
 scripts/async_pull_check.py  воспроизводимая проверка отзывчивости при задержке 2 с
 docker/postgres/init/    создание scout_test в контейнере Postgres

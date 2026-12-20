@@ -43,6 +43,10 @@ class FixtureBundle(BaseModel):
     entries: list[FixtureEntry]
 
 
+def parse_fixture_bundle(raw_text: str) -> FixtureBundle:
+    return FixtureBundle.model_validate(json.loads(raw_text))
+
+
 def load_fixture_bundle() -> FixtureBundle:
     raw = (
         resources.files("scout.corpus")
@@ -50,10 +54,7 @@ def load_fixture_bundle() -> FixtureBundle:
         .joinpath(FIXTURE_FILE)
         .read_text(encoding="utf-8")
     )
-    bundle = FixtureBundle.model_validate(json.loads(raw))
-    if bundle.fixture_revision != FIXTURE_REVISION:
-        raise ValueError("Fixture revision mismatch")
-    return bundle
+    return parse_fixture_bundle(raw)
 
 
 def normalize_question(text: str) -> str:

@@ -1,4 +1,5 @@
 from dataclasses import replace
+from importlib import resources
 from uuid import uuid4
 
 import pytest
@@ -10,6 +11,7 @@ from scout.corpus.fixtures import (
     find_fixture,
     load_fixture_bundle,
     normalize_question,
+    parse_fixture_bundle,
     validate_fixture,
 )
 from scout.corpus.generator import (
@@ -322,6 +324,24 @@ def test_validate_fixture_rejects_wrong_fixture_revision() -> None:
         entries=[entry],
     )
     assert "fixture_revision_mismatch" in validate_fixture(modified_bundle, entry, docs, docs)
+
+
+def _fixture_text_with_revision(revision: str) -> str:
+    raw = (
+        resources.files("scout.corpus")
+        .joinpath("data")
+        .joinpath("prerecorded_answers.v1.json")
+        .read_text(encoding="utf-8")
+    )
+    return raw.replace('"fixture_revision": "s01-fixtures-v1"', f'"fixture_revision": "{revision}"')
+
+
+def test_fixture_loader_defers_revision_check_to_replay() -> None:
+    bundle = parse_fixture_bundle(_fixture_text_with_revision("s01-fixtures-v999"))
+    assert bundle.fixture_revision == "s01-fixtures-v999"
+    docs = load_corpus()
+    problems = validate_fixture(bundle, bundle.entries[0], docs, docs)
+    assert "fixture_revision_mismatch" in problems
 
 
 def test_audit_rejects_non_object_and_float_metadata() -> None:

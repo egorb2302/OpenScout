@@ -38,10 +38,6 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint("revision >= 1", name="ck_demo_documents_revision"),
         sa.CheckConstraint("length(content_hash) = 64", name="ck_demo_documents_content_hash_len"),
-        sa.CheckConstraint(
-            "jsonb_typeof(metadata) = 'object'",
-            name="ck_demo_documents_metadata_object",
-        ),
         sa.CheckConstraint("synthetic", name="ck_demo_documents_synthetic"),
         sa.CheckConstraint("origin = 'synthetic'", name="ck_demo_documents_origin"),
     )

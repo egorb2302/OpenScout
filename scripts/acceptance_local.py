@@ -12,10 +12,11 @@ import time
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import make_url
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.pool import NullPool
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -89,6 +90,18 @@ def _alembic_executable() -> str:
     raise RuntimeError("alembic executable not found")
 
 
+def _build_database_url(template_url: str, database_name: str) -> str:
+    parsed = make_url(template_url)
+    return URL.create(
+        drivername=parsed.drivername,
+        username=parsed.username,
+        password=parsed.password,
+        host=parsed.host,
+        port=parsed.port,
+        database=database_name,
+    ).render_as_string(hide_password=False)
+
+
 def _create_acceptance_database(template_url: str) -> dict[str, Any]:
     from tests.support import sync_database_url
 
@@ -96,7 +109,7 @@ def _create_acceptance_database(template_url: str) -> dict[str, Any]:
     host = parsed.host or ""
     if host not in {"127.0.0.1", "localhost", "::1"}:
         raise RuntimeError("Acceptance requires a loopback PostgreSQL host")
-    admin_url = parsed.set(database="postgres").render_as_string(hide_password=False)
+    admin_url = _build_database_url(template_url, "postgres")
     database_name = f"scout_acceptance_{secrets.token_hex(4)}"
     engine = create_engine(
         sync_database_url(admin_url),
@@ -105,6 +118,9 @@ def _create_acceptance_database(template_url: str) -> dict[str, Any]:
     )
     try:
         with engine.connect() as connection:
+            admin_db = str(connection.execute(text("SELECT current_database()")).scalar_one())
+            if admin_db != "postgres":
+                raise RuntimeError("Acceptance admin connection is not the postgres database")
             server_addr = connection.execute(
                 text("SELECT coalesce(host(inet_server_addr()), 'local')")
             ).scalar_one()
@@ -114,7 +130,16 @@ def _create_acceptance_database(template_url: str) -> dict[str, Any]:
             connection.execute(text(f'CREATE DATABASE "{database_name}"'))
     finally:
         engine.dispose()
-    temp_url = parsed.set(database=database_name).render_as_string(hide_password=False)
+    temp_url = _build_database_url(template_url, database_name)
+    verification_engine = create_engine(sync_database_url(temp_url), poolclass=NullPool)
+    try:
+        with verification_engine.connect() as connection:
+            actual_db = str(connection.execute(text("SELECT current_database()")).scalar_one())
+    finally:
+        verification_engine.dispose()
+    if actual_db != database_name:
+        _drop_acceptance_database(admin_url, database_name)
+        raise RuntimeError("Acceptance connection did not reach the temporary database")
     return {
         "admin_url": admin_url,
         "temp_name": database_name,
@@ -149,9 +174,13 @@ def _drop_acceptance_database(admin_url: str, database_name: str) -> None:
         engine.dispose()
 
 
+URL_TOKEN = re.compile(r"""[A-Za-z][A-Za-z0-9+.-]*://[^\s"']+""")
+
+
 def _sanitize_config_text(text_value: str) -> str:
     cleaned: list[str] = []
     for line in text_value.splitlines():
+        line = URL_TOKEN.sub("***", line)
         if re.search(
             r"(?i)(password|secret|token|api[_-]?key)\s*[:=]", line
         ) and not line.strip().startswith(("image:", "build:")):
@@ -160,7 +189,6 @@ def _sanitize_config_text(text_value: str) -> str:
                 r"\1***",
                 line,
             )
-        line = re.sub(r"(?i)(://[^:/@\s]+:)([^@\s]+)(@)", r"\1***\3", line)
         cleaned.append(line)
     return "\n".join(cleaned)
 
@@ -176,13 +204,20 @@ def _url_password(url: str) -> str:
 
 
 def _secret_candidates(main_url: str, test_url: str) -> list[str]:
-    candidates = {_url_password(main_url), _url_password(test_url)}
+    candidates: set[str] = set()
+    for url in (main_url, test_url):
+        password = _url_password(url)
+        if password:
+            candidates.add(password)
+            candidates.add(quote(password, safe=""))
     env_password = os.environ.get("POSTGRES_PASSWORD", "")
     if env_password:
         candidates.add(env_password)
+        candidates.add(quote(env_password, safe=""))
     sentinel = os.environ.get("SCOUT_ACCEPTANCE_SENTINEL", "")
     if sentinel:
         candidates.add(sentinel)
+        candidates.add(quote(sentinel, safe=""))
     return sorted(value for value in candidates if len(value) >= 6 and value != "scout")
 
 

@@ -1,9 +1,11 @@
+from importlib import resources
 from uuid import UUID, uuid4
 
 import pytest
 
+from scout.api import main as main_module
 from scout.api.main import create_app
-from scout.corpus.fixtures import FixtureBundle, load_fixture_bundle
+from scout.corpus.fixtures import FixtureBundle, load_fixture_bundle, parse_fixture_bundle
 from scout.corpus.generator import load_corpus
 from scout.sources.adapter import PullAck
 from tests.support import (
@@ -333,6 +335,40 @@ async def test_ask_corrupted_fixture_returns_409(seeded_url: str, kind: str) -> 
         )
         assert body["retryable"] is False
         assert body["request_id"] == response.headers["X-Request-ID"]
+        assert "answer" not in body
+        assert "citations" not in body
+        assert "claims" not in body
+
+
+def _fixture_text_with_revision(revision: str) -> str:
+    raw = (
+        resources.files("scout.corpus")
+        .joinpath("data")
+        .joinpath("prerecorded_answers.v1.json")
+        .read_text(encoding="utf-8")
+    )
+    return raw.replace('"fixture_revision": "s01-fixtures-v1"', f'"fixture_revision": "{revision}"')
+
+
+async def test_app_starts_with_incompatible_fixture_file_and_replay_returns_409(
+    seeded_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    incompatible = parse_fixture_bundle(_fixture_text_with_revision("s01-fixtures-v999"))
+    monkeypatch.setattr(main_module, "load_fixture_bundle", lambda: incompatible)
+    app = create_app(
+        settings=make_settings(seeded_url),
+        alembic_script_location=ALEMBIC_SCRIPT_LOCATION,
+    )
+    async with asgi_client(app) as client:
+        assert (await client.get("/api/v1/health/live")).status_code == 200
+        ready = await client.get("/api/v1/health/ready")
+        assert ready.status_code == 200
+        response = await client.post("/api/v1/ask", json={"question": RU_QUESTION})
+        assert response.status_code == 409
+        body = response.json()
+        assert body["code"] == "demo_corpus_unavailable"
+        assert body["retryable"] is False
         assert "answer" not in body
         assert "citations" not in body
         assert "claims" not in body
