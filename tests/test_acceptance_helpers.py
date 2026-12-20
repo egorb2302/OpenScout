@@ -223,6 +223,36 @@ def test_create_acceptance_database_drops_temp_database_when_admin_dispose_fails
     assert all(engine.disposed for engine in engines)
 
 
+def test_compose_evaluation_uses_raw_config_before_masking() -> None:
+    module = _load_acceptance_module()
+    base, dev = _good_compose_exposure()
+    base["services"]["api"]["environment"] = {
+        "SCOUT_DATABASE_URL": "postgresql+asyncpg://scout:raw-secret@db:55432/scout"
+    }
+    sanitized_base = module._mask_json_value(base)
+    assert "55432" not in json.dumps(sanitized_base)
+    ok, detail = module._evaluate_compose_configs(base, dev)
+    assert ok is False
+    assert "raw-secret" not in json.dumps(detail)
+    assert detail["dev_has_exactly_one_allowed_loopback_binding"] is True
+
+    good_base, good_dev = _good_compose_exposure()
+    ok_good, detail_good = module._evaluate_compose_configs(good_base, good_dev)
+    assert ok_good is True
+    assert detail_good["dev_has_exactly_one_allowed_loopback_binding"] is True
+    assert detail_good["base_db_ports"] is None
+    assert detail_good["dev_db_ports"][0]["host_ip"] == "127.0.0.1"
+
+
+def test_compose_evaluation_diagnostic_rejects_wrong_single_binding() -> None:
+    module = _load_acceptance_module()
+    base, dev = _good_compose_exposure()
+    dev["services"]["db"]["ports"][0]["host_ip"] = "0.0.0.0"
+    ok, detail = module._evaluate_compose_configs(base, dev)
+    assert ok is False
+    assert detail["dev_has_exactly_one_allowed_loopback_binding"] is False
+
+
 def _good_compose_exposure() -> tuple[dict[str, Any], dict[str, Any]]:
     base = {"services": {"db": {"image": "pgvector/pgvector:1.0.0-pg17"}, "api": {}}}
     dev = {

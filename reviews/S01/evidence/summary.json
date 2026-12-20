@@ -7,7 +7,7 @@
           "body": {
             "code": "demo_corpus_unavailable",
             "message": "Demo corpus is unavailable or does not match the recorded answer.",
-            "request_id": "e7927c356497528668eb9f83ebc53732",
+            "request_id": "1dcfb2fb4d8c74d0346799a8c26d03c6",
             "retryable": false
           },
           "status": 409
@@ -102,7 +102,7 @@
             "target": 5432
           }
         ],
-        "dev_has_exactly_one_loopback_binding": true
+        "dev_has_exactly_one_allowed_loopback_binding": true
       },
       "passed": true
     },
@@ -115,13 +115,13 @@
     },
     "delayed_source_keeps_api_responsive": {
       "detail": {
-        "active_meta_sample_count": 62,
-        "active_sample_count": 124,
-        "detection_offset_ms": 39.1,
-        "max_active_probe_duration_ms": 8.526,
-        "max_active_sample_end_ms": 2009.9,
-        "min_active_sample_start_ms": 28.905,
-        "pull_completed_offset_ms": 2026.291,
+        "active_meta_sample_count": 56,
+        "active_sample_count": 111,
+        "detection_offset_ms": 177.778,
+        "max_active_probe_duration_ms": 12.114,
+        "max_active_sample_end_ms": 2037.043,
+        "min_active_sample_start_ms": 31.537,
+        "pull_completed_offset_ms": 2046.762,
         "pull_start_offset_ms": 0.0
       },
       "passed": true
@@ -140,7 +140,7 @@
         "ask_known": {
           "code": "live_unavailable",
           "message": "Live model integration is not available in Scout S01.",
-          "request_id": "88bed0a5c7183f6061a1930c42a9e693",
+          "request_id": "ab41d8b33547241201d0fd7761d5e868",
           "retryable": false
         },
         "demo_statuses": [
@@ -186,7 +186,7 @@
     },
     "logs_content_free": {
       "detail": {
-        "delay_log_bytes": 23905,
+        "delay_log_bytes": 21706,
         "delay_log_contains_document_content": false,
         "demo_log_bytes": 4485,
         "demo_log_contains_document_content": false,
@@ -203,7 +203,7 @@
           "upgrade",
           "head"
         ],
-        "elapsed_ms": 1083.202,
+        "elapsed_ms": 1124.875,
         "returncode": 0,
         "stderr": "",
         "stdout": ""

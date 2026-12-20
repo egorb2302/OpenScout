@@ -271,6 +271,18 @@ def _sanitize_config_json(text_value: str) -> Any:
     return _mask_json_value(json.loads(text_value))
 
 
+def _is_allowed_db_binding(port: Any) -> bool:
+    if not isinstance(port, dict):
+        return False
+    return (
+        str(port.get("host_ip")) == "127.0.0.1"
+        and str(port.get("target")) == "5432"
+        and str(port.get("published")) == "55432"
+        and str(port.get("protocol")) == "tcp"
+        and str(port.get("mode", "ingress")) == "ingress"
+    )
+
+
 def _compose_db_exposure_ok(base_config: Any, dev_config: Any) -> bool:
     if not isinstance(base_config, dict) or not isinstance(dev_config, dict):
         return False
@@ -289,16 +301,35 @@ def _compose_db_exposure_ok(base_config: Any, dev_config: Any) -> bool:
     dev_ports = dev_db.get("ports")
     if not isinstance(dev_ports, list) or len(dev_ports) != 1:
         return False
-    port = dev_ports[0]
-    if not isinstance(port, dict):
-        return False
-    return (
-        str(port.get("host_ip")) == "127.0.0.1"
-        and str(port.get("target")) == "5432"
-        and str(port.get("published")) == "55432"
-        and str(port.get("protocol")) == "tcp"
-        and str(port.get("mode", "ingress")) == "ingress"
+    return _is_allowed_db_binding(dev_ports[0])
+
+
+def _evaluate_compose_configs(
+    raw_base_config: Any,
+    raw_dev_config: Any,
+) -> tuple[bool, dict[str, Any]]:
+    sanitized_base = _mask_json_value(raw_base_config)
+    sanitized_dev = _mask_json_value(raw_dev_config)
+    base_services = sanitized_base.get("services") if isinstance(sanitized_base, dict) else {}
+    dev_services = sanitized_dev.get("services") if isinstance(sanitized_dev, dict) else {}
+    raw_dev_services = raw_dev_config.get("services") if isinstance(raw_dev_config, dict) else {}
+    raw_dev_db = raw_dev_services.get("db") if isinstance(raw_dev_services, dict) else {}
+    raw_dev_ports = raw_dev_db.get("ports") if isinstance(raw_dev_db, dict) else None
+    single_allowed = (
+        isinstance(raw_dev_ports, list)
+        and len(raw_dev_ports) == 1
+        and _is_allowed_db_binding(raw_dev_ports[0])
     )
+    detail = {
+        "base_db_ports": base_services.get("db", {}).get("ports")
+        if isinstance(base_services, dict) and isinstance(base_services.get("db"), dict)
+        else None,
+        "dev_db_ports": dev_services.get("db", {}).get("ports")
+        if isinstance(dev_services, dict) and isinstance(dev_services.get("db"), dict)
+        else None,
+        "dev_has_exactly_one_allowed_loopback_binding": single_allowed,
+    }
+    return _compose_db_exposure_ok(raw_base_config, raw_dev_config), detail
 
 
 def _sanitized_endpoint(url: str) -> dict[str, Any]:
@@ -595,16 +626,18 @@ def run_acceptance(args: argparse.Namespace) -> int:
             ],
             os.environ.copy(),
         )
-        base_config = (
-            _sanitize_config_json(compose_base["stdout"])
+        raw_base_config = (
+            json.loads(compose_base["stdout"])
             if compose_base["returncode"] == 0 and compose_base["stdout"]
             else {}
         )
-        dev_config = (
-            _sanitize_config_json(compose_dev["stdout"])
+        raw_dev_config = (
+            json.loads(compose_dev["stdout"])
             if compose_dev["returncode"] == 0 and compose_dev["stdout"]
             else {}
         )
+        base_config = _mask_json_value(raw_base_config)
+        dev_config = _mask_json_value(raw_dev_config)
         daemon_ok = docker_probe["returncode"] == 0 and bool(
             str(docker_probe["stdout_sanitized"]).strip()
         )
@@ -628,24 +661,15 @@ def run_acceptance(args: argparse.Namespace) -> int:
             compose_base["returncode"] == 0 and compose_dev["returncode"] == 0,
             {"base": compose_base["returncode"], "dev": compose_dev["returncode"]},
         )
-        base_services = base_config.get("services") if isinstance(base_config, dict) else {}
-        dev_services = dev_config.get("services") if isinstance(dev_config, dict) else {}
-        base_db_ports = (
-            base_services.get("db", {}).get("ports") if isinstance(base_services, dict) else None
-        )
-        dev_db_ports = (
-            dev_services.get("db", {}).get("ports") if isinstance(dev_services, dict) else None
+        db_exposure_ok, db_exposure_detail = _evaluate_compose_configs(
+            raw_base_config,
+            raw_dev_config,
         )
         _check(
             checks,
             "compose_no_db_port_in_base_and_loopback_in_dev",
-            _compose_db_exposure_ok(base_config, dev_config),
-            {
-                "base_db_ports": base_db_ports,
-                "dev_db_ports": dev_db_ports,
-                "dev_has_exactly_one_loopback_binding": isinstance(dev_db_ports, list)
-                and len(dev_db_ports) == 1,
-            },
+            db_exposure_ok,
+            db_exposure_detail,
         )
         demo_log = evidence_dir / "demo-uvicorn.log"
         demo_process, demo_handle = _start_uvicorn(
