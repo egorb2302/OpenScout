@@ -61,8 +61,9 @@ Versions were checked on 2026-12-20 against PyPI metadata and the pgvector Docke
 | Python | `>=3.12`; container `python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7` | digest is the Docker Hub multi-arch index digest; psycopg 3 and SQLAlchemy async with `postgresql+psycopg://` |
 | FastAPI | 0.168.3 | app factory, lifespan, routers under `/api/v1` |
 | Pydantic / settings | 2.14.4 / pydantic-settings 2.16.4 | `SCOUT_*` env prefix, `demo` default |
-| SQLAlchemy | 2.1.10 | `create_async_engine`, `async_sessionmaker` |
-| psycopg | 3.3.10 (`psycopg[binary]`) | one driver for async app and sync Alembic |
+| SQLAlchemy | 2.1.10 (`sqlalchemy[asyncio]`, greenlet 3.5.6) | `create_async_engine`, `async_sessionmaker` |
+| asyncpg | 0.32.0 | async driver for app/seed (`postgresql+asyncpg://`); works with default Proactor loop on Windows, while psycopg async requires SelectorEventLoop. Decision D-018. |
+| psycopg | 3.3.10 (`psycopg[binary]`) | sync Alembic driver only; `alembic/env.py` converts `postgresql+asyncpg` URLs to `postgresql+psycopg` |
 | Alembic | 1.20.1 | sync engine from same URL |
 | PostgreSQL | `pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061` | pinned index digest from Docker Hub; pgvector available for S04, unused in S01 |
 | uv | 0.12.17 | pinned `pip install uv==0.12.17` in Dockerfile; `uv sync --frozen` with committed `uv.lock` |

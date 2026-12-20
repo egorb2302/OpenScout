@@ -1,0 +1,430 @@
+{
+  "corpus_revision": "s01-v1",
+  "documents": [
+    {
+      "slug": "vacancy-control-a",
+      "title": "Applied AI Engineer — Northwind Analytics",
+      "content": "Northwind Analytics is hiring an Applied AI Engineer for its document intelligence team.\n\nRequirements (required):\n- Strong Python engineering experience in commercial projects.\n- Familiarity with retrieval systems and software testing.\n\nNice to have (preferred):\n- Experience evaluating RAG pipelines (retrieval-augmented generation) and their answer quality.\n\nResponsibilities:\n- Build Python services that index internal documents.\n- Design evaluation datasets and review retrieval quality with product teams.\n\nWork mode: hybrid. Posted: 2026-11-03.",
+      "metadata": {
+        "language": "en",
+        "scenario": "control_story",
+        "role_in_scenario": "A",
+        "employer": "Northwind Analytics",
+        "role": "Applied AI Engineer",
+        "work_mode": "hybrid",
+        "posted_at": "2026-11-03",
+        "salary": {"amount_min": 120000, "amount_max": 150000, "currency": "USD"}
+      }
+    },
+    {
+      "slug": "vacancy-control-a-copy",
+      "title": "Applied AI Engineer — Northwind Analytics",
+      "content": "Northwind Analytics is hiring an Applied AI Engineer for its document intelligence team.\n\nRequirements (required):\n- Strong Python engineering experience in commercial projects.\n- Familiarity with retrieval systems and software testing.\n\nNice to have (preferred):\n- Experience evaluating RAG pipelines (retrieval-augmented generation) and their answer quality.\n\nResponsibilities:\n- Build Python services that index internal documents.\n- Design evaluation datasets and review retrieval quality with product teams.\n\nWork mode: hybrid. Posted: 2026-11-03.",
+      "metadata": {
+        "language": "en",
+        "scenario": "control_story",
+        "role_in_scenario": "A_copy",
+        "copy_of_slug": "vacancy-control-a",
+        "employer": "Northwind Analytics",
+        "role": "Applied AI Engineer",
+        "work_mode": "hybrid",
+        "posted_at": "2026-11-03",
+        "salary": {"amount_min": 120000, "amount_max": 150000, "currency": "USD"}
+      }
+    },
+    {
+      "slug": "vacancy-control-b",
+      "title": "RAG Engineer — Vector Grove Labs",
+      "content": "Vector Grove Labs is looking for a RAG Engineer to own its knowledge assistant.\n\nRequirements (required):\n- Python: production experience building backend services.\n- RAG: hands-on experience evaluating retrieval-augmented generation pipelines, including retrieval metrics and answer grounding.\n\nPreferred:\n- Experience with PostgreSQL.\n\nResponsibilities:\n- Build retrieval and evaluation tooling for the knowledge assistant.\n- Report retrieval quality metrics to the product team.\n\nWork mode: remote. Posted: 2026-11-05.",
+      "metadata": {
+        "language": "en",
+        "scenario": "control_story",
+        "role_in_scenario": "B",
+        "employer": "Vector Grove Labs",
+        "role": "RAG Engineer",
+        "work_mode": "remote",
+        "posted_at": "2026-11-05",
+        "salary": {"amount_min": 130000, "amount_max": 160000, "currency": "USD"}
+      }
+    },
+    {
+      "slug": "vacancy-control-c",
+      "title": "Frontend Platform Engineer — Juniper Grid",
+      "content": "Juniper Grid is hiring a Frontend Platform Engineer for its design-system team.\n\nRequirements (required):\n- TypeScript: strong commercial experience building web applications.\n- Modern component architecture and testing.\n\nPreferred:\n- Experience with accessibility audits.\n\nResponsibilities:\n- Maintain shared TypeScript UI components.\n- Improve build tooling and developer experience for frontend teams.\n\nWork mode: remote. Posted: 2026-11-06.",
+      "metadata": {
+        "language": "en",
+        "scenario": "control_story",
+        "role_in_scenario": "C",
+        "employer": "Juniper Grid",
+        "role": "Frontend Platform Engineer",
+        "work_mode": "remote",
+        "posted_at": "2026-11-06",
+        "salary": {"amount_min": 95000, "amount_max": 120000, "currency": "EUR"}
+      }
+    },
+    {
+      "slug": "vacancy-001",
+      "title": "Backend Python Engineer — Blue Harbor Logistics",
+      "content": "Blue Harbor Logistics is hiring a Backend Python Engineer for its shipment tracking platform.\n\nRequirements (required):\n- Python and FastAPI experience in production services.\n- SQL and PostgreSQL schema design.\n\nNice to have (preferred):\n- Docker and Kubernetes basics.\n\nResponsibilities:\n- Build and maintain REST APIs for shipment tracking.\n- Review query performance and write automated tests.\n\nWork mode: remote. Posted: 2026-10-12.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Blue Harbor Logistics",
+        "role": "Backend Python Engineer",
+        "work_mode": "remote",
+        "posted_at": "2026-10-12",
+        "salary": {"amount_min": 110000, "amount_max": 135000, "currency": "USD"}
+      }
+    },
+    {
+      "slug": "vacancy-002",
+      "title": "Senior Data Engineer — Cedar Peak Retail",
+      "content": "Cedar Peak Retail needs a Senior Data Engineer for its demand forecasting warehouse.\n\nRequirements (required):\n- Python for data pipelines and SQL for analytical modeling.\n- Apache Airflow orchestration in production.\n\nNice to have (preferred):\n- dbt and Spark experience.\n\nResponsibilities:\n- Maintain reliable ingestion pipelines for store sales data.\n- Partner with analysts to document data quality checks.\n\nWork mode: hybrid. Posted: 2026-10-14.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Cedar Peak Retail",
+        "role": "Senior Data Engineer",
+        "work_mode": "hybrid",
+        "posted_at": "2026-10-14",
+        "salary": {"amount_min": 90000, "amount_max": 115000, "currency": "EUR"}
+      }
+    },
+    {
+      "slug": "vacancy-003",
+      "title": "ML Engineer — Quiet Current AI",
+      "content": "Quiet Current AI is seeking an ML Engineer for recommendation quality work.\n\nRequirements (required):\n- Python and PyTorch model development.\n- Ability to design offline evaluation experiments.\n\nNice to have (preferred):\n- Vector database experience.\n- Experience with model monitoring.\n\nResponsibilities:\n- Train and evaluate ranking models.\n- Document experiment results and failure modes.\n\nWork mode: remote. Posted: 2026-10-18.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Quiet Current AI",
+        "role": "ML Engineer",
+        "work_mode": "remote",
+        "posted_at": "2026-10-18",
+        "salary": {"amount_min": 140000, "amount_max": 170000, "currency": "USD"}
+      }
+    },
+    {
+      "slug": "vacancy-004",
+      "title": "Full-Stack Developer — Linden and Field Studio",
+      "content": "Linden and Field Studio is hiring a Full-Stack Developer for client web products.\n\nRequirements (required):\n- TypeScript and React for frontend features.\n- Node.js API development.\n\nNice to have (preferred):\n- PostgreSQL and containerized local development.\n\nResponsibilities:\n- Deliver accessible interfaces and supporting APIs.\n- Write integration tests for critical user flows.\n\nWork mode: hybrid. Posted: 2026-10-20.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Linden and Field Studio",
+        "role": "Full-Stack Developer",
+        "work_mode": "hybrid",
+        "posted_at": "2026-10-20",
+        "salary": null
+      }
+    },
+    {
+      "slug": "vacancy-005",
+      "title": ".NET Backend Developer — Granite Rail Systems",
+      "content": "Granite Rail Systems is looking for a .NET Backend Developer for timetable services.\n\nRequirements (required):\n- C# and .NET backend development.\n- SQL Server queries and performance tuning.\n\nNice to have (preferred):\n- Azure deployment experience.\n\nResponsibilities:\n- Develop scheduled timetable APIs.\n- Maintain integration tests for service boundaries.\n\nWork mode: onsite. Posted: 2026-10-22.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Granite Rail Systems",
+        "role": ".NET Backend Developer",
+        "work_mode": "onsite",
+        "posted_at": "2026-10-22",
+        "salary": {"amount_min": 100000, "amount_max": 125000, "currency": "USD"}
+      }
+    },
+    {
+      "slug": "vacancy-006",
+      "title": "C++ Simulation Engineer — Orbital Kite Robotics",
+      "content": "Orbital Kite Robotics is hiring a C++ Simulation Engineer for warehouse robot planning.\n\nRequirements (required):\n- C++ development with modern standard library features.\n- Strong algorithms and data structures knowledge.\n\nNice to have (preferred):\n- Python scripting for test harnesses.\n\nResponsibilities:\n- Build deterministic motion simulation tools.\n- Profile and optimize path planning components.\n\nWork mode: onsite. Posted: 2026-10-24.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Orbital Kite Robotics",
+        "role": "C++ Simulation Engineer",
+        "work_mode": "onsite",
+        "posted_at": "2026-10-24",
+        "salary": {"amount_min": 85000, "amount_max": 105000, "currency": "EUR"}
+      }
+    },
+    {
+      "slug": "vacancy-007",
+      "title": "Java Platform Engineer — Sable Water Utilities",
+      "content": "Sable Water Utilities is seeking a Java Platform Engineer for billing integrations.\n\nRequirements (required):\n- Java or Kotlin for backend services.\n- Spring Boot experience.\n\nNice to have (preferred):\n- PostgreSQL and message queues.\n\nResponsibilities:\n- Maintain billing integration services.\n- Improve observability and error handling.\n\nWork mode: hybrid. Posted: 2026-10-26.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Sable Water Utilities",
+        "role": "Java Platform Engineer",
+        "work_mode": "hybrid",
+        "posted_at": "2026-10-26",
+        "salary": {"amount_min": 70000, "amount_max": 90000, "currency": "GBP"}
+      }
+    },
+    {
+      "slug": "vacancy-008",
+      "title": "JavaScript Frontend Developer — Mosaic Leaf Media",
+      "content": "Mosaic Leaf Media is hiring a JavaScript Frontend Developer for editorial dashboards.\n\nRequirements (required):\n- JavaScript and Vue for interactive dashboards.\n- Accessible HTML and CSS.\n\nNice to have (preferred):\n- Experience with content management systems.\n\nResponsibilities:\n- Build and maintain editing dashboards.\n- Collaborate with designers on component libraries.\n\nWork mode: remote. Posted: 2026-10-28.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Mosaic Leaf Media",
+        "role": "JavaScript Frontend Developer",
+        "work_mode": "remote",
+        "posted_at": "2026-10-28",
+        "salary": null
+      }
+    },
+    {
+      "slug": "vacancy-009",
+      "title": "DevOps Engineer — Timberline Cloud",
+      "content": "Timberline Cloud is looking for a DevOps Engineer to support its managed platform.\n\nRequirements (required):\n- Kubernetes and Terraform in production environments.\n- Docker image build and release workflows.\n\nNice to have (preferred):\n- Python automation scripts.\n\nResponsibilities:\n- Maintain cluster upgrades and deployment pipelines.\n- Improve incident runbooks and monitoring alerts.\n\nWork mode: remote. Posted: 2026-10-30.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Timberline Cloud",
+        "role": "DevOps Engineer",
+        "work_mode": "remote",
+        "posted_at": "2026-10-30",
+        "salary": {"amount_min": 125000, "amount_max": 150000, "currency": "USD"}
+      }
+    },
+    {
+      "slug": "vacancy-010",
+      "title": "Product Analyst — Harborlight Fintech",
+      "content": "Harborlight Fintech is hiring a Product Analyst for its savings product team.\n\nRequirements (required):\n- SQL for cohort and funnel analysis.\n- Python for data cleaning and reporting.\n\nNice to have (preferred):\n- A/B testing design and interpretation.\n\nResponsibilities:\n- Build product metrics and dashboard queries.\n- Present weekly insights to product managers.\n\nWork mode: hybrid. Posted: 2026-11-01.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Harborlight Fintech",
+        "role": "Product Analyst",
+        "work_mode": "hybrid",
+        "posted_at": "2026-11-01",
+        "salary": {"amount_min": 80000, "amount_max": 100000, "currency": "USD"}
+      }
+    },
+    {
+      "slug": "vacancy-011",
+      "title": "LLM Application Engineer — Paper Lantern Health",
+      "content": "Paper Lantern Health is seeking an LLM Application Engineer for clinical documentation helpers.\n\nRequirements (required):\n- Python service development.\n- LangChain orchestration for LLM workflows.\n\nNice to have (preferred):\n- LangGraph stateful workflows and prompt evaluation.\n\nResponsibilities:\n- Build guarded document summarization workflows.\n- Maintain evaluation suites for generated summaries.\n\nWork mode: hybrid. Posted: 2026-11-08.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Paper Lantern Health",
+        "role": "LLM Application Engineer",
+        "work_mode": "hybrid",
+        "posted_at": "2026-11-08",
+        "salary": {"amount_min": 135000, "amount_max": 160000, "currency": "USD"}
+      }
+    },
+    {
+      "slug": "vacancy-012",
+      "title": "Retrieval Engineer — Summit Meridian Search",
+      "content": "Summit Meridian Search needs a Retrieval Engineer for enterprise document search.\n\nRequirements (required):\n- Python backend development.\n- Solid understanding of ranking and RRF fusion.\n\nNice to have (preferred):\n- RAG evaluation and pgvector experience.\n\nResponsibilities:\n- Implement hybrid retrieval experiments.\n- Analyze query failures and report metrics.\n\nWork mode: remote. Posted: 2026-11-10.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Summit Meridian Search",
+        "role": "Retrieval Engineer",
+        "work_mode": "remote",
+        "posted_at": "2026-11-10",
+        "salary": {"amount_min": 130000, "amount_max": 155000, "currency": "USD"}
+      }
+    },
+    {
+      "slug": "vacancy-013",
+      "title": "Mobile Engineer — Fjordline Travel",
+      "content": "Fjordline Travel is hiring a Mobile Engineer for its booking app.\n\nRequirements (required):\n- Kotlin and Android development.\n- REST API integration and offline caching.\n\nNice to have (preferred):\n- Jetpack Compose experience.\n\nResponsibilities:\n- Build booking and check-in flows.\n- Improve automated UI tests.\n\nWork mode: remote. Posted: 2026-11-12.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Fjordline Travel",
+        "role": "Mobile Engineer",
+        "work_mode": "remote",
+        "posted_at": "2026-11-12",
+        "salary": {"amount_min": 75000, "amount_max": 95000, "currency": "EUR"}
+      }
+    },
+    {
+      "slug": "vacancy-014",
+      "title": "Go Platform Engineer — Alder Creek Payments",
+      "content": "Alder Creek Payments is looking for a Go Platform Engineer for ledger services.\n\nRequirements (required):\n- Go for backend services.\n- PostgreSQL transaction design.\n\nNice to have (preferred):\n- Docker and OpenTelemetry.\n\nResponsibilities:\n- Build reliable payment ledger endpoints.\n- Write property-based tests for posting rules.\n\nWork mode: hybrid. Posted: 2026-11-14.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Alder Creek Payments",
+        "role": "Go Platform Engineer",
+        "work_mode": "hybrid",
+        "posted_at": "2026-11-14",
+        "salary": {"amount_min": 120000, "amount_max": 145000, "currency": "USD"}
+      }
+    },
+    {
+      "slug": "vacancy-015",
+      "title": "Python-разработчик (backend) — Северный Контур",
+      "content": "Компания Северный Контур ищет Python-разработчика в команду внутренних сервисов.\n\nТребования (обязательно):\n- Python и FastAPI в коммерческих проектах.\n- PostgreSQL и написание SQL-запросов.\n\nЖелательно:\n- Опыт работы с Docker.\n\nЗадачи:\n- Разрабатывать API для внутренних сервисов.\n- Покрывать критичные сценарии автотестами.\n\nФормат работы: удалённо. Дата публикации: 2026-11-15.",
+      "metadata": {
+        "language": "ru",
+        "scenario": "general",
+        "employer": "Северный Контур",
+        "role": "Python-разработчик (backend)",
+        "work_mode": "remote",
+        "posted_at": "2026-11-15",
+        "salary": {"amount_min": 220000, "amount_max": 280000, "currency": "RUB"}
+      }
+    },
+    {
+      "slug": "vacancy-016",
+      "title": "Аналитик данных — Речной Берег Аналитика",
+      "content": "Команда Речной Берег Аналитика приглашает аналитика данных для работы с продуктовыми метриками.\n\nТребования (обязательно):\n- SQL и PostgreSQL для аналитических запросов.\n- Умение строить понятные отчёты.\n\nЖелательно:\n- Python для автоматизации выгрузок.\n\nЗадачи:\n- Готовить регулярные отчёты по воронке продукта.\n- Проверять качество исходных данных.\n\nФормат работы: гибрид. Дата публикации: 2026-11-16.",
+      "metadata": {
+        "language": "ru",
+        "scenario": "general",
+        "employer": "Речной Берег Аналитика",
+        "role": "Аналитик данных",
+        "work_mode": "hybrid",
+        "posted_at": "2026-11-16",
+        "salary": {"amount_min": 150000, "amount_max": 190000, "currency": "RUB"}
+      }
+    },
+    {
+      "slug": "vacancy-017",
+      "title": "Frontend-разработчик — Липовый Двор",
+      "content": "Липовый Двор ищет frontend-разработчика для клиентских интерфейсов.\n\nТребования (обязательно):\n- TypeScript и React.\n- Понимание доступности интерфейсов и клавиатурной навигации.\n\nЖелательно:\n- Опыт со сборкой Vite.\n\nЗадачи:\n- Разрабатывать компоненты личного кабинета.\n- Писать тесты для ключевых сценариев.\n\nФормат работы: удалённо. Дата публикации: 2026-11-17.",
+      "metadata": {
+        "language": "ru",
+        "scenario": "general",
+        "employer": "Липовый Двор",
+        "role": "Frontend-разработчик",
+        "work_mode": "remote",
+        "posted_at": "2026-11-17",
+        "salary": {"amount_min": 180000, "amount_max": 230000, "currency": "RUB"}
+      }
+    },
+    {
+      "slug": "vacancy-018",
+      "title": "ML-инженер — Тихая Бухта Лабс",
+      "content": "Тихая Бухта Лабс ищет ML-инженера для задач ранжирования.\n\nТребования (обязательно):\n- Python и PyTorch.\n- Опыт проведения офлайн-экспериментов.\n\nЖелательно:\n- Навыки мониторинга моделей в продакшене.\n\nЗадачи:\n- Обучать и оценивать модели ранжирования.\n- Описывать результаты экспериментов и ограничения.\n\nФормат работы: удалённо. Дата публикации: 2026-11-18.",
+      "metadata": {
+        "language": "ru",
+        "scenario": "general",
+        "employer": "Тихая Бухта Лабс",
+        "role": "ML-инженер",
+        "work_mode": "remote",
+        "posted_at": "2026-11-18",
+        "salary": {"amount_min": 250000, "amount_max": 320000, "currency": "RUB"}
+      }
+    },
+    {
+      "slug": "vacancy-019",
+      "title": "Backend-разработчик — Гранитный Путь",
+      "content": "Гранитный Путь приглашает backend-разработчика в платёжную команду.\n\nТребования (обязательно):\n- Java или Kotlin для серверной разработки.\n- PostgreSQL.\n\nЖелательно:\n- Опыт работы с Docker и очередями сообщений.\n\nЗадачи:\n- Поддерживать платёжные интеграции.\n- Улучшать наблюдаемость сервисов.\n\nФормат работы: офис. Дата публикации: 2026-11-19.",
+      "metadata": {
+        "language": "ru",
+        "scenario": "general",
+        "employer": "Гранитный Путь",
+        "role": "Backend-разработчик",
+        "work_mode": "onsite",
+        "posted_at": "2026-11-19",
+        "salary": {"amount_min": 200000, "amount_max": 260000, "currency": "RUB"}
+      }
+    },
+    {
+      "slug": "vacancy-020",
+      "title": "QA Automation Engineer — Мозаичный Лист",
+      "content": "Мозаичный Лист ищет инженера по автоматизации тестирования.\n\nТребования (обязательно):\n- Python и pytest для API-тестов.\n- Опыт описания тест-кейсов.\n\nЖелательно:\n- Playwright для браузерных сценариев.\n\nЗадачи:\n- Развивать набор регрессионных тестов.\n- Сопровождать CI-проверки перед релизом.\n\nФормат работы: гибрид. Дата публикации: 2026-11-20.",
+      "metadata": {
+        "language": "ru",
+        "scenario": "general",
+        "employer": "Мозаичный Лист",
+        "role": "QA Automation Engineer",
+        "work_mode": "hybrid",
+        "posted_at": "2026-11-20",
+        "salary": {"amount_min": 140000, "amount_max": 180000, "currency": "RUB"}
+      }
+    },
+    {
+      "slug": "vacancy-021",
+      "title": "DevOps-инженер — Тайга Клауд",
+      "content": "Тайга Клауд ищет DevOps-инженера для поддержки облачной платформы.\n\nТребования (обязательно):\n- Docker и Kubernetes.\n- Опыт настройки CI/CD-пайплайнов.\n\nЖелательно:\n- Python для автоматизации.\n\nЗадачи:\n- Обновлять кластеры и пайплайны деплоя.\n- Улучшать мониторинг и алерты.\n\nДата публикации: 2026-11-21.",
+      "metadata": {
+        "language": "ru",
+        "scenario": "general",
+        "employer": "Тайга Клауд",
+        "role": "DevOps-инженер",
+        "work_mode": "unspecified",
+        "posted_at": "2026-11-21",
+        "salary": null
+      }
+    },
+    {
+      "slug": "vacancy-022",
+      "title": "Security Engineer — Copper Finch Labs",
+      "content": "Copper Finch Labs is hiring a Security Engineer for application security reviews.\n\nRequirements (required):\n- Python scripting for automation and threat modeling.\n- Experience reviewing web application security.\n\nNice to have (preferred):\n- Go development.\n\nResponsibilities:\n- Run security reviews and document findings.\n- Build checks for common vulnerabilities.\n\nWork mode: hybrid. Posted: 2026-11-22.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Copper Finch Labs",
+        "role": "Security Engineer",
+        "work_mode": "hybrid",
+        "posted_at": "2026-11-22",
+        "salary": null
+      }
+    },
+    {
+      "slug": "vacancy-023",
+      "title": "Technical Writer — Bright Map Docs",
+      "content": "Bright Map Docs is seeking a Technical Writer for developer documentation.\n\nRequirements (required):\n- English editing and Markdown documentation.\n- Ability to interview engineers and verify examples.\n\nNice to have (preferred):\n- Python scripting for documentation examples.\n\nResponsibilities:\n- Write and maintain API guides.\n- Test code samples in documentation.\n\nWork mode: remote. Posted: 2026-11-23.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Bright Map Docs",
+        "role": "Technical Writer",
+        "work_mode": "remote",
+        "posted_at": "2026-11-23",
+        "salary": {"amount_min": 65000, "amount_max": 80000, "currency": "USD"}
+      }
+    },
+    {
+      "slug": "vacancy-024",
+      "title": "Database Administrator — Stonebridge Census",
+      "content": "Stonebridge Census is hiring a Database Administrator for statistical data services.\n\nRequirements (required):\n- PostgreSQL administration and SQL tuning.\n- Backup and restore planning.\n\nNice to have (preferred):\n- Python automation for maintenance tasks.\n\nResponsibilities:\n- Monitor database health and query latency.\n- Plan schema upgrades with engineering teams.\n\nWork mode: onsite. Posted: 2026-11-24.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Stonebridge Census",
+        "role": "Database Administrator",
+        "work_mode": "onsite",
+        "posted_at": "2026-11-24",
+        "salary": {"amount_min": 70000, "amount_max": 85000, "currency": "EUR"}
+      }
+    },
+    {
+      "slug": "vacancy-025",
+      "title": "QA Engineer — Willow Byte Games",
+      "content": "Willow Byte Games is looking for a QA Engineer for its web client.\n\nRequirements (required):\n- TypeScript and Playwright for end-to-end tests.\n- Clear bug reports with steps to reproduce.\n\nNice to have (preferred):\n- Python for test data preparation.\n\nResponsibilities:\n- Maintain browser test suites.\n- Verify release candidates before deployment.\n\nWork mode: unspecified. Posted: 2026-11-25.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Willow Byte Games",
+        "role": "QA Engineer",
+        "work_mode": "unspecified",
+        "posted_at": "2026-11-25",
+        "salary": null
+      }
+    },
+    {
+      "slug": "vacancy-026",
+      "title": "Platform Engineering Lead — Harbor Finch Systems",
+      "content": "Harbor Finch Systems is hiring a Platform Engineering Lead for its developer platform.\n\nRequirements (required):\n- Python services and Kubernetes operations.\n- Experience leading a small engineering team.\n\nNice to have (preferred):\n- Incident response process design.\n\nResponsibilities:\n- Set technical direction for the platform team.\n- Coordinate reliability reviews and mentoring.\n\nWork mode: hybrid. Posted: 2026-11-26.",
+      "metadata": {
+        "language": "en",
+        "scenario": "general",
+        "employer": "Harbor Finch Systems",
+        "role": "Platform Engineering Lead",
+        "work_mode": "hybrid",
+        "posted_at": "2026-11-26",
+        "salary": {"amount_min": 170000, "amount_max": 200000, "currency": "USD"}
+      }
+    }
+  ]
+}

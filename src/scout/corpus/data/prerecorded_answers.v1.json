@@ -1,0 +1,46 @@
+{
+  "fixture_revision": "s01-fixtures-v1",
+  "corpus_revision": "s01-v1",
+  "entries": [
+    {
+      "id": "control-commercial-rag-v1",
+      "questions": [
+        "Где от меня требуют опыт оценки RAG и что из моих работ это подтверждает?",
+        "Where do they require experience evaluating RAG and what in my work confirms it?"
+      ],
+      "outcome": "insufficient_evidence",
+      "answer": "В материалах профиля нет подтверждения коммерческого опыта оценки RAG. Учебный курс показывает только учебное знакомство с RAG, а проекты и резюме не заявляют коммерческую практику RAG.",
+      "claims": [
+        {
+          "claim": "Коммерческий опыт оценки RAG не подтверждён материалами профиля.",
+          "status": "not_confirmed",
+          "citation_version_ids": []
+        }
+      ],
+      "citations": [
+        {
+          "version_id": "1aed8c14-7e6f-5a68-a469-20e740ebcc3a",
+          "source_id": "c530ce25-8000-5bd8-a7ec-c051560bc06a",
+          "revision": 1,
+          "content_hash": "dbf4db84f2ab59fb09c1f83bcb408007949ce013ad1c3506bedb750204fcead1",
+          "quote": "Учебное знакомство с RAG: в рамках курса собран учебный прототип поиска по конспектам; промышленного внедрения и коммерческого опыта оценки RAG нет.",
+          "char_start": 292,
+          "char_end": 440
+        },
+        {
+          "version_id": "d5029579-ab1a-5a6e-9835-7a986553b242",
+          "source_id": "af0f352e-0a34-5948-84c3-2f8074afa4e3",
+          "revision": 1,
+          "content_hash": "eca46890334e9e71d4ac1a49445a1dacb41a5a19d425868ee8a83de162140586",
+          "quote": "Retrieval-augmented generation (RAG): no commercial experience claimed. Completed an introductory course only.",
+          "char_start": 492,
+          "char_end": 602
+        }
+      ],
+      "missing_evidence": [
+        "Нет проекта или резюме с подтверждением коммерческого опыта оценки RAG.",
+        "Учебный курс не является коммерческой практикой."
+      ]
+    }
+  ]
+}

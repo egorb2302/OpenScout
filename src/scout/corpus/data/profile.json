@@ -1,0 +1,62 @@
+{
+  "corpus_revision": "s01-v1",
+  "documents": [
+    {
+      "slug": "profile-resume",
+      "title": "Resume — Synthetic Candidate",
+      "content": "Synthetic Candidate — Backend and AI Engineering (synthetic demo profile)\n\nSummary\nJunior backend engineer with two years of commercial experience building TypeScript services and REST APIs.\n\nExperience\n- Freelance contract (2024–2025): built TypeScript and Node.js services with PostgreSQL storage and a React interface.\n- Internal reporting scripts: automated CSV and SQL reports with Python.\n\nSkills\n- TypeScript, JavaScript, Node.js, React, PostgreSQL, SQL, Python (working knowledge).\n- Retrieval-augmented generation (RAG): no commercial experience claimed. Completed an introductory course only.\n\nEvidence category: resume. All details are synthetic demo data.",
+      "metadata": {
+        "language": "en",
+        "evidence_type": "resume",
+        "commercial_rag": false,
+        "synthetic_persona": "Synthetic Candidate"
+      }
+    },
+    {
+      "slug": "profile-project-taskflow",
+      "title": "Project — TaskFlow Board (TypeScript)",
+      "content": "TaskFlow Board is a personal open-source project written in TypeScript.\n\nWhat I built\n- A kanban board using TypeScript, React and a Node.js API.\n- A PostgreSQL schema with optimistic updates and keyboard navigation.\n- Unit tests and a small continuous integration script.\n\nMy role\n- Sole maintainer: architecture, implementation and documentation.\n\nEvidence category: personal project. Scope: TypeScript, React, Node.js, PostgreSQL. No RAG components are used in this project.",
+      "metadata": {
+        "language": "en",
+        "evidence_type": "personal_project",
+        "commercial": false,
+        "skills": ["TypeScript", "React", "Node.js", "PostgreSQL"]
+      }
+    },
+    {
+      "slug": "profile-project-ledger-etl",
+      "title": "Project — Ledger ETL (Python)",
+      "content": "Ledger ETL is a personal project for turning monthly CSV exports into SQL reports.\n\nWhat I built\n- Python scripts that validate CSV files and load them into PostgreSQL.\n- SQL views for monthly totals and anomaly checks.\n- A small dashboard for exploring the result.\n\nMy role\n- Sole author.\n\nEvidence category: personal project. Scope: Python, SQL, PostgreSQL. No RAG or LLM components are used in this project.",
+      "metadata": {
+        "language": "en",
+        "evidence_type": "personal_project",
+        "commercial": false,
+        "skills": ["Python", "SQL", "PostgreSQL"]
+      }
+    },
+    {
+      "slug": "profile-project-sql-notebook",
+      "title": "Project — SQL Practice Notebook",
+      "content": "SQL Practice Notebook is a personal learning repository with solutions to analytical SQL exercises.\n\nWhat is inside\n- Fifty PostgreSQL queries covering joins, window functions and aggregation.\n- Short notes explain the reasoning behind each query.\n- A small test script checks expected row counts.\n\nEvidence category: personal project. Scope: SQL and PostgreSQL. No RAG or LLM components are used.",
+      "metadata": {
+        "language": "en",
+        "evidence_type": "personal_project",
+        "commercial": false,
+        "skills": ["SQL", "PostgreSQL"]
+      }
+    },
+    {
+      "slug": "profile-course-rag-intro",
+      "title": "Course — Introduction to Retrieval-Augmented Generation",
+      "content": "Курс «Введение в retrieval-augmented generation (RAG)» — учебный материал.\n\nЧто изучено\n- Базовые принципы поиска по документам и векторным представлениям.\n- Учебный прототип ответов по конспектам без промышленного развёртывания.\n- Метрики качества поиска: recall и точность цитат.\n\nСтатус\n- Учебное знакомство с RAG: в рамках курса собран учебный прототип поиска по конспектам; промышленного внедрения и коммерческого опыта оценки RAG нет.\n- Категория опыта: учебный курс. Это не коммерческая практика.",
+      "metadata": {
+        "language": "ru",
+        "evidence_type": "coursework",
+        "commercial": false,
+        "provider": "Synthetic Learning Lab",
+        "completed": true,
+        "skills": ["RAG"]
+      }
+    }
+  ]
+}

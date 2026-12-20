@@ -1,0 +1,537 @@
+{
+  "ask_en_fixture_id": "control-commercial-rag-v1",
+  "ask_en_status": 200,
+  "ask_ru": {
+    "body": {
+      "answer": "В материалах профиля нет подтверждения коммерческого опыта оценки RAG. Учебный курс показывает только учебное знакомство с RAG, а проекты и резюме не заявляют коммерческую практику RAG.",
+      "citations": [
+        {
+          "char_end": 440,
+          "char_start": 292,
+          "content_hash": "dbf4db84f2ab59fb09c1f83bcb408007949ce013ad1c3506bedb750204fcead1",
+          "quote": "Учебное знакомство с RAG: в рамках курса собран учебный прототип поиска по конспектам; промышленного внедрения и коммерческого опыта оценки RAG нет.",
+          "revision": 1,
+          "source_id": "c530ce25-8000-5bd8-a7ec-c051560bc06a",
+          "version_id": "1aed8c14-7e6f-5a68-a469-20e740ebcc3a"
+        },
+        {
+          "char_end": 602,
+          "char_start": 492,
+          "content_hash": "eca46890334e9e71d4ac1a49445a1dacb41a5a19d425868ee8a83de162140586",
+          "quote": "Retrieval-augmented generation (RAG): no commercial experience claimed. Completed an introductory course only.",
+          "revision": 1,
+          "source_id": "af0f352e-0a34-5948-84c3-2f8074afa4e3",
+          "version_id": "d5029579-ab1a-5a6e-9835-7a986553b242"
+        }
+      ],
+      "claims": [
+        {
+          "citation_version_ids": [],
+          "claim": "Коммерческий опыт оценки RAG не подтверждён материалами профиля.",
+          "status": "not_confirmed"
+        }
+      ],
+      "corpus_revision": "s01-v1",
+      "fixture_id": "control-commercial-rag-v1",
+      "fixture_revision": "s01-fixtures-v1",
+      "missing_evidence": [
+        "Нет проекта или резюме с подтверждением коммерческого опыта оценки RAG.",
+        "Учебный курс не является коммерческой практикой."
+      ],
+      "model_usage": null,
+      "origin": "prerecorded",
+      "outcome": "insufficient_evidence",
+      "simulated": true,
+      "synthetic": true
+    },
+    "citation_checks": [
+      {
+        "bounds_valid": true,
+        "hash_match": true,
+        "quote_exact": true,
+        "revision_match": true,
+        "source_match": true,
+        "version_id": "1aed8c14-7e6f-5a68-a469-20e740ebcc3a"
+      },
+      {
+        "bounds_valid": true,
+        "hash_match": true,
+        "quote_exact": true,
+        "revision_match": true,
+        "source_match": true,
+        "version_id": "d5029579-ab1a-5a6e-9835-7a986553b242"
+      }
+    ],
+    "status": 200
+  },
+  "ask_unknown": {
+    "body": {
+      "code": "demo_fixture_not_found",
+      "message": "No pre-recorded answer exists for this question in demo mode.",
+      "request_id": "c8ace437af97f09df0540330571bcd77",
+      "retryable": false
+    },
+    "status": 404
+  },
+  "control_copy_checks": true,
+  "corpus_summary": {
+    "count": 45,
+    "integrity": "ok",
+    "pagination": {
+      "limit": 100,
+      "offset": 0,
+      "total": 45
+    },
+    "seeded": true
+  },
+  "meta_after_seed": {
+    "corpus": {
+      "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+      "corpus_revision": "s01-v1",
+      "counts": {
+        "by_kind": {
+          "course": 1,
+          "note": 10,
+          "project": 3,
+          "resume": 1,
+          "vacancy": 30
+        },
+        "content_hashes": 44,
+        "sources": 40,
+        "total": 45
+      },
+      "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+      "integrity": "ok",
+      "origin": "synthetic",
+      "seeded": true,
+      "synthetic": true
+    },
+    "corpus_revision": "s01-v1",
+    "demo_available": true,
+    "live_available": false,
+    "mode": "demo",
+    "model_available": false,
+    "runtime": {
+      "active_demo_pulls": 0,
+      "pull_started_count": 0
+    },
+    "spec_revision": "0.1"
+  },
+  "note_items_count": 10,
+  "sentinel_responses": {
+    "invalid_header": {
+      "status": 200
+    },
+    "invalid_path": {
+      "code": "validation_error",
+      "details": [
+        {
+          "loc": "path.version_id",
+          "msg": "Input must be a valid UUID",
+          "type": "uuid_parsing"
+        }
+      ],
+      "message": "Request validation failed",
+      "request_id": "3f613ae19addef98f707df3be64b7ab8",
+      "retryable": false
+    },
+    "non_null_space": {
+      "code": "validation_error",
+      "details": [
+        {
+          "loc": "body.space_id",
+          "msg": "Input must be null",
+          "type": "none_required"
+        }
+      ],
+      "message": "Request validation failed",
+      "request_id": "559543a0b9f15ebcb1bdbf58a5e1a893",
+      "retryable": false
+    },
+    "unknown_question": {
+      "code": "demo_fixture_not_found",
+      "message": "No pre-recorded answer exists for this question in demo mode.",
+      "request_id": "c8ace437af97f09df0540330571bcd77",
+      "retryable": false
+    },
+    "unknown_route": {
+      "code": "not_found",
+      "message": "Resource not found",
+      "request_id": "d9f27171a23981aa01ae75f5276913d3",
+      "retryable": false
+    },
+    "wrong_method": {
+      "code": "method_not_allowed",
+      "message": "Method not allowed",
+      "request_id": "17bf08170a41f55f91363ef272e18813",
+      "retryable": false
+    }
+  },
+  "validation_responses": [
+    {
+      "body": {
+        "code": "validation_error",
+        "details": [
+          {
+            "loc": "query.kind",
+            "msg": "Input must be one of the allowed values",
+            "type": "literal_error"
+          }
+        ],
+        "message": "Request validation failed",
+        "request_id": "92359cc160e5f95b895d7b67ae619289",
+        "retryable": false
+      },
+      "params": {
+        "kind": "SENTINEL_ACCEPTANCE_KIND_1"
+      },
+      "path": "/api/v1/demo/corpus",
+      "status": 422
+    },
+    {
+      "body": {
+        "code": "validation_error",
+        "details": [
+          {
+            "loc": "query.limit",
+            "msg": "Input is below the allowed minimum",
+            "type": "greater_than_equal"
+          }
+        ],
+        "message": "Request validation failed",
+        "request_id": "a2c07811b118c156e3510943c9401b08",
+        "retryable": false
+      },
+      "params": {
+        "limit": "0"
+      },
+      "path": "/api/v1/demo/corpus",
+      "status": 422
+    },
+    {
+      "body": {
+        "code": "validation_error",
+        "details": [
+          {
+            "loc": "query.limit",
+            "msg": "Input is above the allowed maximum",
+            "type": "less_than_equal"
+          }
+        ],
+        "message": "Request validation failed",
+        "request_id": "9fbc6901c6d4c03de52b60b546910f8f",
+        "retryable": false
+      },
+      "params": {
+        "limit": "101"
+      },
+      "path": "/api/v1/demo/corpus",
+      "status": 422
+    },
+    {
+      "body": {
+        "code": "validation_error",
+        "details": [
+          {
+            "loc": "query.offset",
+            "msg": "Input is below the allowed minimum",
+            "type": "greater_than_equal"
+          }
+        ],
+        "message": "Request validation failed",
+        "request_id": "20dbf31112d9c37cef7ad960dca86df2",
+        "retryable": false
+      },
+      "params": {
+        "offset": "-1"
+      },
+      "path": "/api/v1/demo/corpus",
+      "status": 422
+    },
+    {
+      "body": {
+        "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+        "corpus_revision": "s01-v1",
+        "counts": {
+          "by_kind": {
+            "course": 1,
+            "note": 10,
+            "project": 3,
+            "resume": 1,
+            "vacancy": 30
+          },
+          "content_hashes": 44,
+          "sources": 40,
+          "total": 45
+        },
+        "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+        "integrity": "ok",
+        "items": [
+          {
+            "content": "Курс «Введение в retrieval-augmented generation (RAG)» — учебный материал.\n\nЧто изучено\n- Базовые принципы поиска по документам и векторным представлениям.\n- Учебный прототип ответов по конспектам без промышленного развёртывания.\n- Метрики качества поиска: recall и точность цитат.\n\nСтатус\n- Учебное знакомство с RAG: в рамках курса собран учебный прототип поиска по конспектам; промышленного внедрения и коммерческого опыта оценки RAG нет.\n- Категория опыта: учебный курс. Это не коммерческая практика.",
+            "content_hash": "dbf4db84f2ab59fb09c1f83bcb408007949ce013ad1c3506bedb750204fcead1",
+            "corpus_revision": "s01-v1",
+            "id": "1aed8c14-7e6f-5a68-a469-20e740ebcc3a",
+            "kind": "course",
+            "metadata": {
+              "commercial": false,
+              "completed": true,
+              "evidence_type": "coursework",
+              "language": "ru",
+              "provider": "Synthetic Learning Lab",
+              "skills": [
+                "RAG"
+              ]
+            },
+            "origin": "synthetic",
+            "revision": 1,
+            "slug": "profile-course-rag-intro",
+            "source_id": "c530ce25-8000-5bd8-a7ec-c051560bc06a",
+            "synthetic": true,
+            "title": "Course — Introduction to Retrieval-Augmented Generation"
+          }
+        ],
+        "origin": "synthetic",
+        "pagination": {
+          "limit": 1,
+          "offset": 0,
+          "total": 1
+        },
+        "seeded": true,
+        "synthetic": true
+      },
+      "params": {
+        "kind": "course",
+        "limit": "1"
+      },
+      "path": "/api/v1/demo/corpus",
+      "status": 200
+    },
+    {
+      "body": {
+        "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+        "corpus_revision": "s01-v1",
+        "counts": {
+          "by_kind": {
+            "course": 1,
+            "note": 10,
+            "project": 3,
+            "resume": 1,
+            "vacancy": 30
+          },
+          "content_hashes": 44,
+          "sources": 40,
+          "total": 45
+        },
+        "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+        "integrity": "ok",
+        "items": [
+          {
+            "content": "Готовность к релокации: нет, рассматриваю только удалённую работу.",
+            "content_hash": "dfbd5c9ac6bfb131a2aab37a9f2128d596133dd329b249bcc519e862c0d0d307",
+            "corpus_revision": "s01-v1",
+            "id": "b9f10203-8758-5da3-ae7c-f0b4f9cf04c8",
+            "kind": "note",
+            "metadata": {
+              "conflict": true,
+              "language": "ru",
+              "preference_only": true,
+              "topic": "relocation"
+            },
+            "origin": "synthetic",
+            "revision": 1,
+            "slug": "note-relocation",
+            "source_id": "2dec6617-1715-5b08-b713-b0203b0fd30e",
+            "synthetic": true,
+            "title": "Заметка: релокация"
+          },
+          {
+            "content": "Готовность к релокации: да, рассматриваю переезд (удалённая работа не обязательна).",
+            "content_hash": "36a9e37ba0f5f71ee139efc43796178d6147c1f7047a237601f314375c8e6047",
+            "corpus_revision": "s01-v1",
+            "id": "e047d1fa-a1b9-59d4-9379-92009cb09b0e",
+            "kind": "note",
+            "metadata": {
+              "conflict": true,
+              "language": "ru",
+              "preference_only": true,
+              "topic": "relocation"
+            },
+            "origin": "synthetic",
+            "revision": 2,
+            "slug": "note-relocation",
+            "source_id": "2dec6617-1715-5b08-b713-b0203b0fd30e",
+            "synthetic": true,
+            "title": "Заметка: релокация"
+          },
+          {
+            "content": "Target salary: from 200,000 RUB per month.",
+            "content_hash": "ee306ad9915d207fbfe207195847195c9b6103083d033b5f5c612c661496e1f3",
+            "corpus_revision": "s01-v1",
+            "id": "07f5813e-eb01-5102-8371-85049fa070ec",
+            "kind": "note",
+            "metadata": {
+              "conflict": true,
+              "language": "en",
+              "preference_only": true,
+              "topic": "salary_currency"
+            },
+            "origin": "synthetic",
+            "revision": 1,
+            "slug": "note-salary-currency",
+            "source_id": "27723a80-e5ef-5eab-ae8b-c1723e5ee104",
+            "synthetic": true,
+            "title": "Note: target salary"
+          },
+          {
+            "content": "Target salary: from 3,000 USD per month (not RUB).",
+            "content_hash": "043ccf276229ddc28045b7df9288ae6b7ce5652d9cab3309d585d850876b2914",
+            "corpus_revision": "s01-v1",
+            "id": "c6d28e1c-33b9-5cac-823e-b19bf9ee93fa",
+            "kind": "note",
+            "metadata": {
+              "conflict": true,
+              "language": "en",
+              "preference_only": true,
+              "topic": "salary_currency"
+            },
+            "origin": "synthetic",
+            "revision": 2,
+            "slug": "note-salary-currency",
+            "source_id": "27723a80-e5ef-5eab-ae8b-c1723e5ee104",
+            "synthetic": true,
+            "title": "Note: target salary"
+          },
+          {
+            "content": "Target seniority for the next role: middle.",
+            "content_hash": "62da4e41a93fb3e29e3ccc355071d33e525eee3f4b03ec4ca46452fc61872215",
+            "corpus_revision": "s01-v1",
+            "id": "a3d94ebf-99bb-5a7f-9496-6568b46ad85e",
+            "kind": "note",
+            "metadata": {
+              "conflict": true,
+              "language": "en",
+              "preference_only": true,
+              "topic": "seniority"
+            },
+            "origin": "synthetic",
+            "revision": 1,
+            "slug": "note-seniority",
+            "source_id": "f7e840b0-1980-519c-a056-9790b18cbfd1",
+            "synthetic": true,
+            "title": "Note: target seniority"
+          },
+          {
+            "content": "Target seniority for the next role: senior (not middle).",
+            "content_hash": "fdd5a78b54c779091b2770019d83548661d36b17289f266edffc96fad5b4bc86",
+            "corpus_revision": "s01-v1",
+            "id": "aede0553-0653-52cc-a297-73637fb511ee",
+            "kind": "note",
+            "metadata": {
+              "conflict": true,
+              "language": "en",
+              "preference_only": true,
+              "topic": "seniority"
+            },
+            "origin": "synthetic",
+            "revision": 2,
+            "slug": "note-seniority",
+            "source_id": "f7e840b0-1980-519c-a056-9790b18cbfd1",
+            "synthetic": true,
+            "title": "Note: target seniority"
+          },
+          {
+            "content": "Целевая роль для поиска работы: backend-разработчик на Python.",
+            "content_hash": "2bcb6beeb8a7ec9452e11d276a01e9f2f28ca9064bd8ba19536775e64fe058dd",
+            "corpus_revision": "s01-v1",
+            "id": "5302b353-b7cb-5d11-a18b-f41601a031c2",
+            "kind": "note",
+            "metadata": {
+              "conflict": true,
+              "language": "ru",
+              "preference_only": true,
+              "topic": "target_role"
+            },
+            "origin": "synthetic",
+            "revision": 1,
+            "slug": "note-target-role",
+            "source_id": "3ea0646a-3bc4-5c3d-9313-95e7e4efabea",
+            "synthetic": true,
+            "title": "Заметка: целевая роль"
+          },
+          {
+            "content": "Целевая роль для поиска работы: инженер по данным и поисковым системам (не backend-разработчик).",
+            "content_hash": "e4a9f9f890a93f424ab337e9d4c16aee26f03a6db1ed21205d6cb289854e641c",
+            "corpus_revision": "s01-v1",
+            "id": "c80cc7a9-52d5-5ca4-8070-5b92a185cbc2",
+            "kind": "note",
+            "metadata": {
+              "conflict": true,
+              "language": "ru",
+              "preference_only": true,
+              "topic": "target_role"
+            },
+            "origin": "synthetic",
+            "revision": 2,
+            "slug": "note-target-role",
+            "source_id": "3ea0646a-3bc4-5c3d-9313-95e7e4efabea",
+            "synthetic": true,
+            "title": "Заметка: целевая роль"
+          },
+          {
+            "content": "Предпочтительный формат работы: удалённая работа.",
+            "content_hash": "5ff78923ebb4642cf9fa3584fd096e8a1db46f9c8d7360ca32ed68f9b235625e",
+            "corpus_revision": "s01-v1",
+            "id": "e0494c01-7bcf-56c6-91ca-2aeced2c63eb",
+            "kind": "note",
+            "metadata": {
+              "conflict": true,
+              "language": "ru",
+              "preference_only": true,
+              "topic": "work_format"
+            },
+            "origin": "synthetic",
+            "revision": 1,
+            "slug": "note-work-format",
+            "source_id": "12b68412-e09b-5c95-81bf-b7db28d7aee8",
+            "synthetic": true,
+            "title": "Заметка: формат работы"
+          },
+          {
+            "content": "Предпочтительный формат работы: гибрид с офисом (удалённая работа не подходит).",
+            "content_hash": "ee301d4fd8ad971b6f258b36e41bc05bbcf677213d35e114057b7815f4d551e3",
+            "corpus_revision": "s01-v1",
+            "id": "22e85f69-061e-5de0-b6c4-b4867775d1d7",
+            "kind": "note",
+            "metadata": {
+              "conflict": true,
+              "language": "ru",
+              "preference_only": true,
+              "topic": "work_format"
+            },
+            "origin": "synthetic",
+            "revision": 2,
+            "slug": "note-work-format",
+            "source_id": "12b68412-e09b-5c95-81bf-b7db28d7aee8",
+            "synthetic": true,
+            "title": "Заметка: формат работы"
+          }
+        ],
+        "origin": "synthetic",
+        "pagination": {
+          "limit": 100,
+          "offset": 0,
+          "total": 10
+        },
+        "seeded": true,
+        "synthetic": true
+      },
+      "params": {
+        "kind": "note",
+        "limit": "100"
+      },
+      "path": "/api/v1/demo/corpus",
+      "status": 200
+    }
+  ]
+}

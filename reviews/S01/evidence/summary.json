@@ -1,0 +1,271 @@
+{
+  "all_local_checks_passed": true,
+  "checks": {
+    "clean_start_ready_and_empty_corpus": {
+      "detail": {
+        "ask_before": {
+          "body": {
+            "code": "demo_corpus_unavailable",
+            "message": "Demo corpus is unavailable or does not match the recorded answer.",
+            "request_id": "2dd125efa8be86d9f5a54cec1e6272aa",
+            "retryable": false
+          },
+          "status": 409
+        },
+        "corpus_before": {
+          "actual_digest": null,
+          "corpus_revision": "s01-v1",
+          "counts": {
+            "by_kind": {
+              "course": 0,
+              "note": 0,
+              "project": 0,
+              "resume": 0,
+              "vacancy": 0
+            },
+            "content_hashes": 0,
+            "sources": 0,
+            "total": 0
+          },
+          "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+          "integrity": "empty",
+          "items": [],
+          "origin": "synthetic",
+          "pagination": {
+            "limit": 50,
+            "offset": 0,
+            "total": 0
+          },
+          "seeded": false,
+          "synthetic": true
+        },
+        "meta_before": {
+          "corpus": {
+            "actual_digest": null,
+            "corpus_revision": "s01-v1",
+            "counts": {
+              "by_kind": {
+                "course": 0,
+                "note": 0,
+                "project": 0,
+                "resume": 0,
+                "vacancy": 0
+              },
+              "content_hashes": 0,
+              "sources": 0,
+              "total": 0
+            },
+            "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "integrity": "empty",
+            "origin": "synthetic",
+            "seeded": false,
+            "synthetic": true
+          },
+          "corpus_revision": "s01-v1",
+          "demo_available": true,
+          "live_available": false,
+          "mode": "demo",
+          "model_available": false,
+          "runtime": {
+            "active_demo_pulls": 0,
+            "pull_started_count": 0
+          },
+          "spec_revision": "0.1"
+        },
+        "startup": {
+          "attempts": 1,
+          "live": {
+            "mode": "demo",
+            "status": "live"
+          },
+          "ready": {
+            "checks": {
+              "database": "ok",
+              "migrations": "ok"
+            },
+            "mode": "demo",
+            "status": "ready"
+          }
+        }
+      },
+      "passed": true
+    },
+    "compose_no_db_port_in_base_and_loopback_in_dev": {
+      "detail": {
+        "base_has_55432": false,
+        "dev_has_loopback_host_ip": true,
+        "dev_has_published_55432": true
+      },
+      "passed": true
+    },
+    "compose_static_config_valid": {
+      "detail": {
+        "base": 0,
+        "dev": 0
+      },
+      "passed": true
+    },
+    "delayed_source_keeps_api_responsive": {
+      "detail": {
+        "active_meta_sample_count": 62,
+        "active_sample_count": 124,
+        "detection_offset_ms": 40.232,
+        "max_active_probe_duration_ms": 8.706,
+        "max_active_sample_end_ms": 2027.638,
+        "min_active_sample_start_ms": 29.162,
+        "pull_completed_offset_ms": 2034.375,
+        "pull_start_offset_ms": 0.0
+      },
+      "passed": true
+    },
+    "demo_offline_without_keys": {
+      "detail": {
+        "keys_present_in_env": [
+          "CONTEXT7_API_KEY",
+          "TAVILY_API_KEY"
+        ]
+      },
+      "passed": true
+    },
+    "live_mode_explicitly_unavailable": {
+      "detail": {
+        "ask_known": {
+          "code": "live_unavailable",
+          "message": "Live model integration is not available in Scout S01.",
+          "request_id": "53b1ef8a37e7bf5c94db48784e2cc383",
+          "retryable": false
+        },
+        "demo_statuses": [
+          409,
+          409,
+          409
+        ],
+        "meta": {
+          "corpus": {
+            "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "corpus_revision": "s01-v1",
+            "counts": {
+              "by_kind": {
+                "course": 1,
+                "note": 10,
+                "project": 3,
+                "resume": 1,
+                "vacancy": 30
+              },
+              "content_hashes": 44,
+              "sources": 40,
+              "total": 45
+            },
+            "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+            "integrity": "ok",
+            "origin": "synthetic",
+            "seeded": true,
+            "synthetic": true
+          },
+          "corpus_revision": "s01-v1",
+          "demo_available": false,
+          "live_available": false,
+          "mode": "live",
+          "model_available": false,
+          "runtime": {
+            "active_demo_pulls": 0,
+            "pull_started_count": 0
+          },
+          "spec_revision": "0.1"
+        }
+      },
+      "passed": true
+    },
+    "logs_content_free": {
+      "detail": {
+        "delay_log_bytes": 23907,
+        "delay_log_contains_document_content": false,
+        "demo_log_bytes": 4482,
+        "demo_log_contains_document_content": false,
+        "demo_log_contains_sentinels": false,
+        "demo_log_has_access_log": false,
+        "demo_log_has_structures": true
+      },
+      "passed": true
+    },
+    "migration_upgrade_head_exit_zero": {
+      "detail": {
+        "command": [
+          "D:\\projwcts\\OpenScout\\.venv\\Scripts\\alembic.exe",
+          "upgrade",
+          "head"
+        ],
+        "elapsed_ms": 994.139,
+        "returncode": 0,
+        "stderr": "",
+        "stdout": ""
+      },
+      "passed": true
+    },
+    "negative_requests_have_envelopes_and_no_echo": {
+      "detail": {
+        "sentinel_keys": [
+          "invalid_header",
+          "invalid_path",
+          "non_null_space",
+          "unknown_question",
+          "unknown_route",
+          "wrong_method"
+        ]
+      },
+      "passed": true
+    },
+    "recorded_fixture_marked_and_citations_verified": {
+      "detail": {
+        "ask_status": 200,
+        "citation_checks": [
+          {
+            "bounds_valid": true,
+            "hash_match": true,
+            "quote_exact": true,
+            "revision_match": true,
+            "source_match": true,
+            "version_id": "1aed8c14-7e6f-5a68-a469-20e740ebcc3a"
+          },
+          {
+            "bounds_valid": true,
+            "hash_match": true,
+            "quote_exact": true,
+            "revision_match": true,
+            "source_match": true,
+            "version_id": "d5029579-ab1a-5a6e-9835-7a986553b242"
+          }
+        ]
+      },
+      "passed": true
+    },
+    "two_seed_runs_same_corpus": {
+      "detail": {
+        "check_exit": 0,
+        "digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+        "run_1_exit": 0,
+        "run_2_exit": 0
+      },
+      "passed": true
+    }
+  },
+  "compose_runtime": "blocked_untested_due_to_docker_virtualization_error",
+  "environment": {
+    "codex_cli": "codex-cli 0.179.0-alpha.5.1",
+    "compose_db_image": "image: pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
+    "docker": "Docker version 29.7.2, build a7dcaa6",
+    "docker_compose": "Docker Compose version v5.5.0",
+    "dockerfile": "FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7",
+    "executable": "D:\\projwcts\\OpenScout\\.venv\\Scripts\\python.exe",
+    "git": "git version 2.55.0.windows.5",
+    "postgres": "PostgreSQL 18.6 on x86_64-windows, compiled by msvc-19.44.35228, 64-bit",
+    "python": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+    "spec_sha256": "b4d7cde709a45bde9ec466cf3b1a62070fab692f3b3facbae866775406c868dd",
+    "uv": "uv 0.12.17 (635500036 2026-09-18 x86_64-pc-windows-msvc)",
+    "uv_lock_sha256": "6ac498abdbaff2b1b1af0a1a260c38bbaaa820ad0c466daf33d612e43a6f5c5d"
+  },
+  "golden_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+  "main_database_url": "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout",
+  "mode": "local-windows-postgres18-uvicorn",
+  "test_database_url": "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout_test"
+}

@@ -1,0 +1,125 @@
+{
+  "corpus_revision": "s01-v1",
+  "documents": [
+    {
+      "slug": "note-target-role",
+      "revision": 1,
+      "title": "Заметка: целевая роль",
+      "content": "Целевая роль для поиска работы: backend-разработчик на Python.",
+      "metadata": {
+        "language": "ru",
+        "topic": "target_role",
+        "conflict": true,
+        "preference_only": true
+      }
+    },
+    {
+      "slug": "note-target-role",
+      "revision": 2,
+      "title": "Заметка: целевая роль",
+      "content": "Целевая роль для поиска работы: инженер по данным и поисковым системам (не backend-разработчик).",
+      "metadata": {
+        "language": "ru",
+        "topic": "target_role",
+        "conflict": true,
+        "preference_only": true
+      }
+    },
+    {
+      "slug": "note-work-format",
+      "revision": 1,
+      "title": "Заметка: формат работы",
+      "content": "Предпочтительный формат работы: удалённая работа.",
+      "metadata": {
+        "language": "ru",
+        "topic": "work_format",
+        "conflict": true,
+        "preference_only": true
+      }
+    },
+    {
+      "slug": "note-work-format",
+      "revision": 2,
+      "title": "Заметка: формат работы",
+      "content": "Предпочтительный формат работы: гибрид с офисом (удалённая работа не подходит).",
+      "metadata": {
+        "language": "ru",
+        "topic": "work_format",
+        "conflict": true,
+        "preference_only": true
+      }
+    },
+    {
+      "slug": "note-seniority",
+      "revision": 1,
+      "title": "Note: target seniority",
+      "content": "Target seniority for the next role: middle.",
+      "metadata": {
+        "language": "en",
+        "topic": "seniority",
+        "conflict": true,
+        "preference_only": true
+      }
+    },
+    {
+      "slug": "note-seniority",
+      "revision": 2,
+      "title": "Note: target seniority",
+      "content": "Target seniority for the next role: senior (not middle).",
+      "metadata": {
+        "language": "en",
+        "topic": "seniority",
+        "conflict": true,
+        "preference_only": true
+      }
+    },
+    {
+      "slug": "note-salary-currency",
+      "revision": 1,
+      "title": "Note: target salary",
+      "content": "Target salary: from 200,000 RUB per month.",
+      "metadata": {
+        "language": "en",
+        "topic": "salary_currency",
+        "conflict": true,
+        "preference_only": true
+      }
+    },
+    {
+      "slug": "note-salary-currency",
+      "revision": 2,
+      "title": "Note: target salary",
+      "content": "Target salary: from 3,000 USD per month (not RUB).",
+      "metadata": {
+        "language": "en",
+        "topic": "salary_currency",
+        "conflict": true,
+        "preference_only": true
+      }
+    },
+    {
+      "slug": "note-relocation",
+      "revision": 1,
+      "title": "Заметка: релокация",
+      "content": "Готовность к релокации: нет, рассматриваю только удалённую работу.",
+      "metadata": {
+        "language": "ru",
+        "topic": "relocation",
+        "conflict": true,
+        "preference_only": true
+      }
+    },
+    {
+      "slug": "note-relocation",
+      "revision": 2,
+      "title": "Заметка: релокация",
+      "content": "Готовность к релокации: да, рассматриваю переезд (удалённая работа не обязательна).",
+      "metadata": {
+        "language": "ru",
+        "topic": "relocation",
+        "conflict": true,
+        "preference_only": true
+      }
+    }
+  ]
+}

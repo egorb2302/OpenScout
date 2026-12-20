@@ -1,0 +1,750 @@
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from contextlib import suppress
+from pathlib import Path
+from typing import Any
+
+import httpx
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.pool import NullPool
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+GOLDEN_DIGEST = "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8"
+RU_QUESTION = "Где от меня требуют опыт оценки RAG и что из моих работ это подтверждает?"
+
+
+def _write_json(path: Path, payload: Any) -> None:
+    path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _run(
+    command: list[str],
+    env: dict[str, str],
+    timeout: float = 60.0,
+) -> dict[str, Any]:
+    started = time.perf_counter()
+    completed = subprocess.run(
+        command,
+        cwd=str(PROJECT_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=timeout,
+        check=False,
+    )
+    return {
+        "command": command,
+        "returncode": completed.returncode,
+        "stdout": completed.stdout.strip(),
+        "stderr": completed.stderr.strip(),
+        "elapsed_ms": round((time.perf_counter() - started) * 1000, 3),
+    }
+
+
+def _tool_version(command: list[str]) -> str:
+    try:
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=20,
+            check=False,
+        )
+        text_output = (completed.stdout or completed.stderr).strip()
+        return text_output.splitlines()[0] if text_output else f"exit={completed.returncode}"
+    except Exception as exc:
+        return f"unavailable:{type(exc).__name__}"
+
+
+def _alembic_executable() -> str:
+    candidate = Path(sys.executable).with_name("alembic.exe" if os.name == "nt" else "alembic")
+    if candidate.exists():
+        return str(candidate)
+    found = shutil.which("alembic")
+    if found:
+        return found
+    raise RuntimeError("alembic executable not found")
+
+
+def _reset_main_database(main_url: str, allow_reset: bool) -> dict[str, Any]:
+    from tests.support import sync_database_url
+
+    parsed = make_url(main_url)
+    database_name = parsed.database or ""
+    if not re.fullmatch(r"[a-z_][a-z0-9_]*", database_name):
+        raise RuntimeError("Unsafe main database name for reset")
+    if database_name != "scout" or not allow_reset:
+        raise RuntimeError("Refusing to reset main database without --reset-main and name 'scout'")
+    admin_url = parsed.set(database="postgres").render_as_string(hide_password=False)
+    engine = create_engine(
+        sync_database_url(admin_url),
+        isolation_level="AUTOCOMMIT",
+        poolclass=NullPool,
+    )
+    try:
+        with engine.connect() as connection:
+            connection.execute(
+                text(
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                    "WHERE datname = :name AND pid <> pg_backend_pid()"
+                ),
+                {"name": database_name},
+            )
+            connection.execute(text(f'DROP DATABASE IF EXISTS "{database_name}"'))
+            connection.execute(text(f'CREATE DATABASE "{database_name}"'))
+            version = connection.execute(text("SELECT version()")).scalar_one()
+    finally:
+        engine.dispose()
+    return {"reset": True, "database": database_name, "postgres_version": str(version)}
+
+
+def _start_uvicorn(
+    *,
+    port: int,
+    mode: str,
+    delay_ms: int,
+    main_url: str,
+    test_url: str,
+    log_path: Path,
+) -> tuple[subprocess.Popen[bytes], Any]:
+    env = os.environ.copy()
+    env.update(
+        {
+            "SCOUT_MODE": mode,
+            "SCOUT_DATABASE_URL": main_url,
+            "SCOUT_TEST_DATABASE_URL": test_url,
+            "SCOUT_DEMO_SOURCE_DELAY_MS": str(delay_ms),
+            "SCOUT_LOG_LEVEL": "INFO",
+        }
+    )
+    log_handle = log_path.open("wb")
+    command = [
+        sys.executable,
+        "-m",
+        "uvicorn",
+        "scout.api.main:app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        str(port),
+        "--no-access-log",
+        "--log-level",
+        "info",
+    ]
+    process = subprocess.Popen(
+        command,
+        cwd=str(PROJECT_ROOT),
+        env=env,
+        stdout=log_handle,
+        stderr=log_handle,
+    )
+    return process, log_handle
+
+
+def _stop_process(process: subprocess.Popen[bytes] | None, log_handle: Any) -> None:
+    if process is not None and process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
+    if log_handle is not None:
+        with suppress(Exception):
+            log_handle.close()
+
+
+def _wait_ready(base_url: str, timeout: float = 15.0) -> dict[str, Any]:
+    deadline = time.time() + timeout
+    last_error = ""
+    attempts = 0
+    while time.time() < deadline:
+        attempts += 1
+        try:
+            with httpx.Client(base_url=base_url, timeout=2.0) as client:
+                live = client.get("/api/v1/health/live")
+                ready = client.get("/api/v1/health/ready")
+            if live.status_code == 200 and ready.status_code == 200:
+                return {
+                    "attempts": attempts,
+                    "live": live.json(),
+                    "ready": ready.json(),
+                }
+            last_error = f"live={live.status_code} ready={ready.status_code}"
+        except Exception as exc:
+            last_error = type(exc).__name__
+        time.sleep(0.15)
+    raise RuntimeError(f"API did not become ready: {last_error}")
+
+
+def _pick_port(preferred: int) -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        try:
+            sock.bind(("127.0.0.1", preferred))
+            return preferred
+        except OSError:
+            sock.bind(("127.0.0.1", 0))
+            return int(sock.getsockname()[1])
+
+
+def _seed_env(main_url: str, test_url: str) -> dict[str, str]:
+    env = os.environ.copy()
+    env.update(
+        {
+            "SCOUT_MODE": "demo",
+            "SCOUT_DATABASE_URL": main_url,
+            "SCOUT_TEST_DATABASE_URL": test_url,
+            "SCOUT_DEMO_SOURCE_DELAY_MS": "0",
+            "SCOUT_LOG_LEVEL": "INFO",
+        }
+    )
+    return env
+
+
+def _check(checks: dict[str, Any], name: str, condition: bool, detail: Any = None) -> None:
+    checks[name] = {"passed": bool(condition), "detail": detail}
+    if not condition:
+        raise AssertionError(f"Acceptance check failed: {name}: {detail}")
+
+
+def run_acceptance(args: argparse.Namespace) -> int:
+    from tests.support import measure_pull_responsiveness
+
+    evidence_dir: Path = Path(args.evidence_dir).resolve()
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    main_url = args.main_db_url
+    test_url = args.test_db_url
+    base_port = _pick_port(args.api_port)
+    checks: dict[str, Any] = {}
+    summary: dict[str, Any] = {
+        "mode": "local-windows-postgres18-uvicorn",
+        "main_database_url": main_url,
+        "test_database_url": test_url,
+        "golden_digest": GOLDEN_DIGEST,
+    }
+
+    environment = {
+        "python": sys.version,
+        "executable": sys.executable,
+        "uv": _tool_version(["uv", "--version"]),
+        "git": _tool_version(["git", "--version"]),
+        "docker": _tool_version(["docker", "--version"]),
+        "docker_compose": _tool_version(["docker", "compose", "version"]),
+        "codex_cli": _tool_version(
+            [
+                r"C:\Users\Dell\AppData\Local\OpenAI\Codex\bin\6345be12207e4cb0\codex.exe",
+                "--version",
+            ]
+        ),
+        "spec_sha256": _sha256_file(PROJECT_ROOT / "Scout-Spec-v0.1.md"),
+        "uv_lock_sha256": _sha256_file(PROJECT_ROOT / "uv.lock"),
+        "dockerfile": (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8").splitlines()[0],
+        "compose_db_image": next(
+            line.strip()
+            for line in (PROJECT_ROOT / "compose.yaml").read_text(encoding="utf-8").splitlines()
+            if line.strip().startswith("image:")
+        ),
+    }
+
+    reset_info = _reset_main_database(main_url, args.reset_main)
+    environment["postgres"] = reset_info["postgres_version"]
+
+    env_vars = _seed_env(main_url, test_url)
+    alembic = _alembic_executable()
+    migration = _run([alembic, "upgrade", "head"], env_vars)
+    _check(checks, "migration_upgrade_head_exit_zero", migration["returncode"] == 0, migration)
+    _write_json(evidence_dir / "migration.json", {"reset": reset_info, "upgrade": migration})
+
+    docker_info = _run(["docker", "info", "--format", "{{.ServerVersion}}"], os.environ.copy())
+    compose_base = _run(
+        ["docker", "compose", "-f", "compose.yaml", "config"],
+        os.environ.copy(),
+    )
+    compose_dev = _run(
+        ["docker", "compose", "-f", "compose.yaml", "-f", "compose.dev.yaml", "config"],
+        os.environ.copy(),
+    )
+    compose_payload = {
+        "static_config_base_exit": compose_base["returncode"],
+        "static_config_dev_exit": compose_dev["returncode"],
+        "base_config_text": compose_base["stdout"],
+        "dev_config_text": compose_dev["stdout"],
+        "docker_daemon_check": {
+            "returncode": docker_info["returncode"],
+            "stdout": docker_info["stdout"],
+            "stderr_sanitized": "Docker daemon unavailable: Docker Desktop failed to start "
+            "(Virtualization support not detected)",
+        },
+        "container_runtime": "blocked_untested",
+    }
+    _write_json(evidence_dir / "compose.json", compose_payload)
+    _check(
+        checks,
+        "compose_static_config_valid",
+        compose_base["returncode"] == 0 and compose_dev["returncode"] == 0,
+        {"base": compose_base["returncode"], "dev": compose_dev["returncode"]},
+    )
+    _check(
+        checks,
+        "compose_no_db_port_in_base_and_loopback_in_dev",
+        "55432" not in compose_base["stdout"]
+        and 'published: "55432"' in compose_dev["stdout"]
+        and "host_ip: 127.0.0.1" in compose_dev["stdout"],
+        {
+            "base_has_55432": "55432" in compose_base["stdout"],
+            "dev_has_published_55432": 'published: "55432"' in compose_dev["stdout"],
+            "dev_has_loopback_host_ip": "host_ip: 127.0.0.1" in compose_dev["stdout"],
+        },
+    )
+
+    demo_process: subprocess.Popen[bytes] | None = None
+    demo_handle: Any = None
+    delay_process: subprocess.Popen[bytes] | None = None
+    delay_handle: Any = None
+    live_process: subprocess.Popen[bytes] | None = None
+    live_handle: Any = None
+    demo_port = base_port
+    delay_port = _pick_port(base_port + 1)
+    live_port = _pick_port(base_port + 2)
+    demo_url = f"http://127.0.0.1:{demo_port}"
+    delay_url = f"http://127.0.0.1:{delay_port}"
+    live_url = f"http://127.0.0.1:{live_port}"
+    sentinels = [
+        "SENTINEL_ACCEPTANCE_KIND_1",
+        "SENTINEL_ACCEPTANCE_PATH_2",
+        "SENTINEL_ACCEPTANCE_HEADER_3",
+        "SENTINEL_ACCEPTANCE_QUESTION_4",
+        "SENTINEL_ACCEPTANCE_SPACE_5",
+    ]
+    try:
+        demo_log = evidence_dir / "demo-uvicorn.log"
+        demo_process, demo_handle = _start_uvicorn(
+            port=demo_port,
+            mode="demo",
+            delay_ms=0,
+            main_url=main_url,
+            test_url=test_url,
+            log_path=demo_log,
+        )
+        startup = _wait_ready(demo_url)
+
+        with httpx.Client(base_url=demo_url, timeout=5.0) as client:
+            meta_before = client.get("/api/v1/meta").json()
+            corpus_before = client.get("/api/v1/demo/corpus").json()
+            ask_before = client.post("/api/v1/ask", json={"question": RU_QUESTION})
+        _check(
+            checks,
+            "clean_start_ready_and_empty_corpus",
+            startup["ready"]["checks"] == {"database": "ok", "migrations": "ok"}
+            and meta_before["corpus"]["seeded"] is False
+            and meta_before["corpus"]["integrity"] == "empty"
+            and corpus_before["items"] == []
+            and corpus_before["pagination"]["total"] == 0
+            and ask_before.status_code == 409
+            and ask_before.json()["code"] == "demo_corpus_unavailable"
+            and "answer" not in ask_before.json(),
+            {
+                "startup": startup,
+                "meta_before": meta_before,
+                "corpus_before": corpus_before,
+                "ask_before": {"status": ask_before.status_code, "body": ask_before.json()},
+            },
+        )
+
+        seed_first = _run([sys.executable, "-m", "scout.seed"], env_vars)
+        seed_second = _run([sys.executable, "-m", "scout.seed"], env_vars)
+        seed_check = _run([sys.executable, "-m", "scout.seed", "--check"], env_vars)
+        first_json = json.loads(seed_first["stdout"])
+        second_json = json.loads(seed_second["stdout"])
+        check_json = json.loads(seed_check["stdout"])
+        _write_json(
+            evidence_dir / "seed-runs.json",
+            {
+                "run_1": {"exit": seed_first["returncode"], "result": first_json},
+                "run_2": {"exit": seed_second["returncode"], "result": second_json},
+                "check": {"exit": seed_check["returncode"], "result": check_json},
+            },
+        )
+        _check(
+            checks,
+            "two_seed_runs_same_corpus",
+            seed_first["returncode"] == 0
+            and seed_second["returncode"] == 0
+            and seed_check["returncode"] == 0
+            and first_json["ok"] is True
+            and second_json["ok"] is True
+            and check_json["ok"] is True
+            and first_json["inserted"] == 45
+            and second_json["inserted"] == 0
+            and second_json["updated"] == 0
+            and second_json["unchanged"] == 45
+            and first_json["corpus_digest"] == second_json["corpus_digest"] == GOLDEN_DIGEST
+            and check_json["actual_digest"] == GOLDEN_DIGEST
+            and first_json["counts"] == second_json["counts"] == check_json["counts"]
+            and first_json["counts"]["total"] == 45
+            and first_json["counts"]["sources"] == 40
+            and first_json["content_hashes"] == 44,
+            {
+                "run_1_exit": seed_first["returncode"],
+                "run_2_exit": seed_second["returncode"],
+                "check_exit": seed_check["returncode"],
+                "digest": second_json["corpus_digest"],
+            },
+        )
+
+        with httpx.Client(base_url=demo_url, timeout=5.0) as client:
+            meta_after = client.get("/api/v1/meta").json()
+            listing = client.get("/api/v1/demo/corpus", params={"limit": 100}).json()
+            ask_ok = client.post("/api/v1/ask", json={"question": RU_QUESTION, "space_id": None})
+            ask_en = client.post(
+                "/api/v1/ask",
+                json={
+                    "question": "Where do they require experience evaluating RAG "
+                    "and what in my work confirms it?",
+                    "space_id": None,
+                },
+            )
+            ask_unknown = client.post("/api/v1/ask", json={"question": "Unknown fixture question"})
+            citation_checks = []
+            for citation in ask_ok.json()["citations"]:
+                detail = client.get(f"/api/v1/demo/corpus/{citation['version_id']}").json()
+                citation_checks.append(
+                    {
+                        "version_id": citation["version_id"],
+                        "source_match": citation["source_id"] == detail["source_id"],
+                        "revision_match": citation["revision"] == detail["revision"],
+                        "hash_match": citation["content_hash"] == detail["content_hash"],
+                        "bounds_valid": 0
+                        <= citation["char_start"]
+                        < citation["char_end"]
+                        <= len(detail["content"]),
+                        "quote_exact": detail["content"][
+                            citation["char_start"] : citation["char_end"]
+                        ]
+                        == citation["quote"],
+                    }
+                )
+            validation_responses = []
+            for path, params in (
+                ("/api/v1/demo/corpus", {"kind": sentinels[0]}),
+                ("/api/v1/demo/corpus", {"limit": "0"}),
+                ("/api/v1/demo/corpus", {"limit": "101"}),
+                ("/api/v1/demo/corpus", {"offset": "-1"}),
+                ("/api/v1/demo/corpus", {"kind": "course", "limit": "1"}),
+                ("/api/v1/demo/corpus", {"kind": "note", "limit": "100"}),
+            ):
+                response = client.get(path, params=params)
+                validation_responses.append(
+                    {
+                        "path": path,
+                        "params": params,
+                        "status": response.status_code,
+                        "body": response.json(),
+                    }
+                )
+            sentinel_responses = {
+                "invalid_path": client.get(f"/api/v1/demo/corpus/{sentinels[1]}").json(),
+                "invalid_header": {
+                    "status": client.get(
+                        "/api/v1/health/live",
+                        headers={"X-Request-ID": sentinels[2]},
+                    ).status_code
+                },
+                "unknown_question": ask_unknown.json(),
+                "non_null_space": client.post(
+                    "/api/v1/ask",
+                    json={"question": RU_QUESTION, "space_id": sentinels[4]},
+                ).json(),
+                "unknown_route": client.get(f"/api/v1/{sentinels[4]}").json(),
+                "wrong_method": client.post("/api/v1/health/live").json(),
+            }
+            note_items = [item for item in listing["items"] if item["kind"] == "note"]
+            by_slug = {item["slug"]: item for item in listing["items"]}
+            a_copy_ok = (
+                by_slug["vacancy-control-a"]["content"]
+                == by_slug["vacancy-control-a-copy"]["content"]
+                and by_slug["vacancy-control-a"]["content_hash"]
+                == by_slug["vacancy-control-a-copy"]["content_hash"]
+                and by_slug["vacancy-control-a"]["source_id"]
+                != by_slug["vacancy-control-a-copy"]["source_id"]
+            )
+
+        _write_json(
+            evidence_dir / "demo-responses.json",
+            {
+                "meta_after_seed": meta_after,
+                "corpus_summary": {
+                    "count": len(listing["items"]),
+                    "pagination": listing["pagination"],
+                    "integrity": listing["integrity"],
+                    "seeded": listing["seeded"],
+                },
+                "control_copy_checks": a_copy_ok,
+                "ask_ru": {
+                    "status": ask_ok.status_code,
+                    "body": ask_ok.json(),
+                    "citation_checks": citation_checks,
+                },
+                "ask_en_status": ask_en.status_code,
+                "ask_en_fixture_id": ask_en.json().get("fixture_id"),
+                "ask_unknown": {"status": ask_unknown.status_code, "body": ask_unknown.json()},
+                "validation_responses": validation_responses,
+                "sentinel_responses": sentinel_responses,
+                "note_items_count": len(note_items),
+            },
+        )
+        _check(
+            checks,
+            "demo_offline_without_keys",
+            meta_after["mode"] == "demo"
+            and meta_after["demo_available"] is True
+            and meta_after["live_available"] is False
+            and meta_after["model_available"] is False
+            and meta_after["corpus"]["seeded"] is True
+            and meta_after["corpus"]["integrity"] == "ok"
+            and meta_after["corpus"]["actual_digest"] == GOLDEN_DIGEST
+            and len(listing["items"]) == 45
+            and a_copy_ok
+            and len(note_items) == 10,
+            {"keys_present_in_env": [k for k in os.environ if "API_KEY" in k.upper()]},
+        )
+        _check(
+            checks,
+            "recorded_fixture_marked_and_citations_verified",
+            ask_ok.status_code == 200
+            and ask_ok.json()["simulated"] is True
+            and ask_ok.json()["origin"] == "prerecorded"
+            and ask_ok.json()["model_usage"] is None
+            and ask_ok.json()["outcome"] == "insufficient_evidence"
+            and ask_en.status_code == 200
+            and len(citation_checks) == 2
+            and all(
+                all(v for k, v in item.items() if k != "version_id") for item in citation_checks
+            ),
+            {"ask_status": ask_ok.status_code, "citation_checks": citation_checks},
+        )
+        _check(
+            checks,
+            "negative_requests_have_envelopes_and_no_echo",
+            ask_unknown.status_code == 404
+            and ask_unknown.json()["code"] == "demo_fixture_not_found"
+            and sentinel_responses["non_null_space"]["code"] == "validation_error"
+            and sentinel_responses["wrong_method"]["code"] == "method_not_allowed"
+            and sentinel_responses["unknown_route"]["code"] == "not_found"
+            and all(
+                isinstance(item["status"], int)
+                for item in sentinel_responses.values()
+                if isinstance(item, dict) and "status" in item
+            )
+            and all(
+                "SENTINEL_ACCEPTANCE" not in json.dumps(item, ensure_ascii=False)
+                for item in (
+                    sentinel_responses["invalid_path"],
+                    sentinel_responses["unknown_question"],
+                    sentinel_responses["non_null_space"],
+                )
+            )
+            and [item["status"] for item in validation_responses[:4]] == [422, 422, 422, 422]
+            and validation_responses[4]["status"] == 200
+            and len(validation_responses[4]["body"]["items"]) == 1
+            and len(validation_responses[5]["body"]["items"]) == 10,
+            {"sentinel_keys": sorted(sentinel_responses)},
+        )
+
+        delay_log = evidence_dir / "delay-uvicorn.log"
+        delay_process, delay_handle = _start_uvicorn(
+            port=delay_port,
+            mode="demo",
+            delay_ms=2000,
+            main_url=main_url,
+            test_url=test_url,
+            log_path=delay_log,
+        )
+        delay_startup = _wait_ready(delay_url)
+        note_revision_two = next(
+            item for item in listing["items"] if item["kind"] == "note" and item["revision"] == 2
+        )
+        measurement = measure_pull_responsiveness(
+            delay_url,
+            note_revision_two["source_id"],
+            expected_delay_ms=2000,
+        )
+        delay_payload = {
+            "startup": delay_startup,
+            "measurement": measurement.summary(),
+        }
+        _write_json(evidence_dir / "delayed-source.json", delay_payload)
+        _check(
+            checks,
+            "delayed_source_keeps_api_responsive",
+            measurement.passed is True
+            and measurement.pull["elapsed_ms"] >= 2000
+            and measurement.pull["body"]["revision"] == 2
+            and measurement.pull["body"]["delay_ms"] == 2000
+            and measurement.pull["body"]["unchanged"] is True,
+            measurement.summary()["timeline"],
+        )
+
+        _stop_process(demo_process, demo_handle)
+        demo_process = None
+        demo_handle = None
+        _stop_process(delay_process, delay_handle)
+        delay_process = None
+        delay_handle = None
+
+        demo_log_text = demo_log.read_text(encoding="utf-8", errors="replace")
+        delay_log_text = delay_log.read_text(encoding="utf-8", errors="replace")
+        privacy_payload = {
+            "demo_log_has_structures": "http_request" in demo_log_text,
+            "demo_log_has_access_log": "HTTP/1.1" in demo_log_text,
+            "demo_log_contains_document_content": "Northwind Analytics" in demo_log_text,
+            "demo_log_contains_sentinels": any(sentinel in demo_log_text for sentinel in sentinels),
+            "delay_log_contains_document_content": "Northwind Analytics" in delay_log_text,
+            "demo_log_bytes": len(demo_log_text.encode("utf-8")),
+            "delay_log_bytes": len(delay_log_text.encode("utf-8")),
+        }
+        _write_json(evidence_dir / "log-privacy.json", privacy_payload)
+        _check(
+            checks,
+            "logs_content_free",
+            privacy_payload["demo_log_has_structures"]
+            and not privacy_payload["demo_log_has_access_log"]
+            and not privacy_payload["demo_log_contains_document_content"]
+            and not privacy_payload["demo_log_contains_sentinels"]
+            and not privacy_payload["delay_log_contains_document_content"],
+            privacy_payload,
+        )
+
+        live_log = evidence_dir / "live-uvicorn.log"
+        live_process, live_handle = _start_uvicorn(
+            port=live_port,
+            mode="live",
+            delay_ms=0,
+            main_url=main_url,
+            test_url=test_url,
+            log_path=live_log,
+        )
+        live_startup = _wait_ready(live_url)
+        with httpx.Client(base_url=live_url, timeout=5.0) as client:
+            live_meta = client.get("/api/v1/meta").json()
+            live_ask_known = client.post("/api/v1/ask", json={"question": RU_QUESTION})
+            live_ask_unknown = client.post(
+                "/api/v1/ask", json={"question": "Another question in live mode"}
+            )
+            live_corpus = client.get("/api/v1/demo/corpus")
+            live_detail = client.get(f"/api/v1/demo/corpus/{note_revision_two['id']}")
+            live_pull = client.post(f"/api/v1/demo/sources/{note_revision_two['source_id']}/pull")
+            live_health = {
+                "live": client.get("/api/v1/health/live").json(),
+                "ready": client.get("/api/v1/health/ready").json(),
+            }
+        live_payload = {
+            "startup": live_startup,
+            "meta": live_meta,
+            "health": live_health,
+            "ask_known": {"status": live_ask_known.status_code, "body": live_ask_known.json()},
+            "ask_unknown": {
+                "status": live_ask_unknown.status_code,
+                "body": live_ask_unknown.json(),
+            },
+            "demo_routes": {
+                "corpus": {"status": live_corpus.status_code, "body": live_corpus.json()},
+                "detail": {"status": live_detail.status_code, "body": live_detail.json()},
+                "pull": {"status": live_pull.status_code, "body": live_pull.json()},
+            },
+        }
+        _write_json(evidence_dir / "live-mode.json", live_payload)
+        _check(
+            checks,
+            "live_mode_explicitly_unavailable",
+            live_meta["mode"] == "live"
+            and live_meta["demo_available"] is False
+            and live_meta["live_available"] is False
+            and live_meta["model_available"] is False
+            and live_ask_known.status_code == 503
+            and live_ask_known.json()["code"] == "live_unavailable"
+            and live_ask_unknown.status_code == 503
+            and live_ask_unknown.json()["code"] == "live_unavailable"
+            and "answer" not in live_ask_known.json()
+            and live_corpus.status_code == 409
+            and live_corpus.json()["code"] == "demo_mode_required"
+            and live_detail.status_code == 409
+            and live_pull.status_code == 409
+            and live_health["live"]["mode"] == "live"
+            and live_health["ready"]["checks"] == {"database": "ok", "migrations": "ok"},
+            {
+                "meta": live_meta,
+                "ask_known": live_ask_known.json(),
+                "demo_statuses": [
+                    live_corpus.status_code,
+                    live_detail.status_code,
+                    live_pull.status_code,
+                ],
+            },
+        )
+    finally:
+        _stop_process(live_process, live_handle)
+        _stop_process(delay_process, delay_handle)
+        _stop_process(demo_process, demo_handle)
+
+    summary["environment"] = environment
+    summary["checks"] = checks
+    summary["all_local_checks_passed"] = all(item["passed"] for item in checks.values())
+    summary["compose_runtime"] = "blocked_untested_due_to_docker_virtualization_error"
+    _write_json(evidence_dir / "summary.json", summary)
+    print(
+        json.dumps(
+            {"passed": summary["all_local_checks_passed"], "checks": sorted(checks)},
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0 if summary["all_local_checks_passed"] else 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--evidence-dir", default="reviews/S01/evidence")
+    parser.add_argument("--api-port", type=int, default=8087)
+    parser.add_argument(
+        "--main-db-url",
+        default=os.environ.get(
+            "SCOUT_DATABASE_URL",
+            "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout",
+        ),
+    )
+    parser.add_argument(
+        "--test-db-url",
+        default=os.environ.get(
+            "SCOUT_TEST_DATABASE_URL",
+            "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout_test",
+        ),
+    )
+    parser.add_argument("--reset-main", action="store_true")
+    return run_acceptance(parser.parse_args())
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,18 @@
+{
+  "reset": {
+    "database": "scout",
+    "postgres_version": "PostgreSQL 18.6 on x86_64-windows, compiled by msvc-19.44.35228, 64-bit",
+    "reset": true
+  },
+  "upgrade": {
+    "command": [
+      "D:\\projwcts\\OpenScout\\.venv\\Scripts\\alembic.exe",
+      "upgrade",
+      "head"
+    ],
+    "elapsed_ms": 994.139,
+    "returncode": 0,
+    "stderr": "",
+    "stdout": ""
+  }
+}
