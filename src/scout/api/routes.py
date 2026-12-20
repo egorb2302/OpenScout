@@ -28,6 +28,7 @@ from scout.config import Settings
 from scout.corpus.fixtures import FixtureEntry, find_fixture, validate_fixture
 from scout.corpus.generator import CorpusDocument
 from scout.corpus.ids import DEMO_WORKSPACE_ID
+from scout.db import consistent_read_transaction
 from scout.demo_state import DemoAudit, audit_demo_state, load_demo_documents
 from scout.errors import ApiError, error_payload
 from scout.limits import MAX_QUERY_OFFSET
@@ -120,7 +121,8 @@ async def health_ready(request: Request, settings: SettingsDep) -> JSONResponse 
 
 @router.get("/meta", response_model=MetaOut)
 async def meta(request: Request, settings: SettingsDep, session: SessionDep) -> MetaOut:
-    audit = await audit_demo_state(session)
+    async with consistent_read_transaction(session):
+        audit = await audit_demo_state(session)
     tracker = request.app.state.tracker
     snapshot = tracker.snapshot()
     return MetaOut(
@@ -151,8 +153,9 @@ async def list_corpus(
     offset: Annotated[int, Query(ge=0, le=MAX_QUERY_OFFSET)] = 0,
 ) -> CorpusListOut:
     _require_demo(settings)
-    docs = await load_demo_documents(session)
-    audit = await audit_demo_state(session)
+    async with consistent_read_transaction(session):
+        docs = await load_demo_documents(session)
+        audit = await audit_demo_state(session)
     filtered = [
         doc
         for doc in docs
@@ -272,7 +275,7 @@ async def ask(
             retryable=False,
         )
     sessionmaker = request.app.state.sessionmaker
-    async with sessionmaker() as session:
+    async with sessionmaker() as session, consistent_read_transaction(session):
         audit = await audit_demo_state(session)
         actual = await load_demo_documents(session) if audit.ok else []
     expected: list[CorpusDocument] = request.app.state.expected_corpus

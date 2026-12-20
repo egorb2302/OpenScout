@@ -1,0 +1,35 @@
+Review request for Codex — S02 fix recheck-03
+
+Project / module / specification revision: Scout / S02 (Isolation and versions) / specification 0.1 (`Scout-Spec-v0.1.md`, SHA-256 `B4D7CDE709A45BDE9EC466CF3B1A62070FAB692F3B3FACBAE866775406C868DD`)
+
+Review type: implementation fix recheck-03
+
+Goal and user-visible behavior:
+S02 adds personal workspaces, sources and immutable versions on PostgreSQL with server-side ownership/workspace isolation, a protected read-only demo workspace, archive/exclude/delete with minimized tombstones and content purge, exact-content deduplication over published current versions, input/body limits, full demo-state audit, migration/backfill/downgrade, tests/evidence and a Russian learning packet. Binding contract: `reviews/S02/plan.md` (rev 3 content), `docs/decisions.md` D-026…D-042; design contract `reviews/S02/design-recheck-02-review.md` PASS.
+
+Repository, branch, base..head, uncommitted changes if any:
+- Repository: `D:\projwcts\OpenScout`, branch `main`.
+- Base of S02 range: `8a8fedc` (verified S01).
+- Review history: initial `a3e3b8e` FAIL 1 HIGH + 3 MEDIUM + 2 LOW (`implementation-review.md`, fixed D-040 in `52ac060`), recheck-01 `cf9179b` ship with F7–F9 (`recheck-01-review.md`, fixed D-041 in `7f234d7`), recheck-02 `7f234d7` ship with F10–F12 (`recheck-02-review.md`, fixed in D-042).
+- Fix commit for this recheck: the commit containing this request file (one commit after `7f234d7`, covering code/tests/evidence/docs for F10–F12; `reviews/S02/recheck-02-review.md` and this request are added in it). Please inspect files at this head and diff from `8a8fedc`.
+- Working tree contains review artifacts only (later review outputs).
+
+Findings from `reviews/S02/recheck-02-review.md` and fixes to verify:
+- **F10 MEDIUM `alembic/versions/0003_s02_workspaces_versions.py:230`** — delete trigger checked `source_versions` references for each content hash without an index `(workspace_id, content_hash)`; the 33,000-version purge test took 101.744 s of the 162 s suite. Fix: added `Index("ix_source_versions_workspace_content", "workspace_id", "content_hash")` to `src/scout/models.py` `SourceVersion.__table_args__` and `op.create_index("ix_source_versions_workspace_content", "source_versions", ["workspace_id", "content_hash"])` in `_create_source_versions()` of unreleased S02 migration `0003_s02_workspaces_versions.py` (base S01 is `0002`, no released DB is at `0003`, so the index ships in `0003` and downgrade drops it with the table; no separate migration revision before first push). `tests/test_s02_sources.py::test_purge_source_with_large_history_uses_array_any` now asserts `to_regclass('public.ix_source_versions_workspace_content') IS NOT NULL` and full suite is 158 passed in 58.72 s (previously 162.01 s).
+- **F11 MEDIUM `src/scout/api/middleware.py:82`** — on `http.disconnect` during request body read, middleware treated accumulated chunk bytes as a complete request and replayed them to the app; a valid JSON fragment already received could execute a write after disconnect. Fix: middleware adds `disconnected` flag; when `receive()` returns `http.disconnect` it breaks the loop, skips replay and does not call `self.app` or `send`; logs status 499 (content-free route-template log) and returns. Test added: `tests/test_s02_workspaces.py::test_disconnect_during_body_read_skips_mutation` calls the ASGI app directly with a full valid workspace-create JSON body in an `http.request` with `more_body=True` followed by `http.disconnect`, asserts `sent == []` and zero personal workspaces in DB.
+- **F12 LOW `src/scout/api/routes.py:154`** — demo corpus list and audit were read from different READ COMMITTED snapshots; concurrent first seed could yield an empty list with `integrity=ok`. Fix: moved `consistent_read_transaction` from `workspaces_service.py` to `scout/db.py` and reused it in `/demo/corpus` (documents + audit), `/meta` (audit), `/ask` (audit + documents) as well as existing personal read endpoints, giving one READ ONLY REPEATABLE READ snapshot per response. Test added: `tests/test_s02_concurrency.py::test_demo_corpus_list_uses_single_snapshot_during_concurrent_first_seed` pauses the route after `load_demo_documents` (before audit), runs `seed_database` to completion concurrently, releases, and asserts the response remains consistent empty (`seeded=false`, `integrity=empty`, `items=[]`, total 0).
+
+Commands run after fixes, actual outcomes, evidence locations:
+- Local PostgreSQL 18.6 separate `scout_test` database: `uv run pytest --junitxml reviews/S02/evidence/pytest.xml` exit 0, **158 passed** in 58.72s; `reviews/S02/evidence/pytest.txt`, `pytest.xml`.
+- `uv run ruff check .` exit 0, `uv run ruff format --check .` exit 0 (90 files), `uv run mypy` exit 0 (25 source files); `reviews/S02/evidence/quality-gates.txt`.
+- `uv run python scripts/acceptance_local.py --evidence-dir reviews/S02/evidence` exit 0, 12/12 checks, secret scan clean (`reviews/S02/evidence/summary.json` + JSON artifacts).
+- `uv run python scripts/acceptance_container.py --evidence-dir reviews/S02/evidence` exit 0, 8/8 checks on Docker Desktop 29.7.2 (Linux engine, Compose v5.5.0) in isolated Compose project with ports 8097/55532, temporary volume and cleanup only its project (`reviews/S02/evidence/container-acceptance.json`).
+- No live model calls, API charges, deploys, external publishing, or external recipients. Demo only; synthetic corpus `s01-v1`; costs $0.
+
+Acceptance checks and negative cases to verify in code:
+- All S02 acceptance requirements remain: cross-workspace source reference rejected (`403 source_not_in_workspace` and composite FKs); repeated exact-copy import does not increase unique dedup count (`unique_allowed_vacancy_contents` proxy; S07 statistical N later); concurrent imports and unique constraint role reproducible; protected demo workspace 403 for any configured owner; server-side `SCOUT_OWNER_ID`; immutable versions and controlled delete-trigger guards; tombstone minimization and content purge; dedup only current published versions with deterministic pagination/full-selection aggregates/50-ID preview + group-sources endpoint; migration `0003` validation/backfill/rollback/demo-only downgrade; full four-table demo audit/seed idempotency; limits/413/422 privacy; S01 regression and evidence/docs/learning packet accuracy.
+- Pay special attention to regression risk in F10–F12 fixes: index name/columns match model and migration, downgrade still restores `0002` cleanly and existing migration tests pass; disconnect path sends no response and does not invoke downstream app, while normal body streaming/replay and 413 behavior remain intact; REPEATABLE READ READ ONLY snapshot for demo list/meta/ask closes cleanly and does not cause nested transaction errors on fresh or explicit sessions; docs/decisions/learning references and test counts (158) match actual evidence.
+
+Read-only review. Do not edit, deploy or contact external recipients.
+Return severity, file:line, concrete failure and fix per finding.
+List remaining risks and missing evidence separately.

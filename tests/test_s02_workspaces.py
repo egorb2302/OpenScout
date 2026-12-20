@@ -1,3 +1,4 @@
+import json
 from uuid import UUID, uuid4
 
 import pytest
@@ -84,6 +85,56 @@ async def test_workspace_create_list_get_random_ids_and_validation(test_url: str
         wrong_method = await client.delete(f"/api/v1/spaces/{first['id']}")
         assert wrong_method.status_code == 405
         assert wrong_method.json()["code"] == "method_not_allowed"
+
+
+async def test_disconnect_during_body_read_skips_mutation(
+    test_url: str,
+    main_url: str,
+) -> None:
+    app = app_for(test_url, OWNER_A)
+    body = json.dumps({"title": "Disconnected workspace"}).encode("utf-8")
+    sent: list[dict[str, object]] = []
+    queue: list[dict[str, object]] = [
+        {"type": "http.request", "body": body, "more_body": True},
+        {"type": "http.disconnect"},
+    ]
+
+    async def receive() -> dict[str, object]:
+        return queue.pop(0)
+
+    async def send(message: dict[str, object]) -> None:
+        sent.append(message)
+
+    scope: dict[str, object] = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": "/api/v1/spaces",
+        "raw_path": b"/api/v1/spaces",
+        "query_string": b"",
+        "root_path": "",
+        "headers": [
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode("ascii")),
+        ],
+        "client": ("127.0.0.1", 50000),
+        "server": ("127.0.0.1", 80),
+    }
+    try:
+        await app(scope, receive, send)
+    finally:
+        await app.state.engine.dispose()
+    assert sent == []
+    assert (
+        fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT count(*) FROM workspaces WHERE template <> 'demo'",
+        )
+        == 0
+    )
 
 
 async def test_owner_isolation_between_app_instances(

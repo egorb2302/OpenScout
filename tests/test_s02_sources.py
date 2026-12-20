@@ -876,6 +876,14 @@ async def test_purge_source_with_large_history_uses_array_any(
         space = await create_workspace(client, "Large history space")
         space_id = space["id"]
         source = await import_source(client, space_id, title="Large history", content=TEXT_A)
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT to_regclass('public.ix_source_versions_workspace_content') IS NOT NULL",
+            )
+            is True
+        )
         bulk_count = 33_000
         execute_test_sql_params(
             test_url,

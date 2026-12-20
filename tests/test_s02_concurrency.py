@@ -8,9 +8,11 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.pool import NullPool
 
+from scout.api.routes import list_corpus
 from scout.corpus.generator import load_corpus
 from scout.corpus.ids import DEMO_WORKSPACE_ID
 from scout.corpus.text import content_hash, normalize_text
+from scout.seed import seed_database
 from scout.workspaces_service import (
     get_dedup,
     get_dedup_group_sources,
@@ -812,6 +814,47 @@ async def test_source_detail_uses_consistent_snapshot_under_concurrent_delete(
         assert result.current_content == normalize_text(TEXT_A)
         assert result.versions_total == 1
         assert len(result.versions) == 1
+
+
+async def test_demo_corpus_list_uses_single_snapshot_during_concurrent_first_seed(
+    test_url: str,
+) -> None:
+    app = app_for(test_url, OWNER_A)
+    paused = asyncio.Event()
+    release = asyncio.Event()
+    real_session = app.state.sessionmaker()
+    wrapper = _PausingSession(real_session, 2, paused, release)
+
+    async def run_list() -> Any:
+        try:
+            return await list_corpus(
+                app.state.settings,
+                wrapper,
+                kind=None,
+                source_id=None,
+                limit=50,
+                offset=0,
+            )
+        finally:
+            await real_session.close()
+
+    task = asyncio.create_task(run_list())
+    try:
+        await asyncio.wait_for(paused.wait(), timeout=5)
+        seeded = await seed_database(test_url)
+        assert seeded["ok"] is True
+        assert seeded["inserted"] == 45
+        release.set()
+        result = await asyncio.wait_for(task, timeout=5)
+    finally:
+        release.set()
+        if not task.done():
+            task.cancel()
+        await app.state.engine.dispose()
+    assert result.seeded is False
+    assert result.integrity == "empty"
+    assert result.items == []
+    assert result.pagination.total == 0
 
 
 async def test_trigger_delete_guards_with_flags_set(seeded_url: str, main_url: str) -> None:

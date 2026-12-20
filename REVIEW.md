@@ -22,7 +22,7 @@ Independent reviews use the real Codex CLI (`gpt-6.3-astra`, reasoning medium) t
 - Service/API: `src/scout/workspaces_service.py`, `src/scout/limits.py`, `src/scout/config.py`, `src/scout/corpus/ids.py`, `src/scout/api/{main,routes,spaces_routes,schemas,middleware}.py`.
 - Contracts and behavior: `README.md`, `docs/decisions.md`, `docs/progress.md`, `.env.example`, `compose.yaml`, `compose.dev.yaml`.
 - Tests: `tests/support.py`, `tests/s02_support.py`, adapted S01 tests, `tests/test_s02_workspaces.py`, `tests/test_s02_sources.py`, `tests/test_s02_concurrency.py`.
-- Acceptance/evidence: `scripts/acceptance_local.py`, `scripts/acceptance_container.py`, `reviews/S02/evidence/` (local summary and JSON artifacts, 156-test JUnit/plain output, quality gates, isolated container acceptance).
+- Acceptance/evidence: `scripts/acceptance_local.py`, `scripts/acceptance_container.py`, `reviews/S02/evidence/` (local summary and JSON artifacts, 158-test JUnit/plain output, quality gates, isolated container acceptance).
 - Learning: `learning/S02/index.md`, `learning/S02/review.md` (Russian; engineering and learning statuses tracked separately; learning stays `pending` until Egor).
 
 ## Focus Areas

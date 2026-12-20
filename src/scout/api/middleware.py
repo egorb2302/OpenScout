@@ -64,6 +64,7 @@ class ScoutRequestMiddleware:
 
         try:
             too_large = False
+            disconnected = False
             body = b""
             if method in BODY_METHODS:
                 content_length = headers.get("content-length")
@@ -79,6 +80,9 @@ class ScoutRequestMiddleware:
                     more_body = True
                     while more_body:
                         message = await receive()
+                        if message["type"] == "http.disconnect":
+                            disconnected = True
+                            break
                         if message["type"] != "http.request":
                             break
                         chunk = message.get("body", b"")
@@ -88,10 +92,12 @@ class ScoutRequestMiddleware:
                             break
                         chunks.append(chunk)
                         more_body = bool(message.get("more_body", False))
-                    if not too_large:
+                    if not too_large and not disconnected:
                         body = b"".join(chunks)
 
-            if too_large:
+            if disconnected:
+                status_code = 499
+            elif too_large:
                 await send_too_large()
             elif method in BODY_METHODS:
                 sent = False

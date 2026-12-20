@@ -205,6 +205,11 @@ def _create_source_versions() -> None:
         "source_versions",
         ["workspace_id", "source_id"],
     )
+    op.create_index(
+        "ix_source_versions_workspace_content",
+        "source_versions",
+        ["workspace_id", "content_hash"],
+    )
 
 
 def _create_triggers() -> None:

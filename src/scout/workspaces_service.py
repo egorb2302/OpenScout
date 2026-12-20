@@ -1,5 +1,3 @@
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
@@ -41,6 +39,7 @@ from scout.api.schemas import (
 from scout.corpus.generator import DocumentKind
 from scout.corpus.ids import DEMO_WORKSPACE_ID
 from scout.corpus.text import content_hash as compute_content_hash
+from scout.db import consistent_read_transaction
 from scout.errors import ApiError
 from scout.limits import DEDUP_PREVIEW_LIMIT
 from scout.models import Content, Source, SourceVersion, Workspace
@@ -150,13 +149,6 @@ async def _source_detail(
         versions=[_version_out(version) for version in version_rows],
         versions_total=versions_total,
     )
-
-
-@asynccontextmanager
-async def _consistent_read_transaction(session: AsyncSession) -> AsyncIterator[None]:
-    async with session.begin():
-        await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
-        yield
 
 
 async def _require_personal_workspace(
@@ -942,7 +934,7 @@ async def list_workspaces(
     limit: int,
     offset: int,
 ) -> WorkspaceListOut:
-    async with _consistent_read_transaction(session):
+    async with consistent_read_transaction(session):
         return await _read_workspace_list(session, owner_id, limit, offset)
 
 
@@ -956,7 +948,7 @@ async def list_sources(
     limit: int,
     offset: int,
 ) -> SourceListOut:
-    async with _consistent_read_transaction(session):
+    async with consistent_read_transaction(session):
         return await _read_source_list(
             session,
             workspace_id,
@@ -977,7 +969,7 @@ async def get_source_detail(
     versions_limit: int,
     versions_offset: int,
 ) -> SourceDetailOut:
-    async with _consistent_read_transaction(session):
+    async with consistent_read_transaction(session):
         return await _read_source_detail(
             session,
             workspace_id,
@@ -995,7 +987,7 @@ async def get_dedup(
     groups_limit: int,
     groups_offset: int,
 ) -> DedupOut:
-    async with _consistent_read_transaction(session):
+    async with consistent_read_transaction(session):
         return await _read_dedup(
             session,
             workspace_id,
@@ -1014,7 +1006,7 @@ async def get_dedup_group_sources(
     limit: int,
     offset: int,
 ) -> DedupGroupSourcesOut:
-    async with _consistent_read_transaction(session):
+    async with consistent_read_transaction(session):
         return await _read_dedup_group_sources(
             session,
             workspace_id,

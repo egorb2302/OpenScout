@@ -153,6 +153,7 @@ class SourceVersion(Base):
         ),
         CheckConstraint("origin IN ('synthetic', 'user')", name="ck_source_versions_origin"),
         Index("ix_source_versions_workspace_source", "workspace_id", "source_id"),
+        Index("ix_source_versions_workspace_content", "workspace_id", "content_hash"),
     )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
