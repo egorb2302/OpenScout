@@ -11,7 +11,12 @@ from sqlalchemy.pool import NullPool
 from scout.corpus.generator import load_corpus
 from scout.corpus.ids import DEMO_WORKSPACE_ID
 from scout.corpus.text import content_hash, normalize_text
-from scout.workspaces_service import get_dedup, get_dedup_group_sources
+from scout.workspaces_service import (
+    get_dedup,
+    get_dedup_group_sources,
+    get_source_detail,
+    list_sources,
+)
 from tests.s02_support import (
     OWNER_A,
     TEXT_A,
@@ -58,6 +63,9 @@ class _PausingSession:
             self._paused.set()
             await self._release.wait()
         return result
+
+    async def get(self, *args: Any, **kwargs: Any) -> Any:
+        return await self._session.get(*args, **kwargs)
 
 
 async def _wait_for_lock_waiters(
@@ -713,6 +721,97 @@ async def test_dedup_group_sources_uses_consistent_snapshot_under_concurrent_del
         assert result.total == 2
         assert result.pagination.total == 2
         assert set(result.items) == {UUID(first["id"]), UUID(duplicate["id"])}
+
+
+async def test_source_list_uses_consistent_snapshot_under_concurrent_delete(
+    test_url: str,
+) -> None:
+    app = app_for(test_url, OWNER_A)
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Snapshot source list")
+        space_id = space["id"]
+        source = await import_source(client, space_id, title="List target", content=TEXT_A)
+        paused = asyncio.Event()
+        release = asyncio.Event()
+        real_session = app.state.sessionmaker()
+        wrapper = _PausingSession(real_session, 3, paused, release)
+
+        async def run_list() -> Any:
+            try:
+                return await list_sources(
+                    wrapper,
+                    UUID(space_id),
+                    OWNER_A,
+                    None,
+                    False,
+                    False,
+                    50,
+                    0,
+                )
+            finally:
+                await real_session.close()
+
+        task = asyncio.create_task(run_list())
+        try:
+            await asyncio.wait_for(paused.wait(), timeout=5)
+            deleted = await client.delete(f"/api/v1/sources/{source['id']}")
+            assert deleted.status_code == 200
+            release.set()
+            result = await asyncio.wait_for(task, timeout=5)
+        finally:
+            release.set()
+            if not task.done():
+                task.cancel()
+        assert result.pagination.total == 1
+        assert len(result.items) == 1
+        assert result.items[0].id == UUID(source["id"])
+        assert result.items[0].deleted_at is None
+        assert result.items[0].current_version_id == UUID(source["current_version_id"])
+
+
+async def test_source_detail_uses_consistent_snapshot_under_concurrent_delete(
+    test_url: str,
+) -> None:
+    app = app_for(test_url, OWNER_A)
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Snapshot source detail")
+        space_id = space["id"]
+        source = await import_source(client, space_id, title="Detail target", content=TEXT_A)
+        paused = asyncio.Event()
+        release = asyncio.Event()
+        real_session = app.state.sessionmaker()
+        wrapper = _PausingSession(real_session, 3, paused, release)
+
+        async def run_detail() -> Any:
+            try:
+                return await get_source_detail(
+                    wrapper,
+                    UUID(space_id),
+                    UUID(source["id"]),
+                    OWNER_A,
+                    50,
+                    0,
+                )
+            finally:
+                await real_session.close()
+
+        task = asyncio.create_task(run_detail())
+        try:
+            await asyncio.wait_for(paused.wait(), timeout=5)
+            deleted = await client.delete(f"/api/v1/sources/{source['id']}")
+            assert deleted.status_code == 200
+            release.set()
+            result = await asyncio.wait_for(task, timeout=5)
+        finally:
+            release.set()
+            if not task.done():
+                task.cancel()
+        assert result.deleted_at is None
+        assert result.current_version is not None
+        assert result.current_version.id == UUID(source["current_version_id"])
+        assert result.current_content == normalize_text(TEXT_A)
+        assert result.versions_total == 1
+        assert len(result.versions) == 1
 
 
 async def test_trigger_delete_guards_with_flags_set(seeded_url: str, main_url: str) -> None:

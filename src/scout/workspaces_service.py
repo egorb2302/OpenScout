@@ -4,7 +4,19 @@ from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, case, delete, distinct, func, select, text
+from sqlalchemy import (
+    ARRAY,
+    Text,
+    and_,
+    any_,
+    bindparam,
+    case,
+    delete,
+    distinct,
+    func,
+    select,
+    text,
+)
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -298,7 +310,7 @@ async def create_workspace(
         return _workspace_out(workspace)
 
 
-async def list_workspaces(
+async def _read_workspace_list(
     session: AsyncSession,
     owner_id: UUID,
     limit: int,
@@ -464,7 +476,7 @@ async def append_source_version(
         raise
 
 
-async def list_sources(
+async def _read_source_list(
     session: AsyncSession,
     workspace_id: UUID,
     owner_id: UUID,
@@ -528,7 +540,7 @@ async def list_sources(
     )
 
 
-async def get_source_detail(
+async def _read_source_detail(
     session: AsyncSession,
     workspace_id: UUID,
     source_id: UUID,
@@ -661,7 +673,8 @@ async def _purge_source(
             select(Content.content_hash)
             .where(
                 Content.workspace_id == source.workspace_id,
-                Content.content_hash.in_(candidate_hashes),
+                Content.content_hash
+                == any_(bindparam("candidate_hashes", candidate_hashes, type_=ARRAY(Text))),
             )
             .order_by(Content.content_hash.asc())
             .with_for_update()
@@ -679,7 +692,14 @@ async def _purge_source(
         delete_result = await session.execute(
             delete(Content).where(
                 Content.workspace_id == source.workspace_id,
-                Content.content_hash.in_(candidate_hashes),
+                Content.content_hash
+                == any_(
+                    bindparam(
+                        "candidate_hashes_delete",
+                        candidate_hashes,
+                        type_=ARRAY(Text),
+                    )
+                ),
                 ~remaining_reference,
             )
         )
@@ -914,6 +934,58 @@ async def _read_dedup_group_sources(
         items=[row[0] for row in rows],
         pagination=PaginationOut(limit=limit, offset=offset, total=total),
     )
+
+
+async def list_workspaces(
+    session: AsyncSession,
+    owner_id: UUID,
+    limit: int,
+    offset: int,
+) -> WorkspaceListOut:
+    async with _consistent_read_transaction(session):
+        return await _read_workspace_list(session, owner_id, limit, offset)
+
+
+async def list_sources(
+    session: AsyncSession,
+    workspace_id: UUID,
+    owner_id: UUID,
+    kind: str | None,
+    include_archived: bool,
+    include_deleted: bool,
+    limit: int,
+    offset: int,
+) -> SourceListOut:
+    async with _consistent_read_transaction(session):
+        return await _read_source_list(
+            session,
+            workspace_id,
+            owner_id,
+            kind,
+            include_archived,
+            include_deleted,
+            limit,
+            offset,
+        )
+
+
+async def get_source_detail(
+    session: AsyncSession,
+    workspace_id: UUID,
+    source_id: UUID,
+    owner_id: UUID,
+    versions_limit: int,
+    versions_offset: int,
+) -> SourceDetailOut:
+    async with _consistent_read_transaction(session):
+        return await _read_source_detail(
+            session,
+            workspace_id,
+            source_id,
+            owner_id,
+            versions_limit,
+            versions_offset,
+        )
 
 
 async def get_dedup(

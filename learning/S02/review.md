@@ -1,6 +1,6 @@
 # S02 · Review — выводы по ревью и статус обучения
 
-- **Инженерный статус S02:** implementation и доказательства готовы (153 теста, 12/12 локальных проверок, 8/8 контейнерных проверок); дизайн-контракт — `reviews/S02/design-recheck-02-review.md` (PASS); independent implementation-ревью — `reviews/S02/implementation-review.md` (FAIL, исправления D-040), fix recheck — `reviews/S02/recheck-01-review.md`; финальный статус и ревизия в `docs/progress.md`.
+- **Инженерный статус S02:** implementation и доказательства готовы (156 тестов, 12/12 локальных проверок, 8/8 контейнерных проверок); дизайн-контракт — `reviews/S02/design-recheck-02-review.md` (PASS); independent implementation-ревью — `reviews/S02/implementation-review.md` (FAIL, исправления D-040); fix recheck-01 — `reviews/S02/recheck-01-review.md` (ship, 2 MEDIUM + 1 LOW → D-041); fix recheck-02 — `reviews/S02/recheck-02-review.md`; финальный статус и ревизия в `docs/progress.md`.
 - **Статус обучения:** `pending` → `walkthrough` → `practice` → `understood`. Сейчас `pending`. Последний статус ставит только Егор; таблица ниже заполняется по мере разбора и практики, инженерные исправления не меняют статус обучения автоматически.
 - **Ревизия кода:** коммит S02 в `docs/progress.md` и `git log` (база `8a8fedc`).
 - **Основной учебный файл:** `learning/S02/index.md`.
@@ -15,7 +15,8 @@
 | Дизайн-recheck S02 | `reviews/S02/design-recheck-review.md` | FAIL: 1 HIGH + 2 MEDIUM + 3 LOW рекомендации | Двусторонний CHECK `DEMO_WORKSPACE_ID` ↔ `template='demo'` плюс жёсткое исключение по фиксированному ID в личных SQL; триггеры удаления проверяют tombstoned-источник, `current_version_id IS NULL`, личный не-демо workspace и отсутствие ссылок; `/dedup` ограничен `groups_limit/offset`, preview 50 ID с `source_ids_truncated`, отдельный endpoint групп; `/meta` 200 в обоих режимах; `versions_offset`; выровнены поля tombstone (D-037…D-039) |
 | Дизайн-recheck-02 S02 | `reviews/S02/design-recheck-02-review.md` | **PASS**, без блокеров | Три LOW-рекомендации внесены в план/решения (время удаления tombstone, детерминированный порядок групп, негативные тесты триггеров на исторических/неиспользуемых строках); material findings закрыты |
 | Implementation S02 | `reviews/S02/implementation-review.md` | FAIL: 1 HIGH + 3 MEDIUM + 2 LOW | Короткий DELETE читает только ключи до блокировки workspace, затем перечитывает Source под `FOR UPDATE` с `populate_existing`; lock источника ограничен workspace/owner, 403/404 без блокировки чужих строк; dedup читает единый READ ONLY REPEATABLE READ снимок; purge блокирует только `content_hash` и удаляет неиспользуемое пакетно через `NOT EXISTS`; demo 403 независимо от `SCOUT_OWNER_ID`; `MAX_QUERY_OFFSET` на все offset (D-040); добавлены детерминированные тесты гонок и снимков |
-| Fix recheck-01 | `reviews/S02/recheck-01-review.md` | статус в `docs/progress.md` | — |
+| Fix recheck-01 | `reviews/S02/recheck-01-review.md` | ship: critical 0, high 0; F1–F6 закрыты; новые F7 MEDIUM (несогласованный снимок списка/карточки при конкурентном DELETE), F8 MEDIUM (`IN`-лимит параметров при purge большой истории), F9 LOW (имя неизвестного поля в `details.loc`) | GET списка/карточки/workspaces переведены на `_consistent_read_transaction` с пауза-тестами; purge использует `= ANY(text[])` и пакетный `NOT EXISTS`, тест на 33 000 версий; `extra_forbidden` скрывает имя ключа, sentinel-тесты (D-041) |
+| Fix recheck-02 | `reviews/S02/recheck-02-review.md` | статус в `docs/progress.md` | — |
 
 ## 2. Ключевые инженерные выводы (что важно понимать, а не заучивать)
 
@@ -30,7 +31,7 @@
 
 ## 3. Что было непроверенным и как это закрыто
 
-- Локальный путь (Windows, Python 3.14.7, PostgreSQL 18.6, реальный однопроцессный Uvicorn) проверен тестами (153) и локальной приёмкой (12/12) с временной БД и очисткой секретов; контейнерный путь (Linux, закреплённые `python:3.13-slim-bookworm` и `pgvector/pgvector:1.0.0-pg17`) проверен изолированным Compose-проектом (8/8), включая миграцию `0003`, два seed-запуска с golden digest, demo/live, задержанный источник 2 с, перезапуск с сохранённым томом и content-free логи.
+- Локальный путь (Windows, Python 3.14.7, PostgreSQL 18.6, реальный однопроцессный Uvicorn) проверен тестами (156) и локальной приёмкой (12/12) с временной БД и очисткой секретов; контейнерный путь (Linux, закреплённые `python:3.13-slim-bookworm` и `pgvector/pgvector:1.0.0-pg17`) проверен изолированным Compose-проектом (8/8), включая миграцию `0003`, два seed-запуска с golden digest, demo/live, задержанный источник 2 с, перезапуск с сохранённым томом и content-free логи.
 - В S02 по-прежнему нет live-модели, загрузки файлов/парсинга, очереди задач, чанков/эмбеддингов/поиска, извлечения требований/статистического N, оценки, UI/экспорта и удаления workspace — это S03–S10; `/ask` остаётся временным replay-интерфейсом S01 до S05.
 
 ## 4. Статус обучения и самостоятельная практика Егора
@@ -47,9 +48,9 @@
 
 - `reviews/S02/design-review.md` (FAIL: 7 HIGH + 6 MEDIUM), `reviews/S02/design-recheck-review.md` (FAIL: 1 HIGH + 2 MEDIUM + 3 LOW), `reviews/S02/design-recheck-02-review.md` (PASS, без блокеров).
 - `reviews/S02/implementation-review.md` — независимое implementation-ревью (FAIL 1 HIGH + 3 MEDIUM + 2 LOW → D-040); `reviews/S02/recheck-01-review.md` — fix recheck (статус в `docs/progress.md`).
-- `reviews/S02/evidence/pytest.txt`, `pytest.xml` — 153 тестов, 0 ошибок/пропусков.
+- `reviews/S02/evidence/pytest.txt`, `pytest.xml` — 156 тестов, 0 ошибок/пропусков.
 - `reviews/S02/evidence/quality-gates.txt` — `ruff check .`, `ruff format --check .`, `mypy` exit 0.
 - `reviews/S02/evidence/summary.json` — 12 локальных проверок, secret scan чистый, временная БД удалена.
 - `reviews/S02/evidence/container-acceptance.json` — 8/8 контейнерных проверок на изолированном Compose-проекте, очистка только его тома.
 - `reviews/S02/evidence/seed-runs.json`, `migration.json`, `compose.json`, `demo-responses.json`, `delayed-source.json`, `live-mode.json`, `log-privacy.json`, логи Uvicorn — фактические прогоны и отсутствие содержимого в логах.
-- `docs/decisions.md` (D-026…D-040), `docs/progress.md`, `reviews/S02/plan.md`, `REVIEW.md` — решения, журнал, план и памятка ревьюеру.
+- `docs/decisions.md` (D-026…D-041), `docs/progress.md`, `reviews/S02/plan.md`, `REVIEW.md` — решения, журнал, план и памятка ревьюеру.

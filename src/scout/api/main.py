@@ -50,8 +50,11 @@ def _request_id(request: Request) -> str:
 def _validation_details(exc: RequestValidationError) -> list[dict[str, str]]:
     details: list[dict[str, str]] = []
     for error in exc.errors():
-        loc = ".".join(str(part) for part in error.get("loc", ()))
+        loc_parts = [str(part) for part in error.get("loc", ())]
         error_type = str(error.get("type", "value_error"))
+        if error_type == "extra_forbidden" and loc_parts:
+            loc_parts = loc_parts[:-1]
+        loc = ".".join(loc_parts)
         message = SAFE_MESSAGES.get(error_type, "Invalid value")
         details.append({"loc": loc, "type": error_type, "msg": message})
     return details

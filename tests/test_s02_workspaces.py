@@ -47,6 +47,7 @@ async def test_workspace_create_list_get_random_ids_and_validation(test_url: str
         assert got.json() == first
 
         sentinel = "SENTINEL_TITLE_ECHO_123"
+        private_key = "SENTINEL_PRIVATE_KEY_NAME_123"
         bad_bodies = [
             {"title": "   "},
             {"title": "x" * 201},
@@ -54,6 +55,7 @@ async def test_workspace_create_list_get_random_ids_and_validation(test_url: str
             {"title": "ok", "owner_id": sentinel},
             {"title": "bad\x00title"},
             {"title": "ok", "unexpected": sentinel},
+            {private_key: "value", "title": "ok"},
         ]
         for body in bad_bodies:
             response = await client.post("/api/v1/spaces", json=body)
@@ -61,6 +63,7 @@ async def test_workspace_create_list_get_random_ids_and_validation(test_url: str
             assert response.json()["code"] == "validation_error"
             assert response.json()["request_id"] == response.headers["X-Request-ID"]
             assert sentinel not in response.text
+            assert private_key not in response.text
             assert "body" not in response.json()
             assert all("input" not in detail for detail in response.json()["details"])
 

@@ -11,7 +11,7 @@ from tests.s02_support import (
     create_workspace,
     import_source,
 )
-from tests.support import asgi_client, fetch_test_scalar
+from tests.support import asgi_client, execute_test_sql_params, fetch_test_scalar
 
 LONG_SENTINEL = "SENTINEL_SOURCE_SECRET_12345"
 
@@ -98,6 +98,7 @@ async def test_import_validation_limits_body_size_and_echo(
     async with asgi_client(app) as client:
         space = await create_workspace(client, "Limits space")
         sentinel = "SENTINEL_VALIDATION_ECHO_999"
+        private_key = "SENTINEL_PRIVATE_KEY_NAME_456"
         base_url = f"/api/v1/spaces/{space['id']}/sources/import-text"
         bad_metadata_depth: dict = {"level": 1}
         for _ in range(2, 8):
@@ -128,6 +129,7 @@ async def test_import_validation_limits_body_size_and_echo(
                 "owner_id": sentinel,
             },
             {"kind": "vacancy", "title": "T", "content": "Body", "unexpected": sentinel},
+            {"kind": "vacancy", "title": "T", "content": "Body", private_key: "x"},
         ]
         for body in bad_bodies:
             response = await client.post(base_url, json=body)
@@ -137,6 +139,7 @@ async def test_import_validation_limits_body_size_and_echo(
             assert payload["retryable"] is False
             assert payload["request_id"] == response.headers["X-Request-ID"]
             assert sentinel not in response.text
+            assert private_key not in response.text
             assert "input" not in payload
             assert all(set(detail) == {"loc", "type", "msg"} for detail in payload["details"])
 
@@ -861,6 +864,88 @@ async def test_purge_source_batch_with_multiple_revisions_and_shared_content(
                 f"SELECT count(*) FROM contents WHERE workspace_id = '{space_id}'",
             )
             == 1
+        )
+
+
+async def test_purge_source_with_large_history_uses_array_any(
+    test_url: str,
+    main_url: str,
+) -> None:
+    app = app_for(test_url, OWNER_A)
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Large history space")
+        space_id = space["id"]
+        source = await import_source(client, space_id, title="Large history", content=TEXT_A)
+        bulk_count = 33_000
+        execute_test_sql_params(
+            test_url,
+            main_url,
+            """
+            WITH inserted_contents AS (
+                INSERT INTO contents (workspace_id, content_hash, normalized_text, created_at)
+                SELECT CAST(:workspace_id AS uuid),
+                       md5(g::text) || md5((g + 100000)::text),
+                       'Bulk purge content ' || g,
+                       now()
+                FROM generate_series(1, CAST(:bulk_count AS integer)) AS g
+                RETURNING content_hash
+            )
+            INSERT INTO source_versions (
+                id, workspace_id, source_id, content_hash, revision, title, created_at
+            )
+            SELECT gen_random_uuid(),
+                   CAST(:workspace_id AS uuid),
+                   CAST(:source_id AS uuid),
+                   content_hash,
+                   (row_number() OVER (ORDER BY content_hash))::int + 1,
+                   'Bulk',
+                   now()
+            FROM inserted_contents
+            """,
+            {
+                "workspace_id": space_id,
+                "source_id": source["id"],
+                "bulk_count": bulk_count,
+            },
+        )
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                f"SELECT count(*) FROM contents WHERE workspace_id = '{space_id}'",
+            )
+            == bulk_count + 1
+        )
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                f"SELECT count(*) FROM source_versions WHERE source_id = '{source['id']}'",
+            )
+            == bulk_count + 1
+        )
+
+        deleted = await client.delete(f"/api/v1/sources/{source['id']}")
+        assert deleted.status_code == 200
+        body = deleted.json()
+        assert body["already_deleted"] is False
+        assert body["purged_versions"] == bulk_count + 1
+        assert body["purged_contents"] == bulk_count + 1
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                f"SELECT count(*) FROM contents WHERE workspace_id = '{space_id}'",
+            )
+            == 0
+        )
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                f"SELECT count(*) FROM source_versions WHERE source_id = '{source['id']}'",
+            )
+            == 0
         )
 
 
