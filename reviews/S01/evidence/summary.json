@@ -7,7 +7,7 @@
           "body": {
             "code": "demo_corpus_unavailable",
             "message": "Demo corpus is unavailable or does not match the recorded answer.",
-            "request_id": "2a41a49ee107d1cd4d99fef9fb7cdcbb",
+            "request_id": "8e943bf331a5b236ec2915a5797bec1a",
             "retryable": false
           },
           "status": 409
@@ -108,12 +108,12 @@
     "delayed_source_keeps_api_responsive": {
       "detail": {
         "active_meta_sample_count": 62,
-        "active_sample_count": 124,
-        "detection_offset_ms": 185.466,
-        "max_active_probe_duration_ms": 7.628,
-        "max_active_sample_end_ms": 2157.196,
-        "min_active_sample_start_ms": 177.633,
-        "pull_completed_offset_ms": 2180.566,
+        "active_sample_count": 123,
+        "detection_offset_ms": 100.585,
+        "max_active_probe_duration_ms": 10.231,
+        "max_active_sample_end_ms": 2069.614,
+        "min_active_sample_start_ms": 92.698,
+        "pull_completed_offset_ms": 2074.75,
         "pull_start_offset_ms": 0.0
       },
       "passed": true
@@ -132,7 +132,7 @@
         "ask_known": {
           "code": "live_unavailable",
           "message": "Live model integration is not available in Scout S01.",
-          "request_id": "abd90f0a91d5faa278b4761b69e6d35a",
+          "request_id": "7104cab8aacae12a2dd4e331348aa5e0",
           "retryable": false
         },
         "demo_statuses": [
@@ -178,9 +178,9 @@
     },
     "logs_content_free": {
       "detail": {
-        "delay_log_bytes": 24977,
+        "delay_log_bytes": 24267,
         "delay_log_contains_document_content": false,
-        "demo_log_bytes": 4479,
+        "demo_log_bytes": 4481,
         "demo_log_contains_document_content": false,
         "demo_log_contains_sentinels": false,
         "demo_log_has_access_log": false,
@@ -195,7 +195,7 @@
           "upgrade",
           "head"
         ],
-        "elapsed_ms": 1118.496,
+        "elapsed_ms": 993.88,
         "returncode": 0,
         "stderr": "",
         "stdout": ""

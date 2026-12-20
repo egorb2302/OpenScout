@@ -90,6 +90,46 @@ def _alembic_executable() -> str:
     raise RuntimeError("alembic executable not found")
 
 
+def _probe_docker_daemon() -> dict[str, Any]:
+    command = ["docker", "info", "--format", "{{.ServerVersion}}"]
+    try:
+        completed = subprocess.run(
+            command,
+            cwd=str(PROJECT_ROOT),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=15,
+            check=False,
+        )
+        return {
+            "command": command,
+            "returncode": completed.returncode,
+            "timed_out": False,
+            "stdout_sanitized": _sanitize_config_text((completed.stdout or "").strip())[:500],
+            "stderr_sanitized": _sanitize_config_text((completed.stderr or "").strip())[:1500],
+        }
+    except subprocess.TimeoutExpired as exc:
+        stdout = (
+            exc.stdout.decode("utf-8", errors="replace")
+            if isinstance(exc.stdout, bytes)
+            else (exc.stdout or "")
+        )
+        stderr = (
+            exc.stderr.decode("utf-8", errors="replace")
+            if isinstance(exc.stderr, bytes)
+            else (exc.stderr or "")
+        )
+        return {
+            "command": command,
+            "returncode": None,
+            "timed_out": True,
+            "stdout_sanitized": _sanitize_config_text(str(stdout).strip())[:500],
+            "stderr_sanitized": _sanitize_config_text(str(stderr).strip())[:1500],
+        }
+
+
 def _build_database_url(template_url: str, database_name: str) -> str:
     parsed = make_url(template_url)
     return URL.create(
@@ -111,6 +151,7 @@ def _create_acceptance_database(template_url: str) -> dict[str, Any]:
         raise RuntimeError("Acceptance requires a loopback PostgreSQL host")
     admin_url = _build_database_url(template_url, "postgres")
     database_name = f"scout_acceptance_{secrets.token_hex(4)}"
+    created = False
     engine = create_engine(
         sync_database_url(admin_url),
         isolation_level="AUTOCOMMIT",
@@ -128,18 +169,25 @@ def _create_acceptance_database(template_url: str) -> dict[str, Any]:
                 raise RuntimeError("Acceptance requires a loopback PostgreSQL server")
             version = str(connection.execute(text("SELECT version()")).scalar_one())
             connection.execute(text(f'CREATE DATABASE "{database_name}"'))
+            created = True
     finally:
         engine.dispose()
     temp_url = _build_database_url(template_url, database_name)
-    verification_engine = create_engine(sync_database_url(temp_url), poolclass=NullPool)
-    try:
-        with verification_engine.connect() as connection:
-            actual_db = str(connection.execute(text("SELECT current_database()")).scalar_one())
-    finally:
-        verification_engine.dispose()
-    if actual_db != database_name:
-        _drop_acceptance_database(admin_url, database_name)
-        raise RuntimeError("Acceptance connection did not reach the temporary database")
+    if created:
+        try:
+            verification_engine = create_engine(sync_database_url(temp_url), poolclass=NullPool)
+            try:
+                with verification_engine.connect() as connection:
+                    actual_db = str(
+                        connection.execute(text("SELECT current_database()")).scalar_one()
+                    )
+            finally:
+                verification_engine.dispose()
+            if actual_db != database_name:
+                raise RuntimeError("Acceptance connection did not reach the temporary database")
+        except BaseException:
+            _drop_acceptance_database(admin_url, database_name)
+            raise
     return {
         "admin_url": admin_url,
         "temp_name": database_name,
@@ -174,21 +222,26 @@ def _drop_acceptance_database(admin_url: str, database_name: str) -> None:
         engine.dispose()
 
 
-URL_TOKEN = re.compile(r"""[A-Za-z][A-Za-z0-9+.-]*://[^\s"']+""")
+SENSITIVE_KEY_PATTERN = re.compile(
+    r"(?i)(password|secret|token|api[_-]?key|(?:database|source)?_?url$|_uri$)"
+)
+KEY_VALUE_PATTERN = re.compile(r"^(\s*(?:-\s+)?)([A-Za-z_][A-Za-z0-9_.-]*)(\s*[:=]\s*)(.*)$")
 
 
 def _sanitize_config_text(text_value: str) -> str:
     cleaned: list[str] = []
     for line in text_value.splitlines():
-        line = URL_TOKEN.sub("***", line)
-        if re.search(
-            r"(?i)(password|secret|token|api[_-]?key)\s*[:=]", line
-        ) and not line.strip().startswith(("image:", "build:")):
-            line = re.sub(
-                r"(?i)((?:password|secret|token|api[_-]?key)\s*[:=]\s*)(.*)$",
-                r"\1***",
-                line,
-            )
+        match = KEY_VALUE_PATTERN.match(line)
+        if match:
+            prefix, key, separator, value = match.groups()
+            if SENSITIVE_KEY_PATTERN.search(key) or (
+                "://" in value and not key.startswith(("image", "build"))
+            ):
+                cleaned.append(f"{prefix}{key}{separator}***")
+                continue
+        elif "://" in line:
+            cleaned.append("***")
+            continue
         cleaned.append(line)
     return "\n".join(cleaned)
 
@@ -437,7 +490,7 @@ def run_acceptance(args: argparse.Namespace) -> int:
             },
         )
 
-        docker_info = _run(["docker", "info", "--format", "{{.ServerVersion}}"], os.environ.copy())
+        docker_probe = _probe_docker_daemon()
         compose_base = _run(
             ["docker", "compose", "-f", "compose.yaml", "config"],
             os.environ.copy(),
@@ -448,18 +501,20 @@ def run_acceptance(args: argparse.Namespace) -> int:
         )
         base_config_text = _sanitize_config_text(compose_base["stdout"])
         dev_config_text = _sanitize_config_text(compose_dev["stdout"])
+        daemon_ok = docker_probe["returncode"] == 0 and bool(
+            str(docker_probe["stdout_sanitized"]).strip()
+        )
         compose_payload = {
             "static_config_base_exit": compose_base["returncode"],
             "static_config_dev_exit": compose_dev["returncode"],
             "base_config_text": base_config_text,
             "dev_config_text": dev_config_text,
-            "docker_daemon_check": {
-                "returncode": docker_info["returncode"],
-                "stdout": docker_info["stdout"],
-                "stderr_sanitized": "Docker daemon unavailable: Docker Desktop failed to start "
-                "(Virtualization support not detected)",
-            },
-            "container_runtime": "blocked_untested",
+            "docker_daemon_check": docker_probe,
+            "container_runtime": (
+                "daemon_reported_version_but_containers_not_started"
+                if daemon_ok
+                else "daemon_check_did_not_succeed_containers_not_started"
+            ),
         }
         _write_json(evidence_dir / "compose.json", compose_payload)
         _check(

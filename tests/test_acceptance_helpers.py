@@ -65,6 +65,35 @@ def test_sanitize_config_text_removes_urls_and_special_passwords() -> None:
     assert "DB_PASSWORD: ***" in sanitized
 
 
+def test_sanitize_config_text_masks_values_with_spaces_and_quotes() -> None:
+    module = _load_acceptance_module()
+    config = "\n".join(
+        [
+            "environment:",
+            '  SCOUT_DATABASE_URL: "postgresql+asyncpg://scout:p a\'ss@db:5432/scout"',
+            "  SCOUT_TEST_DATABASE_URL: 'postgresql+asyncpg://scout:p \"a@ss@db:5432/scout_test'",
+            '  POSTGRES_PASSWORD: "p a\'ss @:"',
+            "  DB_PASSWORD: 'p a\"ss'",
+            "  OTHER_URL: postgresql://user:p a@ss@host/db",
+            '  image: "pgvector/pgvector:1.0.0-pg17@sha256:abc"',
+            '  published: "55432"',
+        ]
+    )
+    sanitized = module._sanitize_config_text(config)
+    assert "p a" not in sanitized
+    assert "a@ss" not in sanitized
+    assert "a'ss" not in sanitized
+    assert 'a"ss' not in sanitized
+    assert "postgresql" not in sanitized
+    assert "SCOUT_DATABASE_URL: ***" in sanitized
+    assert "SCOUT_TEST_DATABASE_URL: ***" in sanitized
+    assert "POSTGRES_PASSWORD: ***" in sanitized
+    assert "DB_PASSWORD: ***" in sanitized
+    assert "OTHER_URL: ***" in sanitized
+    assert '"pgvector/pgvector:1.0.0-pg17@sha256:abc"' in sanitized
+    assert 'published: "55432"' in sanitized
+
+
 def test_secret_candidates_include_decoded_and_encoded_url_password(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -91,3 +120,72 @@ def test_create_acceptance_database_rejects_non_loopback_host() -> None:
     module = _load_acceptance_module()
     with pytest.raises(RuntimeError, match="loopback"):
         module._create_acceptance_database("postgresql+asyncpg://scout:scout@db.example:5432/scout")
+
+
+class _FakeResult:
+    def __init__(self, value: Any) -> None:
+        self._value = value
+
+    def scalar_one(self) -> Any:
+        return self._value
+
+
+class _FakeConnection:
+    def __init__(self, engine: "_FakeEngine") -> None:
+        self.engine = engine
+
+    def __enter__(self) -> "_FakeConnection":
+        return self
+
+    def __exit__(self, *_: object) -> bool:
+        return False
+
+    def execute(self, statement: Any, params: dict[str, Any] | None = None) -> _FakeResult:
+        sql = str(statement)
+        self.engine.statements.append(sql)
+        if "current_database" in sql:
+            return _FakeResult(self.engine.current_db)
+        if "inet_server_addr" in sql:
+            return _FakeResult("127.0.0.1")
+        if "SELECT version()" in sql:
+            return _FakeResult("PostgreSQL fake")
+        return _FakeResult(None)
+
+
+class _FakeEngine:
+    def __init__(self, url: str) -> None:
+        self.url = url
+        self.database = make_url(url).database
+        self.current_db = self.database or ""
+        self.statements: list[str] = []
+        self.disposed = False
+
+    def connect(self) -> _FakeConnection:
+        if self.database and self.database.startswith("scout_acceptance_"):
+            raise TimeoutError("simulated connection failure to temporary database")
+        return _FakeConnection(self)
+
+    def dispose(self) -> None:
+        self.disposed = True
+
+
+def test_create_acceptance_database_drops_temp_database_on_verification_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _load_acceptance_module()
+    engines: list[_FakeEngine] = []
+
+    def fake_create_engine(url: str, **_: Any) -> _FakeEngine:
+        engine = _FakeEngine(url)
+        engines.append(engine)
+        return engine
+
+    monkeypatch.setattr(module, "create_engine", fake_create_engine)
+    template = "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout"
+    with pytest.raises(TimeoutError, match="simulated connection failure"):
+        module._create_acceptance_database(template)
+    all_statements = [statement for engine in engines for statement in engine.statements]
+    assert any(statement.startswith("CREATE DATABASE") for statement in all_statements)
+    assert any(statement.startswith("DROP DATABASE") for statement in all_statements)
+    assert any("pg_terminate_backend" in statement for statement in all_statements)
+    assert all(engine.disposed for engine in engines)
