@@ -7,7 +7,7 @@
           "body": {
             "code": "demo_corpus_unavailable",
             "message": "Demo corpus is unavailable or does not match the recorded answer.",
-            "request_id": "a2720df5a1d3aa19f438c0f4f337ac4c",
+            "request_id": "49b6b55504846d2c13a11e140326f2f8",
             "retryable": false
           },
           "status": 409
@@ -116,12 +116,12 @@
     "delayed_source_keeps_api_responsive": {
       "detail": {
         "active_meta_sample_count": 33,
-        "active_sample_count": 66,
-        "detection_offset_ms": 78.526,
-        "max_active_probe_duration_ms": 26.371,
-        "max_active_sample_end_ms": 2023.972,
-        "min_active_sample_start_ms": 53.022,
-        "pull_completed_offset_ms": 2046.618,
+        "active_sample_count": 65,
+        "detection_offset_ms": 77.615,
+        "max_active_probe_duration_ms": 37.972,
+        "max_active_sample_end_ms": 2018.413,
+        "min_active_sample_start_ms": 51.879,
+        "pull_completed_offset_ms": 2042.931,
         "pull_start_offset_ms": 0.0
       },
       "passed": true
@@ -140,7 +140,7 @@
         "ask_known": {
           "code": "live_unavailable",
           "message": "Live model integration is not available in Scout S01.",
-          "request_id": "85a08f64cd31ee14942eb7dd5f7d8e61",
+          "request_id": "9f1771d878cfcc8478eeafbfff82b559",
           "retryable": false
         },
         "demo_statuses": [
@@ -186,9 +186,9 @@
     },
     "logs_content_free": {
       "detail": {
-        "delay_log_bytes": 13485,
+        "delay_log_bytes": 13313,
         "delay_log_contains_document_content": false,
-        "demo_log_bytes": 8338,
+        "demo_log_bytes": 8339,
         "demo_log_contains_document_content": false,
         "demo_log_contains_sentinels": false,
         "demo_log_has_access_log": false,
@@ -203,7 +203,7 @@
           "upgrade",
           "head"
         ],
-        "elapsed_ms": 1051.37,
+        "elapsed_ms": 1013.461,
         "returncode": 0,
         "stderr": "",
         "stdout": ""
@@ -292,14 +292,14 @@
     }
   },
   "compose_runtime": "daemon_reported_version_but_containers_not_started",
-  "docker_user_observation": "Docker Desktop started for S03; 29.7.2 Linux engine",
+  "docker_user_observation": null,
   "environment": {
     "acceptance_database": {
       "host": "127.0.0.1",
       "kind": "temporary_acceptance_database",
       "port": 55432
     },
-    "codex_cli": "codex-cli 0.179.0-alpha.5.1",
+    "codex_cli": "unavailable:FileNotFoundError",
     "compose_db_image": "image: pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
     "docker": "Docker version 29.7.2, build a7dcaa6",
     "docker_compose": "Docker Compose version v5.5.0",
@@ -315,7 +315,7 @@
   "golden_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
   "mode": "local-windows-postgres18-uvicorn",
   "secret_leak_check": {
-    "files_scanned": 11,
+    "files_scanned": 16,
     "leaks": [],
     "passed": true,
     "secrets_checked": 0

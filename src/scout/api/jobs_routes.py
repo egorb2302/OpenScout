@@ -53,6 +53,10 @@ def _validate_model(model: type[BaseModel], value: Any) -> Any:
             entry.pop("ctx", None)
             errors.append(entry)
         raise RequestValidationError(errors) from exc
+    except (RecursionError, ValueError) as exc:
+        raise RequestValidationError(
+            [{"loc": ("body",), "type": "value_error", "msg": "Invalid value"}]
+        ) from exc
 
 
 def _content_type(request: Request) -> str:
@@ -63,7 +67,7 @@ async def _read_json_body(request: Request) -> Any:
     body = await request.body()
     try:
         return json.loads(body)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError) as exc:
         raise RequestValidationError(
             [{"loc": ("body",), "type": "json_invalid", "msg": "Invalid JSON"}]
         ) from exc

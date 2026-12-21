@@ -718,6 +718,48 @@ async def test_orphan_and_tmp_reconciliation_with_advisory_lock(
     await app.state.engine.dispose()
 
 
+async def test_orphan_reconciliation_processes_large_corpus_in_batches(
+    test_url: str,
+    tmp_path,
+) -> None:
+    storage_dir = tmp_path / "storage"
+    app = app_for(test_url, OWNER_A, storage_dir=storage_dir)
+    storage = Storage(storage_dir)
+    storage.ensure_dirs()
+    old_time = time.time() - 7200
+    original_keys: list[str] = []
+    for index in range(55):
+        key, _, _ = storage.write_original(f"orphan batch {index}".encode())
+        os.utime(storage.path_for(key), (old_time, old_time))
+        original_keys.append(key)
+    temp_paths = []
+    for index in range(45):
+        temp_key = f"originals/{0x1000 + index:032x}"
+        temp_path = storage.temp_path_for(temp_key)
+        temp_path.write_bytes(b"stale temp batch")
+        os.utime(temp_path, (old_time, old_time))
+        temp_paths.append(temp_path)
+    result = await reconcile_orphans(
+        app.state.sessionmaker,
+        storage,
+        orphan_grace_seconds=60,
+        tmp_grace_seconds=60,
+        batch_size=7,
+    )
+    assert result == {"enqueued": 55, "removed_temps": 45}
+    assert all(not temp_path.exists() for temp_path in temp_paths)
+    assert all(storage.path_for(key).exists() for key in original_keys)
+    assert (
+        fetch_test_scalar(
+            test_url,
+            MAIN_URL,
+            "SELECT count(*) FROM storage_cleanup WHERE reason = 'orphan_reconcile'",
+        )
+        == 55
+    )
+    await app.state.engine.dispose()
+
+
 async def test_undefined_commit_verification_and_terminal_cleaned_job(
     test_url: str,
     tmp_path,

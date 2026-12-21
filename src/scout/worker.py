@@ -1021,6 +1021,7 @@ async def reconcile_orphans(
     storage: Storage,
     orphan_grace_seconds: int,
     tmp_grace_seconds: int,
+    batch_size: int = 20,
 ) -> dict[str, int]:
     now_ts = time.time()
     originals = await asyncio.to_thread(storage.scan_original_keys)
@@ -1031,43 +1032,50 @@ async def reconcile_orphans(
     cutoff_temps = now_ts - tmp_grace_seconds
     candidates_originals = [key for key, mtime in originals if mtime <= cutoff_originals]
     candidates_temps = [key for key, mtime in temps if mtime <= cutoff_temps]
-    async with sessionmaker() as session, session.begin():
-        for key in candidates_temps:
-            await session.execute(
-                text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-                {"key": key},
-            )
-            if await asyncio.to_thread(storage.delete_temp_for_key, key):
-                removed_temps += 1
-        for key in candidates_originals:
-            await session.execute(
-                text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-                {"key": key},
-            )
-            referenced = bool(
-                (
-                    await session.execute(
-                        text(
-                            "SELECT EXISTS (SELECT 1 FROM source_versions "
-                            "WHERE original_key = :key) OR EXISTS (SELECT 1 FROM ingestion_jobs "
-                            "WHERE original_key = :key) OR EXISTS (SELECT 1 FROM storage_cleanup "
-                            "WHERE object_key = :key)"
-                        ),
-                        {"key": key},
-                    )
-                ).scalar_one()
-            )
-            if referenced:
-                continue
-            await _enqueue_cleanup(
-                session,
-                key,
-                "orphan_reconcile",
-                None,
-                None,
-                _now(),
-            )
-            enqueued += 1
+    for start in range(0, len(candidates_temps), batch_size):
+        chunk = candidates_temps[start : start + batch_size]
+        async with sessionmaker() as session, session.begin():
+            for key in chunk:
+                await session.execute(
+                    text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+                    {"key": key},
+                )
+                if await asyncio.to_thread(storage.delete_temp_for_key, key):
+                    removed_temps += 1
+    for start in range(0, len(candidates_originals), batch_size):
+        chunk = candidates_originals[start : start + batch_size]
+        async with sessionmaker() as session, session.begin():
+            for key in chunk:
+                await session.execute(
+                    text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+                    {"key": key},
+                )
+                referenced = bool(
+                    (
+                        await session.execute(
+                            text(
+                                "SELECT EXISTS (SELECT 1 FROM source_versions "
+                                "WHERE original_key = :key) OR EXISTS "
+                                "(SELECT 1 FROM ingestion_jobs "
+                                "WHERE original_key = :key) OR EXISTS "
+                                "(SELECT 1 FROM storage_cleanup "
+                                "WHERE object_key = :key)"
+                            ),
+                            {"key": key},
+                        )
+                    ).scalar_one()
+                )
+                if referenced:
+                    continue
+                await _enqueue_cleanup(
+                    session,
+                    key,
+                    "orphan_reconcile",
+                    None,
+                    None,
+                    _now(),
+                )
+                enqueued += 1
     if enqueued or removed_temps:
         _log_event(
             "worker_reconcile",

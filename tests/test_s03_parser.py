@@ -111,6 +111,51 @@ def test_parse_pdf_limits_and_encrypted() -> None:
     assert oversized.value.code == "file_too_large"
 
 
+def test_parse_pdf_total_length_includes_page_separators() -> None:
+    data = build_pdf(["a" * 150_000, "b" * 150_000])
+    with pytest.raises(ParsingError) as too_long:
+        parse_input("pdf", data)
+    assert too_long.value.code == "content_too_long"
+
+
+def test_storage_scan_skips_files_vanishing_during_stat(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    storage = Storage(tmp_path / "root")
+    kept_key, _, _ = storage.write_original(b"kept file")
+    vanished_key, _, _ = storage.write_original(b"vanished file")
+    storage.ensure_dirs()
+    kept_temp_key = "originals/" + ("b" * 32)
+    vanished_temp_key = "originals/" + ("c" * 32)
+    kept_temp = storage.temp_path_for(kept_temp_key)
+    kept_temp.write_bytes(b"temp kept")
+    vanished_temp = storage.temp_path_for(vanished_temp_key)
+    vanished_temp.write_bytes(b"temp vanished")
+    vanishing_names = {vanished_key.split("/", 1)[1], vanished_temp.name}
+    original_is_file = Path.is_file
+    original_stat = Path.stat
+
+    def fake_is_file(self: Path) -> bool:
+        if self.name in vanishing_names:
+            return True
+        return original_is_file(self)
+
+    def fake_stat(self: Path, *args: object, **kwargs: object) -> object:
+        if self.name in vanishing_names:
+            raise FileNotFoundError(str(self))
+        return original_stat(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "is_file", fake_is_file)
+    monkeypatch.setattr(Path, "stat", fake_stat)
+    originals = dict(storage.scan_original_keys())
+    temps = dict(storage.scan_temp_files())
+    assert kept_key in originals
+    assert vanished_key not in originals
+    assert kept_temp_key in temps
+    assert vanished_temp_key not in temps
+
+
 def test_page_map_validator_rejects_bad_maps() -> None:
     text = "abcdef"
     good = {

@@ -260,6 +260,8 @@ def _parse_pdf_bytes(data: bytes) -> ParsedDocument:
             cursor += 2
         page_entries.append({"page": page_number, "char_start": start, "char_end": cursor})
     normalized_pdf = "".join(parts)
+    if len(normalized_pdf) > MAX_NORMALIZED_CONTENT_CHARS:
+        raise ParsingError("content_too_long", page_count=page_count)
     page_map = {
         "schema": "scout-page-map-v1",
         "page_count": page_count,

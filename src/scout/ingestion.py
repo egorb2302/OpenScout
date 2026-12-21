@@ -9,6 +9,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import select, text
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -142,7 +143,7 @@ def validate_metadata_raw(value: Any) -> dict[str, Any]:
             return {}
         try:
             parsed = json.loads(value)
-        except json.JSONDecodeError as exc:
+        except (json.JSONDecodeError, RecursionError, ValueError) as exc:
             raise validation_error("body.metadata", "json_invalid", "Invalid value") from exc
     try:
         return validate_metadata_value(parsed)
@@ -791,6 +792,7 @@ async def latest_jobs_for_sources(
         (
             await session.execute(
                 select(IngestionJob)
+                .ext(distinct_on(IngestionJob.source_id))
                 .where(
                     IngestionJob.workspace_id == workspace_id,
                     IngestionJob.owner_id == owner_id,
@@ -807,10 +809,7 @@ async def latest_jobs_for_sources(
         .scalars()
         .all()
     )
-    latest: dict[UUID, IngestionJob] = {}
-    for job in rows:
-        latest.setdefault(job.source_id, job)
-    return latest
+    return {job.source_id: job for job in rows}
 
 
 async def latest_job_for_source(

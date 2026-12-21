@@ -121,8 +121,11 @@ class Storage:
             return []
         found: list[tuple[str, float]] = []
         for entry in directory.iterdir():
-            if entry.is_file() and OBJECT_ID_PATTERN.fullmatch(entry.name):
-                found.append((f"originals/{entry.name}", entry.stat().st_mtime))
+            try:
+                if entry.is_file() and OBJECT_ID_PATTERN.fullmatch(entry.name):
+                    found.append((f"originals/{entry.name}", entry.stat().st_mtime))
+            except FileNotFoundError:
+                continue
         return sorted(found)
 
     def scan_temp_files(self) -> list[tuple[str, float]]:
@@ -131,11 +134,14 @@ class Storage:
             return []
         found: list[tuple[str, float]] = []
         for entry in directory.iterdir():
-            if not entry.is_file() or not entry.name.endswith(".part"):
+            try:
+                if not entry.is_file() or not entry.name.endswith(".part"):
+                    continue
+                object_id = entry.name[: -len(".part")]
+                if OBJECT_ID_PATTERN.fullmatch(object_id):
+                    found.append((f"originals/{object_id}", entry.stat().st_mtime))
+            except FileNotFoundError:
                 continue
-            object_id = entry.name[: -len(".part")]
-            if OBJECT_ID_PATTERN.fullmatch(object_id):
-                found.append((f"originals/{object_id}", entry.stat().st_mtime))
         return sorted(found)
 
 

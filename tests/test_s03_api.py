@@ -1,6 +1,8 @@
 import asyncio
 import json
-from uuid import uuid4
+from uuid import UUID, uuid4
+
+from sqlalchemy import event, text
 
 from scout.limits import (
     MAX_UPLOAD_FILE_BYTES,
@@ -474,6 +476,129 @@ async def test_same_normalized_text_with_different_page_maps_shares_content(
             )
             == 1
         )
+
+
+async def test_source_list_latest_job_uses_single_latest_row(
+    test_url: str,
+    tmp_path,
+) -> None:
+    main_url = "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout"
+    app = app_for(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Latest job")
+        space_id = space["id"]
+        source = await import_source(client, space_id, title="Multi revision", content=TEXT_A)
+        first = await upload_version_file(
+            client,
+            space_id,
+            source["id"],
+            filename="second.txt",
+            data=b"Revision two text",
+            idempotency_key="latest-job-v2",
+            title="Revision two",
+        )
+        second = await upload_version_file(
+            client,
+            space_id,
+            source["id"],
+            filename="third.txt",
+            data=b"Revision three text",
+            idempotency_key="latest-job-v3",
+            title="Revision three",
+        )
+        assert first.status_code == 202, first.text
+        assert second.status_code == 202, second.text
+        first_job_id = first.json()["job_id"]
+        second_job_id = second.json()["job_id"]
+        async with app.state.sessionmaker() as session, session.begin():
+            await session.execute(
+                text(
+                    "UPDATE ingestion_jobs SET created_at = created_at - interval '1 hour' "
+                    "WHERE id = :id"
+                ),
+                {"id": UUID(first_job_id)},
+            )
+        statements: list[str] = []
+
+        def capture_statement(
+            conn: object,
+            cursor: object,
+            statement: str,
+            parameters: object,
+            context: object,
+            executemany: bool,
+        ) -> None:
+            statements.append(statement)
+
+        event.listen(app.state.engine.sync_engine, "before_cursor_execute", capture_statement)
+        try:
+            listed = await client.get(f"/api/v1/spaces/{space_id}/sources")
+        finally:
+            event.remove(app.state.engine.sync_engine, "before_cursor_execute", capture_statement)
+        assert listed.status_code == 200
+        items = listed.json()["items"]
+        assert len(items) == 1
+        assert items[0]["latest_job"]["job_id"] == second_job_id
+        assert items[0]["latest_job"]["stage"] == "queued"
+        assert any("DISTINCT ON" in statement for statement in statements)
+        detail = await client.get(f"/api/v1/spaces/{space_id}/sources/{source['id']}")
+        assert detail.json()["latest_job"]["job_id"] == second_job_id
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                f"SELECT count(*) FROM ingestion_jobs WHERE source_id = '{source['id']}'",
+            )
+            == 2
+        )
+    await app.state.engine.dispose()
+
+
+async def test_deep_json_and_multipart_metadata_return_validation_error(
+    test_url: str,
+    tmp_path,
+) -> None:
+    app = app_for(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Deep JSON")
+        space_id = space["id"]
+        url = f"/api/v1/spaces/{space_id}/sources"
+        deep_array = b"[" * 20_000 + b"]" * 20_000
+        deep_json = await client.post(
+            url,
+            content=deep_array,
+            headers={"Content-Type": "application/json", "Idempotency-Key": "deep-array"},
+        )
+        assert deep_json.status_code == 422
+        assert deep_json.json()["code"] == "validation_error"
+        deep_metadata = (
+            b'{"kind":"vacancy","title":"Deep","content":"Text","metadata":'
+            + b'{"a":' * 20_000
+            + b"1"
+            + b"}" * 20_000
+            + b"}"
+        )
+        deep_body = await client.post(
+            url,
+            content=deep_metadata,
+            headers={"Content-Type": "application/json", "Idempotency-Key": "deep-metadata"},
+        )
+        assert deep_body.status_code == 422
+        assert deep_body.json()["code"] == "validation_error"
+        deep_multipart_metadata = '{"a":' * 20_000 + "1" + "}" * 20_000
+        multipart = await upload_source_file(
+            client,
+            space_id,
+            filename="doc.txt",
+            data=b"Upload text",
+            title="Deep multipart",
+            idempotency_key="deep-multipart",
+            metadata=deep_multipart_metadata,
+        )
+        assert multipart.status_code == 422
+        assert multipart.json()["code"] == "validation_error"
+        assert "Deep multipart" not in multipart.text
+    await app.state.engine.dispose()
 
 
 async def test_demo_workspace_refused_for_jobs_and_retry_and_get(
