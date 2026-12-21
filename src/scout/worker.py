@@ -112,17 +112,20 @@ async def _run_parse_child(
     timeout_seconds: float,
     cancel_event: asyncio.Event,
 ) -> tuple[str, ParsedDocument | ParsingError | None]:
-    process = await asyncio.create_subprocess_exec(
-        sys.executable,
-        "-m",
-        "scout.parse_child",
-        str(path),
-        file_format,
-        stdin=asyncio.subprocess.DEVNULL,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL,
-        env=_child_env(),
-    )
+    try:
+        process = await asyncio.create_subprocess_exec(
+            sys.executable,
+            "-m",
+            "scout.parse_child",
+            str(path),
+            file_format,
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+            env=_child_env(),
+        )
+    except OSError:
+        return ("error", ParsingError("internal_error"))
     reader_task = asyncio.create_task(_read_bounded(process.stdout, MAX_PARSE_OUTPUT_BYTES))
     cancel_task = asyncio.create_task(cancel_event.wait())
     try:

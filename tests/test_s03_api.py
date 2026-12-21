@@ -331,6 +331,31 @@ async def test_truncated_multipart_missing_closing_boundary_rejected(
         assert response.status_code == 422
         assert response.json()["code"] == "validation_error"
         assert "Hello file" not in response.text
+        fake_boundary_body = (
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="kind"\r\n\r\n'
+            "vacancy\r\n"
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="title"\r\n\r\n'
+            "Fake delimiter\r\n"
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="file"; filename="doc.txt"\r\n'
+            "Content-Type: text/plain\r\n\r\n"
+            f"Hello file\n--{boundary}--\n"
+            f"\r\n--{boundary}\r\n"
+            'Content-Disposition: form-data; name="metadata"\r\n\r\n'
+            '{"partial": true'
+        ).encode()
+        fake_boundary_response = await client.post(
+            f"/api/v1/spaces/{space['id']}/sources",
+            content=fake_boundary_body,
+            headers={
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+                "Idempotency-Key": "fake-lf-boundary",
+            },
+        )
+        assert fake_boundary_response.status_code == 422
+        assert fake_boundary_response.json()["code"] == "validation_error"
         assert (
             fetch_test_scalar(
                 test_url,

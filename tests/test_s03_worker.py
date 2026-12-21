@@ -948,6 +948,68 @@ async def test_parse_internal_error_is_retryable_and_retry_publishes(
         assert detail["current_content"] == "Retry after controlled parse read error"
 
 
+async def test_parse_launch_error_is_retryable_and_next_job_publishes(
+    test_url: str,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    storage_dir = tmp_path / "storage"
+    app = app_for(test_url, OWNER_A, storage_dir=storage_dir)
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Parse launch error")
+        first = await upload_source_file(
+            client,
+            space["id"],
+            filename="first.txt",
+            data=b"First job child launch fails",
+            title="Launch fails",
+            idempotency_key="launch-error-first",
+        )
+        second = await upload_source_file(
+            client,
+            space["id"],
+            filename="second.txt",
+            data=b"Second job child launches",
+            title="Launch succeeds",
+            idempotency_key="launch-error-second",
+        )
+        assert first.status_code == 202, first.text
+        assert second.status_code == 202, second.text
+        first_job_id = first.json()["job_id"]
+        second_job_id = second.json()["job_id"]
+        async with app.state.sessionmaker() as session, session.begin():
+            await session.execute(
+                text(
+                    "UPDATE ingestion_jobs SET created_at = created_at - interval '1 hour' "
+                    "WHERE id = :id"
+                ),
+                {"id": UUID(first_job_id)},
+            )
+        original_exec = asyncio.create_subprocess_exec
+        calls = {"count": 0}
+
+        async def flaky_exec(*args, **kwargs):
+            calls["count"] += 1
+            if calls["count"] == 1:
+                raise OSError("simulated spawn failure")
+            return await original_exec(*args, **kwargs)
+
+        monkeypatch.setattr(asyncio, "create_subprocess_exec", flaky_exec)
+        outcomes = await run_worker_steps(app)
+        assert outcomes == ["failed", "ready"]
+        failed = (await client.get(f"/api/v1/jobs/{first_job_id}")).json()
+        assert failed["stage"] == "failed"
+        assert failed["error_code"] == "internal_error"
+        assert failed["retryable"] is True
+        ready = (await client.get(f"/api/v1/jobs/{second_job_id}")).json()
+        assert ready["stage"] == "ready"
+        assert calls["count"] == 2
+        detail = (
+            await client.get(f"/api/v1/spaces/{space['id']}/sources/{second.json()['source_id']}")
+        ).json()
+        assert detail["current_content"] == "Second job child launches"
+
+
 async def test_original_read_os_error_fails_job_without_crashing_queue(
     test_url: str,
     tmp_path,
