@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import os
 import time
 from uuid import UUID
@@ -19,6 +20,7 @@ from scout.worker import (
     process_next_job,
     reap_exhausted_jobs,
     reconcile_orphans,
+    run_worker_once,
 )
 from tests.s02_support import (
     OWNER_A,
@@ -32,6 +34,7 @@ from tests.s02_support import (
 from tests.s03_support import (
     build_corrupt_xform_pdf,
     build_pdf,
+    job_row,
     run_worker_steps,
     upload_source_file,
     upload_version_file,
@@ -688,7 +691,7 @@ async def test_orphan_and_tmp_reconciliation_with_advisory_lock(
         60,
         60,
     )
-    assert result == {"enqueued": 1, "removed_temps": 1}
+    assert result == {"enqueued": 1, "removed_temps": 1, "failed_temps": 0}
     assert not temp_path.exists()
     assert storage.path_for(key).exists()
     cleanup = await cleanup_due_files(app.state.sessionmaker, storage)
@@ -739,6 +742,15 @@ async def test_orphan_reconciliation_processes_large_corpus_in_batches(
         temp_path.write_bytes(b"stale temp batch")
         os.utime(temp_path, (old_time, old_time))
         temp_paths.append(temp_path)
+    async with app.state.sessionmaker() as session, session.begin():
+        await session.execute(
+            text(
+                "INSERT INTO storage_cleanup (object_key, reason, attempt_count, "
+                "next_attempt_at, created_at) VALUES (:key, 'preexisting', 0, "
+                "clock_timestamp(), clock_timestamp())"
+            ),
+            {"key": original_keys[0]},
+        )
     result = await reconcile_orphans(
         app.state.sessionmaker,
         storage,
@@ -746,7 +758,7 @@ async def test_orphan_reconciliation_processes_large_corpus_in_batches(
         tmp_grace_seconds=60,
         batch_size=7,
     )
-    assert result == {"enqueued": 55, "removed_temps": 45}
+    assert result == {"enqueued": 54, "removed_temps": 45, "failed_temps": 0}
     assert all(not temp_path.exists() for temp_path in temp_paths)
     assert all(storage.path_for(key).exists() for key in original_keys)
     assert (
@@ -755,9 +767,219 @@ async def test_orphan_reconciliation_processes_large_corpus_in_batches(
             MAIN_URL,
             "SELECT count(*) FROM storage_cleanup WHERE reason = 'orphan_reconcile'",
         )
-        == 55
+        == 54
     )
+    assert fetch_test_scalar(test_url, MAIN_URL, "SELECT count(*) FROM storage_cleanup") == 55
     await app.state.engine.dispose()
+
+
+async def test_reconcile_orphans_isolates_tmp_delete_errors_with_retry(
+    test_url: str,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    storage_dir = tmp_path / "storage"
+    app = app_for(test_url, OWNER_A, storage_dir=storage_dir)
+    storage = Storage(storage_dir)
+    storage.ensure_dirs()
+    old_time = time.time() - 7200
+    failing_key = "originals/" + ("d" * 32)
+    good_key = "originals/" + ("e" * 32)
+    failing_temp = storage.temp_path_for(failing_key)
+    failing_temp.write_bytes(b"stuck temp")
+    os.utime(failing_temp, (old_time, old_time))
+    good_temp = storage.temp_path_for(good_key)
+    good_temp.write_bytes(b"removable temp")
+    os.utime(good_temp, (old_time, old_time))
+    original_delete = Storage.delete_temp_for_key
+    calls = {"failing": 0}
+
+    def flaky_delete(self, key):
+        if key == failing_key:
+            calls["failing"] += 1
+            raise PermissionError(key)
+        return original_delete(self, key)
+
+    monkeypatch.setattr(Storage, "delete_temp_for_key", flaky_delete)
+    result = await reconcile_orphans(app.state.sessionmaker, storage, 60, 60)
+    assert result == {"enqueued": 0, "removed_temps": 1, "failed_temps": 1}
+    assert calls["failing"] == 2
+    assert failing_temp.exists()
+    assert not good_temp.exists()
+    await app.state.engine.dispose()
+
+
+async def test_worker_once_processes_job_when_tmp_delete_denied(
+    test_url: str,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    storage_dir = tmp_path / "storage"
+    app = app_for(test_url, OWNER_A, storage_dir=storage_dir)
+    storage = Storage(storage_dir)
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Tmp permission")
+        uploaded = await upload_source_file(
+            client,
+            space["id"],
+            filename="doc.txt",
+            data=b"Queue survives temp cleanup failure",
+            title="Temp permission job",
+            idempotency_key="tmp-permission-job",
+        )
+        assert uploaded.status_code == 202, uploaded.text
+        job_id = uploaded.json()["job_id"]
+        storage.ensure_dirs()
+        old_time = time.time() - 7200
+        stuck_key = "originals/" + ("f" * 32)
+        stuck_temp = storage.temp_path_for(stuck_key)
+        stuck_temp.write_bytes(b"denied temp")
+        os.utime(stuck_temp, (old_time, old_time))
+        original_delete = Storage.delete_temp_for_key
+
+        def denied_delete(self, key):
+            if key == stuck_key:
+                raise PermissionError(key)
+            return original_delete(self, key)
+
+        monkeypatch.setattr(Storage, "delete_temp_for_key", denied_delete)
+        processed = await run_worker_once(app.state.settings)
+        assert processed is True
+        assert stuck_temp.exists()
+        job = (await client.get(f"/api/v1/jobs/{job_id}")).json()
+        assert job["stage"] == "ready"
+        assert job["error_code"] is None
+
+
+async def test_original_read_os_error_fails_job_without_crashing_queue(
+    test_url: str,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    storage_dir = tmp_path / "storage"
+    app = app_for(
+        test_url,
+        OWNER_A,
+        storage_dir=storage_dir,
+        job_max_attempts=1,
+    )
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Original read error")
+        first = await upload_source_file(
+            client,
+            space["id"],
+            filename="first.txt",
+            data=b"First original cannot be read",
+            title="Unreadable original",
+            idempotency_key="read-error-first",
+        )
+        second = await upload_source_file(
+            client,
+            space["id"],
+            filename="second.txt",
+            data=b"Second original is readable",
+            title="Readable original",
+            idempotency_key="read-error-second",
+        )
+        assert first.status_code == 202, first.text
+        assert second.status_code == 202, second.text
+        first_job_id = first.json()["job_id"]
+        second_job_id = second.json()["job_id"]
+        async with app.state.sessionmaker() as session, session.begin():
+            await session.execute(
+                text(
+                    "UPDATE ingestion_jobs SET created_at = created_at - interval '1 hour' "
+                    "WHERE id = :id"
+                ),
+                {"id": UUID(first_job_id)},
+            )
+        first_job = await job_row(app, first_job_id)
+        assert first_job is not None and first_job.original_key is not None
+        failing_key = first_job.original_key
+        original_matches = Storage.original_matches
+
+        def failing_matches(self, key, expected_sha256, expected_size):
+            if key == failing_key:
+                raise PermissionError(key)
+            return original_matches(self, key, expected_sha256, expected_size)
+
+        monkeypatch.setattr(Storage, "original_matches", failing_matches)
+        outcomes = await run_worker_steps(app)
+        assert outcomes == ["failed", "ready"]
+        first_payload = (await client.get(f"/api/v1/jobs/{first_job_id}")).json()
+        assert first_payload["stage"] == "failed"
+        assert first_payload["error_code"] == "internal_error"
+        assert first_payload["retryable"] is False
+        second_payload = (await client.get(f"/api/v1/jobs/{second_job_id}")).json()
+        assert second_payload["stage"] == "ready"
+        second_detail = (
+            await client.get(f"/api/v1/spaces/{space['id']}/sources/{second.json()['source_id']}")
+        ).json()
+        assert second_detail["current_version_id"] is not None
+        assert second_detail["current_content"] == "Second original is readable"
+
+
+async def test_forged_checkpoint_page_map_is_rejected_and_reparsed(
+    test_url: str,
+    tmp_path,
+) -> None:
+    storage_dir = tmp_path / "storage"
+    app = app_for(test_url, OWNER_A, storage_dir=storage_dir)
+    data = b"Single page text"
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Forged checkpoint")
+        uploaded = await upload_source_file(
+            client,
+            space["id"],
+            filename="doc.txt",
+            data=data,
+            title="Forged checkpoint job",
+            idempotency_key="forged-checkpoint",
+        )
+        assert uploaded.status_code == 202, uploaded.text
+        job_id = uploaded.json()["job_id"]
+        source_id = uploaded.json()["source_id"]
+        parsed = parse_input("txt", data)
+        split = len(parsed.normalized_text) // 2
+        forged_map = {
+            "schema": "scout-page-map-v1",
+            "page_count": 2,
+            "pages": [
+                {"page": 1, "char_start": 0, "char_end": split},
+                {
+                    "page": 2,
+                    "char_start": split,
+                    "char_end": len(parsed.normalized_text),
+                },
+            ],
+        }
+        async with app.state.sessionmaker() as session, session.begin():
+            job = await session.get(IngestionJob, UUID(job_id))
+            assert job is not None and job.original_sha256 is not None
+            job.checkpoint = {
+                "schema": "scout-checkpoint-v1",
+                "parsed": {
+                    "parser_rev": parsed.parser_rev,
+                    "original_sha256": job.original_sha256,
+                    "content_hash": hashlib.sha256(
+                        parsed.normalized_text.encode("utf-8")
+                    ).hexdigest(),
+                    "normalized_text": parsed.normalized_text,
+                    "page_map": forged_map,
+                    "page_count": 2,
+                },
+            }
+        outcomes = await run_worker_steps(app)
+        assert outcomes == ["ready"]
+        job_payload = (await client.get(f"/api/v1/jobs/{job_id}")).json()
+        assert job_payload["stage"] == "ready"
+        assert job_payload["page_count"] == 1
+        detail = (await client.get(f"/api/v1/spaces/{space['id']}/sources/{source_id}")).json()
+        version = detail["current_version"]
+        assert version["page_count"] == 1
+        assert version["page_map"]["page_count"] == 1
+        assert len(version["page_map"]["pages"]) == 1
+        assert detail["current_content"] == parsed.normalized_text
 
 
 async def test_undefined_commit_verification_and_terminal_cleaned_job(

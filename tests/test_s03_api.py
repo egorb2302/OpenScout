@@ -255,6 +255,47 @@ async def test_upload_validation_limits_and_private_filename(
         assert "SENTINEL_FIELD" not in many_extra_response.text
 
 
+async def test_multipart_part_limit_violations_return_validation_error(
+    test_url: str,
+    tmp_path,
+) -> None:
+    app = app_for(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Multipart limits")
+        space_id = space["id"]
+        too_many_files = await client.post(
+            f"/api/v1/spaces/{space_id}/sources",
+            data={"kind": "vacancy", "title": "Too many files"},
+            files=[
+                ("file", ("one.txt", b"one", "text/plain")),
+                ("extra1", ("two.txt", b"two", "text/plain")),
+                ("extra2", ("three.txt", b"three", "text/plain")),
+            ],
+            headers={"Idempotency-Key": "too-many-files"},
+        )
+        assert too_many_files.status_code == 422
+        assert too_many_files.json()["code"] == "validation_error"
+        fields = {"kind": "vacancy", "title": "Too many fields"}
+        fields.update({f"extra{index}": "x" for index in range(10)})
+        too_many_fields = await client.post(
+            f"/api/v1/spaces/{space_id}/sources",
+            data=fields,
+            files={"file": ("doc.txt", b"text", "text/plain")},
+            headers={"Idempotency-Key": "too-many-fields"},
+        )
+        assert too_many_fields.status_code == 422
+        assert too_many_fields.json()["code"] == "validation_error"
+        assert (
+            fetch_test_scalar(
+                test_url,
+                "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout",
+                "SELECT count(*) FROM ingestion_jobs",
+            )
+            == 0
+        )
+    await app.state.engine.dispose()
+
+
 async def test_version_upload_keeps_previous_until_ready_and_snapshots_title(
     test_url: str,
     tmp_path,

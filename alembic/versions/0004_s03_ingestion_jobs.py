@@ -162,6 +162,12 @@ def _create_ingestion_jobs() -> None:
         ["workspace_id", "source_id", "created_at"],
     )
     op.create_index("ix_ingestion_jobs_owner", "ingestion_jobs", ["owner_id"])
+    op.create_index(
+        "ix_ingestion_jobs_original_key",
+        "ingestion_jobs",
+        ["original_key"],
+        postgresql_where=sa.text("original_key IS NOT NULL"),
+    )
 
 
 def _create_storage_cleanup() -> None:
@@ -204,6 +210,12 @@ def _add_source_version_columns() -> None:
         sa.Column("page_count", sa.Integer(), nullable=False, server_default=sa.text("0")),
     )
     op.add_column("source_versions", sa.Column("original_key", sa.Text(), nullable=True))
+    op.create_index(
+        "ix_source_versions_original_key",
+        "source_versions",
+        ["original_key"],
+        postgresql_where=sa.text("original_key IS NOT NULL"),
+    )
     op.create_check_constraint(
         "ck_source_versions_page_map_object",
         "source_versions",
@@ -243,11 +255,13 @@ def downgrade() -> None:
         )
     op.drop_constraint("ck_source_versions_page_map_object", "source_versions", type_="check")
     op.drop_constraint("ck_source_versions_page_count", "source_versions", type_="check")
+    op.drop_index("ix_source_versions_original_key", table_name="source_versions")
     op.drop_column("source_versions", "original_key")
     op.drop_column("source_versions", "page_count")
     op.drop_column("source_versions", "page_map")
     op.drop_index("ix_storage_cleanup_due", table_name="storage_cleanup")
     op.drop_table("storage_cleanup")
+    op.drop_index("ix_ingestion_jobs_original_key", table_name="ingestion_jobs")
     op.drop_index("ix_ingestion_jobs_owner", table_name="ingestion_jobs")
     op.drop_index("ix_ingestion_jobs_source", table_name="ingestion_jobs")
     op.drop_index("ix_ingestion_jobs_claim", table_name="ingestion_jobs")

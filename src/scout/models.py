@@ -160,6 +160,11 @@ class SourceVersion(Base):
         CheckConstraint("page_count >= 0", name="ck_source_versions_page_count"),
         Index("ix_source_versions_workspace_source", "workspace_id", "source_id"),
         Index("ix_source_versions_workspace_content", "workspace_id", "content_hash"),
+        Index(
+            "ix_source_versions_original_key",
+            "original_key",
+            postgresql_where=text("original_key IS NOT NULL"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
@@ -287,6 +292,11 @@ class IngestionJob(Base):
         Index("ix_ingestion_jobs_claim", "stage", "lease_until", "created_at", "id"),
         Index("ix_ingestion_jobs_source", "workspace_id", "source_id", "created_at"),
         Index("ix_ingestion_jobs_owner", "owner_id"),
+        Index(
+            "ix_ingestion_jobs_original_key",
+            "original_key",
+            postgresql_where=text("original_key IS NOT NULL"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)

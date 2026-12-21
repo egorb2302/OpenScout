@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select, text
+from sqlalchemy import ARRAY, Text, bindparam, func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -35,7 +35,7 @@ from scout.parsing import (
     parsed_from_checkpoint,
     parsed_to_checkpoint,
 )
-from scout.storage import Storage
+from scout.storage import Storage, StorageError
 from scout.workspaces_service import (
     _lock_source_in_workspace,
     _now,
@@ -46,6 +46,8 @@ from scout.workspaces_service import (
 logger = logging.getLogger("scout.worker")
 
 ParseRunner = Callable[[IngestionJob, Path], Awaitable[ParsedDocument]]
+TMP_DELETE_ATTEMPTS = 2
+TMP_DELETE_RETRY_DELAY_SECONDS = 0.1
 
 
 @dataclass(frozen=True, slots=True)
@@ -800,12 +802,24 @@ async def process_claimed_job(
             duration_ms=round((time.perf_counter() - started) * 1000, 3),
         )
         return outcome
-    state = await asyncio.to_thread(
-        storage.original_matches,
-        original_key,
-        original_sha256,
-        original_size,
-    )
+    try:
+        state = await asyncio.to_thread(
+            storage.original_matches,
+            original_key,
+            original_sha256,
+            original_size,
+        )
+    except (OSError, StorageError):
+        outcome = await _fail_claimed_job(sessionmaker, claimed, "internal_error")
+        _log_event(
+            "worker_job",
+            job_id=str(claimed.job_id),
+            attempt=claimed.attempt,
+            stage=outcome,
+            error_code="internal_error",
+            duration_ms=round((time.perf_counter() - started) * 1000, 3),
+        )
+        return outcome
     if state != "ok":
         code = "original_missing" if state == "missing" else "original_corrupt"
         outcome = await _fail_claimed_job(sessionmaker, claimed, code)
@@ -1016,6 +1030,18 @@ async def cleanup_due_files(
     return {"deleted": deleted, "skipped": skipped, "failed": failed}
 
 
+async def _delete_stale_temp(storage: Storage, key: str) -> bool:
+    for attempt in range(TMP_DELETE_ATTEMPTS):
+        try:
+            return await asyncio.to_thread(storage.delete_temp_for_key, key)
+        except (OSError, StorageError) as exc:
+            if attempt + 1 >= TMP_DELETE_ATTEMPTS:
+                _log_event("worker_tmp_cleanup_failed", error_type=type(exc).__name__)
+                return False
+            await asyncio.sleep(TMP_DELETE_RETRY_DELAY_SECONDS)
+    return False
+
+
 async def reconcile_orphans(
     sessionmaker: async_sessionmaker[AsyncSession],
     storage: Storage,
@@ -1028,6 +1054,7 @@ async def reconcile_orphans(
     temps = await asyncio.to_thread(storage.scan_temp_files)
     enqueued = 0
     removed_temps = 0
+    failed_temps = 0
     cutoff_originals = now_ts - orphan_grace_seconds
     cutoff_temps = now_ts - tmp_grace_seconds
     candidates_originals = [key for key, mtime in originals if mtime <= cutoff_originals]
@@ -1040,8 +1067,10 @@ async def reconcile_orphans(
                     text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
                     {"key": key},
                 )
-                if await asyncio.to_thread(storage.delete_temp_for_key, key):
+                if await _delete_stale_temp(storage, key):
                     removed_temps += 1
+                else:
+                    failed_temps += 1
     for start in range(0, len(candidates_originals), batch_size):
         chunk = candidates_originals[start : start + batch_size]
         async with sessionmaker() as session, session.begin():
@@ -1050,22 +1079,23 @@ async def reconcile_orphans(
                     text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
                     {"key": key},
                 )
-                referenced = bool(
-                    (
-                        await session.execute(
-                            text(
-                                "SELECT EXISTS (SELECT 1 FROM source_versions "
-                                "WHERE original_key = :key) OR EXISTS "
-                                "(SELECT 1 FROM ingestion_jobs "
-                                "WHERE original_key = :key) OR EXISTS "
-                                "(SELECT 1 FROM storage_cleanup "
-                                "WHERE object_key = :key)"
-                            ),
-                            {"key": key},
-                        )
-                    ).scalar_one()
+            reference_rows = await session.execute(
+                text(
+                    "SELECT original_key FROM source_versions "
+                    "WHERE original_key = ANY(:sv_keys) "
+                    "UNION SELECT original_key FROM ingestion_jobs "
+                    "WHERE original_key = ANY(:job_keys) "
+                    "UNION SELECT object_key FROM storage_cleanup "
+                    "WHERE object_key = ANY(:cleanup_keys)"
+                ).bindparams(
+                    bindparam("sv_keys", chunk, type_=ARRAY(Text)),
+                    bindparam("job_keys", chunk, type_=ARRAY(Text)),
+                    bindparam("cleanup_keys", chunk, type_=ARRAY(Text)),
                 )
-                if referenced:
+            )
+            referenced = set(reference_rows.scalars().all())
+            for key in chunk:
+                if key in referenced:
                     continue
                 await _enqueue_cleanup(
                     session,
@@ -1076,13 +1106,18 @@ async def reconcile_orphans(
                     _now(),
                 )
                 enqueued += 1
-    if enqueued or removed_temps:
+    if enqueued or removed_temps or failed_temps:
         _log_event(
             "worker_reconcile",
             enqueued=enqueued,
             removed_temps=removed_temps,
+            failed_temps=failed_temps,
         )
-    return {"enqueued": enqueued, "removed_temps": removed_temps}
+    return {
+        "enqueued": enqueued,
+        "removed_temps": removed_temps,
+        "failed_temps": failed_temps,
+    }
 
 
 async def process_next_job(

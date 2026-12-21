@@ -209,6 +209,85 @@ def test_checkpoint_roundtrip_and_invalid_rejection() -> None:
     assert parsed_from_checkpoint(broken, "pdf", sha) is None
 
 
+def test_checkpoint_rejects_format_page_limit_violations() -> None:
+    text = "abcdef"
+    content_hash = hashlib.sha256(text.encode()).hexdigest()
+    original_sha = "a" * 64
+    pdf_pages = [{"page": page, "char_start": 0, "char_end": 0} for page in range(1, 101)] + [
+        {"page": 101, "char_start": 0, "char_end": len(text)}
+    ]
+    pdf_checkpoint = {
+        "schema": "scout-checkpoint-v1",
+        "parsed": {
+            "parser_rev": "pdf-v1",
+            "original_sha256": original_sha,
+            "content_hash": content_hash,
+            "normalized_text": text,
+            "page_map": {
+                "schema": "scout-page-map-v1",
+                "page_count": 101,
+                "pages": pdf_pages,
+            },
+            "page_count": 101,
+        },
+    }
+    assert parsed_from_checkpoint(pdf_checkpoint, "pdf", original_sha) is None
+    valid_pdf_pages = [{"page": page, "char_start": 0, "char_end": 0} for page in range(1, 100)] + [
+        {"page": 100, "char_start": 0, "char_end": len(text)}
+    ]
+    valid_pdf_checkpoint = {
+        "schema": "scout-checkpoint-v1",
+        "parsed": {
+            "parser_rev": "pdf-v1",
+            "original_sha256": original_sha,
+            "content_hash": content_hash,
+            "normalized_text": text,
+            "page_map": {
+                "schema": "scout-page-map-v1",
+                "page_count": 100,
+                "pages": valid_pdf_pages,
+            },
+            "page_count": 100,
+        },
+    }
+    assert parsed_from_checkpoint(valid_pdf_checkpoint, "pdf", original_sha) is not None
+    txt_checkpoint = {
+        "schema": "scout-checkpoint-v1",
+        "parsed": {
+            "parser_rev": "txt-v1",
+            "original_sha256": original_sha,
+            "content_hash": content_hash,
+            "normalized_text": text,
+            "page_map": {
+                "schema": "scout-page-map-v1",
+                "page_count": 2,
+                "pages": [
+                    {"page": 1, "char_start": 0, "char_end": 3},
+                    {"page": 2, "char_start": 3, "char_end": 6},
+                ],
+            },
+            "page_count": 2,
+        },
+    }
+    assert parsed_from_checkpoint(txt_checkpoint, "txt", original_sha) is None
+    valid_txt_checkpoint = {
+        "schema": "scout-checkpoint-v1",
+        "parsed": {
+            "parser_rev": "txt-v1",
+            "original_sha256": original_sha,
+            "content_hash": content_hash,
+            "normalized_text": text,
+            "page_map": {
+                "schema": "scout-page-map-v1",
+                "page_count": 1,
+                "pages": [{"page": 1, "char_start": 0, "char_end": 6}],
+            },
+            "page_count": 1,
+        },
+    }
+    assert parsed_from_checkpoint(valid_txt_checkpoint, "txt", original_sha) is not None
+
+
 def test_storage_opaque_keys_paths_and_roundtrip(tmp_path: Path) -> None:
     storage = Storage(tmp_path / "root")
     key, sha, size = storage.write_original(b"hello storage")

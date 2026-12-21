@@ -132,6 +132,17 @@ async def test_migration_0004_empty_cycle_and_schema(test_url: str, main_url: st
             )
             is True
         )
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' "
+                "AND indexname IN ('ix_source_versions_original_key', "
+                "'ix_ingestion_jobs_original_key') "
+                "AND indexdef ILIKE '%WHERE%original_key IS NOT NULL%'",
+            )
+            == 2
+        )
         run_alembic(test_url, "downgrade", PREVIOUS)
         assert (
             fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version")
@@ -151,6 +162,16 @@ async def test_migration_0004_empty_cycle_and_schema(test_url: str, main_url: st
                 main_url,
                 "SELECT count(*) FROM information_schema.columns "
                 "WHERE table_name = 'source_versions' AND column_name = 'page_map'",
+            )
+            == 0
+        )
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' "
+                "AND indexname IN ('ix_source_versions_original_key', "
+                "'ix_ingestion_jobs_original_key')",
             )
             == 0
         )

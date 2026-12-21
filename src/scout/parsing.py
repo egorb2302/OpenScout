@@ -333,6 +333,14 @@ def parsed_from_checkpoint(
         return None
     if not isinstance(page_count, int) or isinstance(page_count, bool):
         return None
+    if file_format == "pdf":
+        if page_count < 1 or page_count > MAX_PDF_PAGES:
+            return None
+    elif file_format in {"txt", "md", "text"}:
+        if page_count != 1:
+            return None
+    else:
+        return None
     try:
         validate_page_map(page_map, normalized_text)
     except ValueError:

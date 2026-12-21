@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ValidationError
 from starlette.datastructures import UploadFile
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.formparsers import MultiPartException
 
 from scout.api.routes import SessionDep, SettingsDep
@@ -80,6 +81,10 @@ async def _parse_form(request: Request) -> list[tuple[str, Any]]:
             max_fields=10,
             max_part_size=MAX_UPLOAD_FILE_BYTES + 1024,
         )
+    except StarletteHTTPException as exc:
+        if exc.status_code == 400:
+            raise validation_error("body", "value_error", "Invalid multipart request") from exc
+        raise
     except (MultiPartException, ValueError, RuntimeError) as exc:
         raise validation_error("body", "value_error", "Invalid multipart request") from exc
     items = list(form.multi_items())
