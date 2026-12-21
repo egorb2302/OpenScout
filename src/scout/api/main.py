@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from scout import SPEC_REVISION
+from scout.api.jobs_routes import router as jobs_router
 from scout.api.middleware import ScoutRequestMiddleware
 from scout.api.routes import router
 from scout.api.spaces_routes import router as spaces_router
@@ -18,10 +19,11 @@ from scout.corpus.fixtures import FixtureBundle, load_fixture_bundle
 from scout.corpus.generator import load_corpus
 from scout.db import build_engine, build_sessionmaker
 from scout.errors import ApiError, error_payload
-from scout.limits import MAX_REQUEST_BODY_BYTES
+from scout.limits import MAX_REQUEST_BODY_BYTES, MAX_VALIDATION_DETAILS
 from scout.readiness import DEFAULT_ALEMBIC_SCRIPT_LOCATION
 from scout.sources.adapter import DemoDelayedAdapter, SyntheticSourceAdapter
 from scout.sources.tracker import PullTracker
+from scout.storage import Storage
 
 SAFE_MESSAGES: dict[str, str] = {
     "missing": "Field required",
@@ -57,6 +59,8 @@ def _validation_details(exc: RequestValidationError) -> list[dict[str, str]]:
         loc = ".".join(loc_parts)
         message = SAFE_MESSAGES.get(error_type, "Invalid value")
         details.append({"loc": loc, "type": error_type, "msg": message})
+        if len(details) >= MAX_VALIDATION_DETAILS:
+            break
     return details
 
 
@@ -93,6 +97,7 @@ def create_app(
     application.state.settings = resolved_settings
     application.state.engine = engine
     application.state.sessionmaker = sessionmaker
+    application.state.storage = Storage(resolved_settings.storage_dir)
     application.state.adapter = adapter if adapter is not None else DemoDelayedAdapter()
     application.state.fixtures = fixtures if fixtures is not None else load_fixture_bundle()
     application.state.expected_corpus = load_corpus()
@@ -117,6 +122,7 @@ def create_app(
                 message=exc.message,
                 retryable=exc.retryable,
                 request_id=_request_id(request),
+                extra={"details": exc.details} if exc.details is not None else None,
             ),
         )
 
@@ -157,6 +163,7 @@ def create_app(
 
     application.include_router(router)
     application.include_router(spaces_router)
+    application.include_router(jobs_router)
     return application
 
 

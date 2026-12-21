@@ -24,6 +24,7 @@ from scout.api.schemas import (
     DedupGroupSourcesOut,
     DedupOut,
     DeleteOut,
+    JobOut,
     PaginationOut,
     SourceDetailOut,
     SourceImportTextRequest,
@@ -42,7 +43,14 @@ from scout.corpus.text import content_hash as compute_content_hash
 from scout.db import consistent_read_transaction
 from scout.errors import ApiError
 from scout.limits import DEDUP_PREVIEW_LIMIT
-from scout.models import Content, Source, SourceVersion, Workspace
+from scout.models import (
+    Content,
+    IngestionJob,
+    Source,
+    SourceVersion,
+    StorageCleanup,
+    Workspace,
+)
 
 
 def _now() -> datetime:
@@ -63,6 +71,7 @@ def _version_out(version: SourceVersion) -> VersionOut:
     metadata: dict[str, Any] = (
         dict(version.doc_metadata) if isinstance(version.doc_metadata, dict) else {}
     )
+    page_map = dict(version.page_map) if isinstance(version.page_map, dict) else {}
     return VersionOut(
         id=version.id,
         source_id=version.source_id,
@@ -74,11 +83,17 @@ def _version_out(version: SourceVersion) -> VersionOut:
         corpus_revision=version.corpus_revision,
         synthetic=version.synthetic,
         origin=version.origin,
+        page_count=version.page_count,
+        page_map=page_map,
         created_at=version.created_at,
     )
 
 
-def _source_out(source: Source, current_version: SourceVersion | None) -> SourceOut:
+def _source_out(
+    source: Source,
+    current_version: SourceVersion | None,
+    latest_job: JobOut | None = None,
+) -> SourceOut:
     kind = cast(DocumentKind, source.kind)
     return SourceOut(
         id=source.id,
@@ -92,6 +107,7 @@ def _source_out(source: Source, current_version: SourceVersion | None) -> Source
         deleted_at=source.deleted_at,
         current_version_id=source.current_version_id,
         current_version=_version_out(current_version) if current_version is not None else None,
+        latest_job=latest_job,
         created_at=source.created_at,
         updated_at=source.updated_at,
     )
@@ -142,7 +158,19 @@ async def _source_detail(
         .scalars()
         .all()
     )
-    base = _source_out(source, current_version)
+    latest_job_out: JobOut | None = None
+    if source.deleted_at is None and source.title is not None:
+        from scout.ingestion import job_to_out, latest_job_for_source
+
+        latest_job = await latest_job_for_source(
+            session,
+            source.workspace_id,
+            source.owner_id,
+            source.id,
+        )
+        if latest_job is not None:
+            latest_job_out = job_to_out(latest_job, source.deleted_at, source.archived_at)
+    base = _source_out(source, current_version, latest_job_out)
     return SourceDetailOut(
         **base.model_dump(),
         current_content=current_content,
@@ -529,10 +557,29 @@ async def _read_source_list(
             .all()
         )
         versions_by_id = {version.id: version for version in version_rows}
+    latest_jobs: dict[UUID, JobOut] = {}
+    if rows:
+        from scout.ingestion import job_to_out, latest_jobs_for_sources
+
+        job_rows = await latest_jobs_for_sources(
+            session,
+            workspace.id,
+            owner_id,
+            [row.id for row in rows],
+        )
+        for row_id, job_row in job_rows.items():
+            row_source = next((row for row in rows if row.id == row_id), None)
+            if row_source is not None:
+                latest_jobs[row_id] = job_to_out(
+                    job_row,
+                    row_source.deleted_at,
+                    row_source.archived_at,
+                )
     items = [
         _source_out(
             row,
             versions_by_id.get(row.current_version_id) if row.current_version_id else None,
+            latest_jobs.get(row.id) if row.deleted_at is None else None,
         )
         for row in rows
     ]
@@ -657,6 +704,73 @@ async def _purge_source(
     source.updated_at = now
     await session.flush()
 
+    job_rows = (
+        (
+            await session.execute(
+                select(IngestionJob)
+                .where(
+                    IngestionJob.workspace_id == source.workspace_id,
+                    IngestionJob.source_id == source.id,
+                )
+                .order_by(IngestionJob.id.asc())
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    cleanup_keys: set[str] = set()
+    for job in job_rows:
+        if job.original_key is not None:
+            cleanup_keys.add(job.original_key)
+        job.stage = "cancelled"
+        job.error_code = "source_deleted"
+        job.lease_until = None
+        job.lease_renewed_at = None
+        job.completed_at = now
+        job.updated_at = now
+        job.checkpoint = {}
+        job.base_version_id = None
+        job.result_version_id = None
+        job.version_title = None
+        job.version_metadata = {}
+        job.original_sha256 = None
+        job.original_size = None
+        job.original_key = None
+    version_keys = (
+        (
+            await session.execute(
+                select(SourceVersion.original_key).where(
+                    SourceVersion.workspace_id == source.workspace_id,
+                    SourceVersion.source_id == source.id,
+                    SourceVersion.original_key.is_not(None),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for version_key in version_keys:
+        if version_key is not None:
+            cleanup_keys.add(version_key)
+    await session.flush()
+    for cleanup_key in sorted(cleanup_keys):
+        await session.execute(
+            pg_insert(StorageCleanup)
+            .values(
+                object_key=cleanup_key,
+                reason="source_deleted",
+                workspace_id=source.workspace_id,
+                owner_id=source.owner_id,
+                attempt_count=0,
+                next_attempt_at=now,
+                last_attempt_at=None,
+                last_error_type=None,
+                created_at=now,
+            )
+            .on_conflict_do_nothing(index_elements=["object_key"])
+        )
     await session.execute(
         text("SELECT set_config('scout.cleanup_source_id', :value, true)"),
         {"value": str(source.id)},

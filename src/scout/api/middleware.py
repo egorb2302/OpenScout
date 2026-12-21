@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 import secrets
 import time
 from typing import Any
@@ -9,12 +10,16 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from scout.errors import error_payload
-from scout.limits import MAX_REQUEST_BODY_BYTES
+from scout.limits import MAX_REQUEST_BODY_BYTES, MAX_UPLOAD_REQUEST_BYTES
 
 logger = logging.getLogger("scout.http")
 
 ALLOWED_LOG_METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"})
-BODY_METHODS = frozenset({"POST", "PUT", "PATCH"})
+BODY_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+UPLOAD_PATH_PATTERNS = (
+    re.compile(r"^/api/v1/spaces/[0-9a-fA-F-]{36}/sources$"),
+    re.compile(r"^/api/v1/spaces/[0-9a-fA-F-]{36}/sources/[0-9a-fA-F-]{36}/versions$"),
+)
 
 
 class ScoutRequestMiddleware:
@@ -23,11 +28,24 @@ class ScoutRequestMiddleware:
         app: ASGIApp,
         *,
         max_body_bytes: int = MAX_REQUEST_BODY_BYTES,
+        max_upload_body_bytes: int = MAX_UPLOAD_REQUEST_BYTES,
         mode: str = "demo",
     ) -> None:
         self.app = app
         self.max_body_bytes = max_body_bytes
+        self.max_upload_body_bytes = max_upload_body_bytes
         self.mode = mode
+
+    def _body_limit(self, scope: Scope, method: str, headers: Headers) -> int:
+        if method != "POST":
+            return self.max_body_bytes
+        content_type = headers.get("content-type", "").lower()
+        if not content_type.startswith("multipart/form-data"):
+            return self.max_body_bytes
+        path = str(scope.get("path", ""))
+        if any(pattern.fullmatch(path) for pattern in UPLOAD_PATH_PATTERNS):
+            return self.max_upload_body_bytes
+        return self.max_body_bytes
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -67,10 +85,11 @@ class ScoutRequestMiddleware:
             disconnected = False
             body = b""
             if method in BODY_METHODS:
+                limit = self._body_limit(scope, method, headers)
                 content_length = headers.get("content-length")
                 if content_length is not None:
                     try:
-                        if int(content_length) > self.max_body_bytes:
+                        if int(content_length) > limit:
                             too_large = True
                     except ValueError:
                         too_large = False
@@ -87,7 +106,7 @@ class ScoutRequestMiddleware:
                             break
                         chunk = message.get("body", b"")
                         total += len(chunk)
-                        if total > self.max_body_bytes:
+                        if total > limit:
                             too_large = True
                             break
                         chunks.append(chunk)

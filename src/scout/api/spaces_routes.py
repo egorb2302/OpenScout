@@ -12,14 +12,12 @@ from scout.api.schemas import (
     SourceImportTextRequest,
     SourceListOut,
     SourcePatchRequest,
-    VersionCreateRequest,
     WorkspaceCreateRequest,
     WorkspaceListOut,
     WorkspaceOut,
 )
 from scout.limits import MAX_QUERY_OFFSET
 from scout.workspaces_service import (
-    append_source_version,
     create_workspace,
     delete_source_global,
     delete_source_in_space,
@@ -131,27 +129,6 @@ async def patch_source_route(
     session: SessionDep,
 ) -> SourceDetailOut:
     return await patch_source(session, space_id, source_id, settings.owner_id, payload)
-
-
-@router.post(
-    "/spaces/{space_id}/sources/{source_id}/versions",
-    response_model=SourceDetailOut,
-    status_code=201,
-)
-async def append_version_route(
-    space_id: UUID,
-    source_id: UUID,
-    payload: VersionCreateRequest,
-    settings: SettingsDep,
-    session: SessionDep,
-) -> SourceDetailOut:
-    return await append_source_version(
-        session,
-        space_id,
-        source_id,
-        settings.owner_id,
-        payload,
-    )
 
 
 @router.delete("/spaces/{space_id}/sources/{source_id}", response_model=DeleteOut)

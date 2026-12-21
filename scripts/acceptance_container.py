@@ -12,6 +12,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
@@ -204,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
     evidence_dir = (PROJECT_ROOT / args.evidence_dir).resolve()
     api_port = _pick_port(args.api_port)
     db_port = _pick_port(args.db_port)
-    project = f"scout_s02_acceptance_{secrets.token_hex(3)}"
+    project = f"scout_s03_acceptance_{secrets.token_hex(3)}"
     password = secrets.token_urlsafe(24)
     env = os.environ.copy()
     env.update(
@@ -358,6 +360,168 @@ def main(argv: list[str] | None = None) -> int:
             and ask_unknown["body"]["code"] == "demo_fixture_not_found",
         )
 
+        def storage_file_count() -> int:
+            result = _compose(
+                project,
+                env,
+                "exec",
+                "-T",
+                "api",
+                "python",
+                "-c",
+                "from scout.config import Settings; from scout.storage import Storage; "
+                "print(len(list(Storage(Settings().storage_dir).scan_original_keys())))",
+                timeout=60,
+            )
+            lines = [
+                line.strip()
+                for line in (result["stdout"] or "").splitlines()
+                if line.strip().isdigit()
+            ]
+            return int(lines[-1]) if lines else -1
+
+        def wait_job(client: httpx.Client, job_id: str, expected: str) -> dict[str, Any]:
+            deadline = time.time() + 30
+            last: dict[str, Any] = {}
+            while time.time() < deadline:
+                response = client.get(f"/api/v1/jobs/{job_id}")
+                if response.status_code == 200:
+                    last = response.json()
+                    if last["stage"] == expected:
+                        return last
+                time.sleep(0.2)
+            return last
+
+        def wait_file_count(expected: int) -> int:
+            deadline = time.time() + 20
+            last = storage_file_count()
+            while time.time() < deadline and last != expected:
+                time.sleep(0.2)
+                last = storage_file_count()
+            return last
+
+        from tests.s03_support import build_corrupt_xform_pdf, build_pdf
+
+        container_sentinel = "SENTINEL_S03_CONTAINER_PRIVATE"
+        container_filename = "Ivan_Petrov_SENTINEL_CV.pdf"
+        s03_details: dict[str, Any] = {}
+        with httpx.Client(base_url=base_url, timeout=20.0) as client:
+            space_response = client.post(
+                "/api/v1/spaces",
+                json={"title": "S03 container space", "template": "career_intelligence"},
+            )
+            space_id = space_response.json()["id"]
+            paste = client.post(
+                f"/api/v1/spaces/{space_id}/sources",
+                json={
+                    "kind": "vacancy",
+                    "title": "S03 container paste",
+                    "content": f"{container_sentinel}\r\n\r\nSecond line",
+                },
+                headers={"Idempotency-Key": "container-s03-paste"},
+            )
+            assert paste.status_code == 202, paste.text
+            paste_job_id = paste.json()["job_id"]
+            paste_source_id = paste.json()["source_id"]
+            paste_done = wait_job(client, paste_job_id, "ready")
+            paste_detail = client.get(f"/api/v1/spaces/{space_id}/sources/{paste_source_id}").json()
+            ready_file_count = wait_file_count(1)
+
+            scan = client.post(
+                f"/api/v1/spaces/{space_id}/sources",
+                data={"kind": "vacancy", "title": "S03 container scan"},
+                files={"file": (container_filename, build_pdf(["", ""]), "application/pdf")},
+                headers={"Idempotency-Key": "container-s03-scan"},
+            )
+            assert scan.status_code == 202, scan.text
+            scan_done = wait_job(client, scan.json()["job_id"], "failed")
+            scan_source = client.get(
+                f"/api/v1/spaces/{space_id}/sources/{scan.json()['source_id']}"
+            ).json()
+            after_scan_files = wait_file_count(1)
+
+            pdf_upload = client.post(
+                f"/api/v1/spaces/{space_id}/sources",
+                data={"kind": "vacancy", "title": "S03 container pdf"},
+                files={
+                    "file": (
+                        container_filename,
+                        build_pdf(["First page ready", "Second page ready"]),
+                        "application/pdf",
+                    )
+                },
+                headers={"Idempotency-Key": "container-s03-pdf"},
+            )
+            assert pdf_upload.status_code == 202, pdf_upload.text
+            pdf_source_id = pdf_upload.json()["source_id"]
+            pdf_done = wait_job(client, pdf_upload.json()["job_id"], "ready")
+            pdf_before = client.get(f"/api/v1/spaces/{space_id}/sources/{pdf_source_id}").json()
+            corrupt = client.post(
+                f"/api/v1/spaces/{space_id}/sources/{pdf_source_id}/versions",
+                files={
+                    "file": (
+                        container_filename,
+                        build_corrupt_xform_pdf(),
+                        "application/pdf",
+                    )
+                },
+                headers={"Idempotency-Key": "container-s03-corrupt"},
+            )
+            assert corrupt.status_code == 202, corrupt.text
+            corrupt_done = wait_job(client, corrupt.json()["job_id"], "failed")
+            pdf_after = client.get(f"/api/v1/spaces/{space_id}/sources/{pdf_source_id}").json()
+            deleted = client.delete(f"/api/v1/sources/{paste_source_id}")
+            assert deleted.status_code == 200, deleted.text
+            after_delete_files = wait_file_count(1)
+            history = client.get(
+                f"/api/v1/spaces/{space_id}/sources",
+                params={"include_deleted": "true"},
+            ).json()
+            tombstone = next(item for item in history["items"] if item["id"] == paste_source_id)
+        s03_details = {
+            "paste_job": paste_done,
+            "paste_content": paste_detail.get("current_content"),
+            "paste_page_map": paste_detail.get("current_version", {}).get("page_map"),
+            "ready_file_count": ready_file_count,
+            "scan_job": scan_done,
+            "scan_current_version": scan_source.get("current_version_id"),
+            "after_scan_file_count": after_scan_files,
+            "pdf_job": pdf_done,
+            "pdf_page_count": pdf_before.get("current_version", {}).get("page_count"),
+            "corrupt_job": corrupt_done,
+            "pdf_current_before": pdf_before.get("current_version_id"),
+            "pdf_current_after": pdf_after.get("current_version_id"),
+            "pdf_after_content": pdf_after.get("current_content"),
+            "after_delete_file_count": after_delete_files,
+            "tombstone_latest_job": tombstone.get("latest_job"),
+        }
+        results["steps"]["s03_jobs"] = s03_details
+        check(
+            "container_s03_worker_publish_scan_corrupt",
+            paste_done.get("stage") == "ready"
+            and paste_detail.get("current_content") == f"{container_sentinel}\n\nSecond line"
+            and s03_details["paste_page_map"]["pages"][0]["char_end"]
+            == len(paste_detail.get("current_content", ""))
+            and ready_file_count == 1
+            and scan_done.get("error_code") == "needs_ocr"
+            and scan_done.get("page_count") == 2
+            and scan_source.get("current_version_id") is None
+            and after_scan_files == 1
+            and pdf_done.get("stage") == "ready"
+            and pdf_before.get("current_version", {}).get("page_count") == 2
+            and corrupt_done.get("error_code") == "invalid_pdf"
+            and pdf_after.get("current_version_id") == pdf_before.get("current_version_id")
+            and pdf_after.get("current_content") == pdf_before.get("current_content")
+            and after_delete_files == 1
+            and tombstone.get("latest_job") is None,
+            {
+                "paste_stage": paste_done.get("stage"),
+                "scan_error": scan_done.get("error_code"),
+                "corrupt_error": corrupt_done.get("error_code"),
+                "files": [ready_file_count, after_scan_files, after_delete_files],
+            },
+        )
+
         delay_env = dict(env)
         delay_env["SCOUT_DEMO_SOURCE_DELAY_MS"] = "2000"
         delay_env["SCOUT_MODE"] = "demo"
@@ -391,6 +555,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         logs = _compose(project, restore_env, "logs", "--no-color", "api")
         log_text = (logs["stdout"] or "") + "\n" + (logs["stderr"] or "")
+        worker_logs = _compose(project, restore_env, "logs", "--no-color", "worker")
+        worker_log_text = (worker_logs["stdout"] or "") + "\n" + (worker_logs["stderr"] or "")
         results["steps"]["log_privacy"] = {
             "sentinel_status": sentinel_response["status"],
             "has_structured_request_log": "http_request" in log_text,
@@ -398,6 +564,9 @@ def main(argv: list[str] | None = None) -> int:
             "has_document_content": "Northwind Analytics" in log_text,
             "has_sentinel": "SENTINEL_CONTAINER_LOG" in log_text,
             "log_bytes": len(log_text.encode("utf-8")),
+            "worker_has_job_events": "worker_job" in worker_log_text,
+            "worker_has_s03_content": container_sentinel in worker_log_text,
+            "worker_has_s03_filename": container_filename in worker_log_text,
         }
         check(
             "container_logs_content_free",
@@ -405,7 +574,11 @@ def main(argv: list[str] | None = None) -> int:
             and "http_request" in log_text
             and "HTTP/1.1" not in log_text
             and "Northwind Analytics" not in log_text
-            and "SENTINEL_CONTAINER_LOG" not in log_text,
+            and "SENTINEL_CONTAINER_LOG" not in log_text
+            and container_sentinel not in log_text
+            and "worker_job" in worker_log_text
+            and container_sentinel not in worker_log_text
+            and container_filename not in worker_log_text,
             results["steps"]["log_privacy"],
         )
 

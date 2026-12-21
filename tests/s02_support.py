@@ -7,8 +7,38 @@ from scout.api.main import create_app
 from scout.corpus.ids import LOCAL_OWNER_ID
 from tests.support import ALEMBIC_SCRIPT_LOCATION, make_settings
 
+
+def app_for(
+    test_url: str,
+    owner_id: UUID | None = None,
+    *,
+    storage_dir: Any = None,
+    job_lease_seconds: int | None = None,
+    job_max_attempts: int | None = None,
+    parse_timeout_seconds: float | None = None,
+) -> FastAPI:
+    return create_app(
+        settings=make_settings(
+            test_url,
+            owner_id=owner_id,
+            storage_dir=storage_dir,
+            job_lease_seconds=job_lease_seconds,
+            job_max_attempts=job_max_attempts,
+            parse_timeout_seconds=parse_timeout_seconds,
+        ),
+        alembic_script_location=ALEMBIC_SCRIPT_LOCATION,
+    )
+
+
 OWNER_A = LOCAL_OWNER_ID
 OWNER_B = UUID("1f0e2d3c-4b5a-4968-8776-655443322110")
+
+
+def main_url_from_env() -> str:
+    import os
+
+    return os.environ["SCOUT_DATABASE_URL"]
+
 
 TEXT_A = (
     "Synthetic vacancy A.\n\nRequirements (required):\n- Python engineering experience.\n\n"
@@ -19,13 +49,6 @@ TEXT_B = (
     "- RAG evaluation experience."
 )
 TEXT_C = "Synthetic vacancy C.\n\nRequirements (required):\n- TypeScript frontend experience."
-
-
-def app_for(test_url: str, owner_id: UUID | None = None) -> FastAPI:
-    return create_app(
-        settings=make_settings(test_url, owner_id=owner_id),
-        alembic_script_location=ALEMBIC_SCRIPT_LOCATION,
-    )
 
 
 async def create_workspace(

@@ -25,6 +25,14 @@ services:
       SCOUT_TEST_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-scout}:${POSTGRES_PASSWORD:-scout}@db:5432/scout_test
       SCOUT_DEMO_SOURCE_DELAY_MS: ${SCOUT_DEMO_SOURCE_DELAY_MS:-0}
       SCOUT_LOG_LEVEL: ${SCOUT_LOG_LEVEL:-INFO}
+      SCOUT_STORAGE_DIR: /data/scout
+      SCOUT_JOB_LEASE_SECONDS: ${SCOUT_JOB_LEASE_SECONDS:-30}
+      SCOUT_JOB_MAX_ATTEMPTS: ${SCOUT_JOB_MAX_ATTEMPTS:-3}
+      SCOUT_PARSE_TIMEOUT_SECONDS: ${SCOUT_PARSE_TIMEOUT_SECONDS:-20}
+      SCOUT_WORKER_POLL_SECONDS: ${SCOUT_WORKER_POLL_SECONDS:-1.0}
+      SCOUT_ORPHAN_RECONCILE_SECONDS: ${SCOUT_ORPHAN_RECONCILE_SECONDS:-300}
+      SCOUT_STORAGE_ORPHAN_GRACE_SECONDS: ${SCOUT_STORAGE_ORPHAN_GRACE_SECONDS:-3600}
+      SCOUT_STORAGE_TMP_GRACE_SECONDS: ${SCOUT_STORAGE_TMP_GRACE_SECONDS:-3600}
     command: ["alembic", "upgrade", "head"]
     depends_on:
       db:
@@ -42,6 +50,8 @@ services:
         condition: service_completed_successfully
     ports:
       - "127.0.0.1:${SCOUT_API_PORT:-8087}:8000"
+    volumes:
+      - scout-files:/data/scout
     healthcheck:
       test:
         [
@@ -53,5 +63,19 @@ services:
       retries: 10
       start_period: 5s
 
+  worker:
+    build: .
+    environment: *scout-app-env
+    command: ["python", "-m", "scout.worker"]
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - scout-files:/data/scout
+    restart: unless-stopped
+
 volumes:
   scout-db-data:
+  scout-files:

@@ -8,12 +8,14 @@ class ApiError(Exception):
         code: str,
         message: str,
         retryable: bool = False,
+        details: list[dict[str, str]] | None = None,
     ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.code = code
         self.message = message
         self.retryable = retryable
+        self.details = details
 
 
 def error_payload(

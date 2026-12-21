@@ -1,4 +1,5 @@
 import argparse
+import asyncio
 import hashlib
 import ipaddress
 import json
@@ -9,6 +10,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from contextlib import suppress
 from pathlib import Path
@@ -404,6 +406,7 @@ def _start_uvicorn(
     main_url: str,
     test_url: str,
     log_path: Path,
+    storage_dir: Path | None = None,
 ) -> tuple[subprocess.Popen[bytes], Any]:
     env = os.environ.copy()
     env.update(
@@ -415,6 +418,8 @@ def _start_uvicorn(
             "SCOUT_LOG_LEVEL": "INFO",
         }
     )
+    if storage_dir is not None:
+        env["SCOUT_STORAGE_DIR"] = str(storage_dir)
     log_handle = log_path.open("wb")
     command = [
         sys.executable,
@@ -514,7 +519,11 @@ def _pick_port(preferred: int) -> int:
             return int(sock.getsockname()[1])
 
 
-def _seed_env(main_url: str, test_url: str) -> dict[str, str]:
+def _seed_env(
+    main_url: str,
+    test_url: str,
+    storage_dir: Path | None = None,
+) -> dict[str, str]:
     env = os.environ.copy()
     env.update(
         {
@@ -525,7 +534,295 @@ def _seed_env(main_url: str, test_url: str) -> dict[str, str]:
             "SCOUT_LOG_LEVEL": "INFO",
         }
     )
+    if storage_dir is not None:
+        env["SCOUT_STORAGE_DIR"] = str(storage_dir)
     return env
+
+
+async def _make_interrupted_checkpoint(
+    database_url: str,
+    storage_dir: Path,
+    job_id: str,
+) -> bool:
+    from uuid import UUID
+
+    from scout.config import Settings
+    from scout.db import build_engine, build_sessionmaker
+    from scout.parsing import parse_input
+    from scout.storage import Storage
+    from scout.worker import _save_checkpoint, claim_next_job
+
+    settings = Settings(
+        mode="demo",
+        database_url=database_url,
+        storage_dir=storage_dir,
+        _env_file=None,
+    )
+    storage = Storage(storage_dir)
+    engine = build_engine(settings.database_url)
+    sessionmaker = build_sessionmaker(engine)
+    try:
+        claimed = await claim_next_job(sessionmaker, 30)
+        if claimed is None or str(claimed.job_id) != job_id:
+            return False
+        data = await asyncio.to_thread(storage.read_original, claimed.original_key)
+        parsed = parse_input(claimed.file_format, data)
+        saved = await _save_checkpoint(
+            sessionmaker,
+            UUID(job_id),
+            claimed.attempt,
+            parsed,
+            claimed.original_sha256,
+        )
+        if not saved:
+            return False
+        async with sessionmaker() as session, session.begin():
+            await session.execute(
+                text(
+                    "UPDATE ingestion_jobs SET lease_until = clock_timestamp() "
+                    "- interval '2 seconds' WHERE id = :id"
+                ),
+                {"id": UUID(job_id)},
+            )
+        return True
+    finally:
+        await engine.dispose()
+
+
+def _run_s03_acceptance(
+    base_url: str,
+    env_vars: dict[str, str],
+    storage_dir: Path,
+    evidence_dir: Path,
+    checks: dict[str, Any],
+) -> None:
+    from scout.storage import Storage
+    from tests.s03_support import build_corrupt_xform_pdf, build_pdf
+
+    storage = Storage(storage_dir)
+    worker_runs: list[dict[str, Any]] = []
+    evidence: dict[str, Any] = {"worker_runs": worker_runs}
+
+    def run_worker_once() -> dict[str, Any]:
+        completed = _run([sys.executable, "-m", "scout.worker", "--once"], env_vars)
+        record = {
+            "exit": completed["returncode"],
+            "stdout": completed["stdout"],
+            "stderr": completed["stderr"],
+        }
+        worker_runs.append(record)
+        return record
+
+    def wait_job(client: httpx.Client, job_id: str, expected: str) -> dict[str, Any]:
+        deadline = time.time() + 15
+        last: dict[str, Any] = {}
+        while time.time() < deadline:
+            response = client.get(f"/api/v1/jobs/{job_id}")
+            if response.status_code == 200:
+                last = response.json()
+                if last["stage"] == expected:
+                    return last
+            time.sleep(0.1)
+        return last
+
+    sentinel_content = "SENTINEL_S03_PRIVATE_CONTENT"
+    filename_sentinel = "Ivan_Petrov_SENTINEL_CV.pdf"
+    with httpx.Client(base_url=base_url, timeout=15.0) as client:
+        space_response = client.post(
+            "/api/v1/spaces",
+            json={"title": "S03 acceptance space", "template": "career_intelligence"},
+        )
+        assert space_response.status_code == 201, space_response.text
+        space_id = space_response.json()["id"]
+
+        paste = client.post(
+            f"/api/v1/spaces/{space_id}/sources",
+            json={
+                "kind": "vacancy",
+                "title": "S03 paste sentinel title",
+                "content": f"  {sentinel_content}  \r\n\r\nSecond line",
+                "metadata": {"language": "en"},
+            },
+            headers={"Idempotency-Key": "acceptance-s03-paste"},
+        )
+        assert paste.status_code == 202, paste.text
+        paste_job = paste.json()
+        paste_source_id = paste_job["source_id"]
+        paste_job_id = paste_job["job_id"]
+        first_worker = run_worker_once()
+        paste_done = wait_job(client, paste_job_id, "ready")
+        paste_detail = client.get(f"/api/v1/spaces/{space_id}/sources/{paste_source_id}")
+        paste_body = paste_detail.json()
+        evidence["paste"] = {
+            "job": paste_done,
+            "source_status": paste_detail.status_code,
+            "current_version": paste_body.get("current_version"),
+            "content": paste_body.get("current_content"),
+        }
+        _check(
+            checks,
+            "s03_job_worker_publish_and_page_map",
+            first_worker["exit"] == 0
+            and paste_done["stage"] == "ready"
+            and paste_done["attempt"] == 1
+            and paste_done["page_count"] == 1
+            and paste_body["current_content"] == f"{sentinel_content}\n\nSecond line"
+            and paste_body["current_version"]["page_map"]["schema"] == "scout-page-map-v1"
+            and paste_body["current_version"]["page_map"]["pages"][0]["char_end"]
+            == len(paste_body["current_content"])
+            and len(list(storage.scan_original_keys())) == 1,
+            {"job_stage": paste_done["stage"], "source_status": paste_detail.status_code},
+        )
+
+        scan = client.post(
+            f"/api/v1/spaces/{space_id}/sources",
+            data={"kind": "vacancy", "title": "S03 scan"},
+            files={"file": (filename_sentinel, build_pdf(["", ""]), "application/pdf")},
+            headers={"Idempotency-Key": "acceptance-s03-scan"},
+        )
+        assert scan.status_code == 202, scan.text
+        scan_job_id = scan.json()["job_id"]
+        run_worker_once()
+        scan_done = wait_job(client, scan_job_id, "failed")
+        scan_source = client.get(
+            f"/api/v1/spaces/{space_id}/sources/{scan.json()['source_id']}"
+        ).json()
+        assert scan_done["error_code"] == "needs_ocr", scan_done
+        assert scan_done["page_count"] == 2
+        assert scan_source["current_version_id"] is None
+
+        pdf_source_upload = client.post(
+            f"/api/v1/spaces/{space_id}/sources",
+            data={"kind": "vacancy", "title": "S03 text pdf"},
+            files={
+                "file": (
+                    filename_sentinel,
+                    build_pdf(["First page ready", "Second page ready"]),
+                    "application/pdf",
+                )
+            },
+            headers={"Idempotency-Key": "acceptance-s03-pdf"},
+        )
+        assert pdf_source_upload.status_code == 202, pdf_source_upload.text
+        pdf_source_id = pdf_source_upload.json()["source_id"]
+        run_worker_once()
+        pdf_done = wait_job(client, pdf_source_upload.json()["job_id"], "ready")
+        assert pdf_done["page_count"] == 2
+        pdf_before = client.get(f"/api/v1/spaces/{space_id}/sources/{pdf_source_id}").json()
+
+        corrupt = client.post(
+            f"/api/v1/spaces/{space_id}/sources/{pdf_source_id}/versions",
+            files={"file": (filename_sentinel, build_corrupt_xform_pdf(), "application/pdf")},
+            headers={"Idempotency-Key": "acceptance-s03-corrupt"},
+        )
+        assert corrupt.status_code == 202, corrupt.text
+        run_worker_once()
+        corrupt_done = wait_job(client, corrupt.json()["job_id"], "failed")
+        pdf_after = client.get(f"/api/v1/spaces/{space_id}/sources/{pdf_source_id}").json()
+        evidence["scan_corrupt"] = {
+            "scan_job": scan_done,
+            "corrupt_job": corrupt_done,
+            "pdf_before_version": pdf_before["current_version_id"],
+            "pdf_after_version": pdf_after["current_version_id"],
+            "pdf_after_content": pdf_after["current_content"],
+        }
+        _check(
+            checks,
+            "s03_scan_corrupt_preserve_previous_version",
+            scan_done["error_code"] == "needs_ocr"
+            and corrupt_done["error_code"] == "invalid_pdf"
+            and corrupt_done["reason"] == "PDF could not be parsed reliably"
+            and pdf_after["current_version_id"] == pdf_before["current_version_id"]
+            and pdf_after["current_content"] == pdf_before["current_content"]
+            and pdf_after["versions_total"] == 1
+            and pdf_after["current_version"]["page_count"] == 2,
+            {"scan": scan_done["error_code"], "corrupt": corrupt_done["error_code"]},
+        )
+
+        interrupted = client.post(
+            f"/api/v1/spaces/{space_id}/sources",
+            json={
+                "kind": "note",
+                "title": "S03 interrupted replay",
+                "content": "Interrupted replay body",
+            },
+            headers={"Idempotency-Key": "acceptance-s03-interrupted"},
+        )
+        assert interrupted.status_code == 202, interrupted.text
+        interrupted_job_id = interrupted.json()["job_id"]
+        made_checkpoint = asyncio.run(
+            _make_interrupted_checkpoint(
+                env_vars["SCOUT_DATABASE_URL"],
+                storage_dir,
+                interrupted_job_id,
+            )
+        )
+        assert made_checkpoint is True
+        run_worker_once()
+        replay_done = wait_job(client, interrupted_job_id, "ready")
+        replay_source = client.get(
+            f"/api/v1/spaces/{space_id}/sources/{interrupted.json()['source_id']}"
+        ).json()
+        assert replay_done["attempt"] == 2
+        assert replay_source["current_content"] == "Interrupted replay body"
+
+        deleted = client.delete(f"/api/v1/spaces/{space_id}/sources/{paste_source_id}")
+        assert deleted.status_code == 200, deleted.text
+        before_cleanup_keys = len(list(storage.scan_original_keys()))
+        final_worker = run_worker_once()
+        after_cleanup_keys = len(list(storage.scan_original_keys()))
+        deleted_job = client.get(f"/api/v1/jobs/{paste_job_id}").json()
+        history = client.get(
+            f"/api/v1/spaces/{space_id}/sources",
+            params={"include_deleted": "true"},
+        ).json()
+        tombstone = next(item for item in history["items"] if item["id"] == paste_source_id)
+        worker_text = "\n".join(run["stdout"] + "\n" + run["stderr"] for run in worker_runs)
+        api_log_text = (evidence_dir / "demo-uvicorn.log").read_text(
+            encoding="utf-8",
+            errors="replace",
+        )
+        evidence["interrupted"] = {
+            "checkpoint_replay": made_checkpoint,
+            "job": replay_done,
+            "source_content": replay_source["current_content"],
+        }
+        evidence["cleanup"] = {
+            "before_keys": before_cleanup_keys,
+            "after_keys": after_cleanup_keys,
+            "final_worker_exit": final_worker["exit"],
+            "deleted_job": deleted_job,
+            "tombstone_latest_job": tombstone["latest_job"],
+        }
+        evidence["logs"] = {
+            "worker_has_job_events": "worker_job" in worker_text,
+            "worker_has_content_sentinel": sentinel_content in worker_text,
+            "worker_has_filename": filename_sentinel in worker_text,
+            "api_has_content_sentinel": sentinel_content in api_log_text,
+        }
+        _write_json(evidence_dir / "s03-jobs.json", evidence)
+        _check(
+            checks,
+            "s03_interrupted_replay_cleanup_and_logs",
+            made_checkpoint is True
+            and replay_done["stage"] == "ready"
+            and replay_done["attempt"] == 2
+            and replay_source["current_content"] == "Interrupted replay body"
+            and deleted_job["stage"] == "cancelled"
+            and deleted_job["error_code"] == "source_deleted"
+            and tombstone["latest_job"] is None
+            and before_cleanup_keys >= 1
+            and after_cleanup_keys == before_cleanup_keys - 1
+            and "worker_job" in worker_text
+            and sentinel_content not in worker_text
+            and filename_sentinel not in worker_text
+            and sentinel_content not in api_log_text,
+            {
+                "replay_attempt": replay_done["attempt"],
+                "cleanup_keys": [before_cleanup_keys, after_cleanup_keys],
+                "logs": evidence["logs"],
+            },
+        )
 
 
 def _check(checks: dict[str, Any], name: str, condition: bool, detail: Any = None) -> None:
@@ -594,6 +891,7 @@ def run_acceptance(args: argparse.Namespace) -> int:
     temp_name: str | None = None
     compose_runtime_status = "not_run"
     stop_errors: list[str] = []
+    storage_root = Path(tempfile.mkdtemp(prefix="scout_s03_acceptance_"))
     try:
         db_info = _create_acceptance_database(args.main_db_url)
         admin_url = str(db_info["admin_url"])
@@ -605,7 +903,7 @@ def run_acceptance(args: argparse.Namespace) -> int:
             "host": db_info["host"],
             "port": db_info["port"],
         }
-        env_vars = _seed_env(main_url, test_url)
+        env_vars = _seed_env(main_url, test_url, storage_root)
         alembic = _alembic_executable()
         migration = _run([alembic, "upgrade", "head"], env_vars)
         _check(checks, "migration_upgrade_head_exit_zero", migration["returncode"] == 0, migration)
@@ -689,6 +987,7 @@ def run_acceptance(args: argparse.Namespace) -> int:
             main_url=main_url,
             test_url=test_url,
             log_path=demo_log,
+            storage_dir=storage_root,
         )
         startup = _wait_ready(demo_url)
 
@@ -915,6 +1214,8 @@ def run_acceptance(args: argparse.Namespace) -> int:
             {"sentinel_keys": sorted(sentinel_responses)},
         )
 
+        _run_s03_acceptance(demo_url, env_vars, storage_root, evidence_dir, checks)
+
         delay_log = evidence_dir / "delay-uvicorn.log"
         delay_process, delay_handle = _start_uvicorn(
             port=delay_port,
@@ -923,6 +1224,7 @@ def run_acceptance(args: argparse.Namespace) -> int:
             main_url=main_url,
             test_url=test_url,
             log_path=delay_log,
+            storage_dir=storage_root,
         )
         delay_startup = _wait_ready(delay_url)
         note_revision_two = next(
@@ -987,6 +1289,7 @@ def run_acceptance(args: argparse.Namespace) -> int:
             main_url=main_url,
             test_url=test_url,
             log_path=live_log,
+            storage_dir=storage_root,
         )
         live_startup = _wait_ready(live_url)
         with httpx.Client(base_url=live_url, timeout=5.0) as client:
@@ -1056,6 +1359,8 @@ def run_acceptance(args: argparse.Namespace) -> int:
             admin_url,
             temp_name,
         )
+        with suppress(Exception):
+            shutil.rmtree(storage_root, ignore_errors=True)
 
     checks["processes_stopped_cleanly"] = {
         "passed": not stop_errors,

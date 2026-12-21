@@ -17,7 +17,7 @@ COPY alembic ./alembic
 
 RUN uv sync --frozen --no-dev
 
-RUN useradd --create-home --uid 10001 scout
+RUN useradd --create-home --uid 10001 scout && mkdir -p /data/scout && chown -R scout:scout /data/scout
 
 USER scout
 

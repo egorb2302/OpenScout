@@ -213,7 +213,33 @@ class VersionOut(BaseModel):
     corpus_revision: str | None
     synthetic: bool
     origin: str
+    page_count: int = 0
+    page_map: dict[str, Any] = Field(
+        default_factory=lambda: {
+            "schema": "scout-page-map-v1",
+            "page_count": 0,
+            "pages": [],
+        }
+    )
     created_at: UtcDateTime
+
+
+class JobOut(BaseModel):
+    job_id: UUID
+    source_id: UUID
+    operation: str
+    stage: str
+    error_code: str | None
+    reason: str | None
+    retryable: bool
+    attempt: int
+    max_attempts: int
+    page_count: int | None
+    result_version_id: UUID | None
+    lease_until: UtcDateTime | None
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
+    completed_at: UtcDateTime | None
 
 
 class SourceOut(BaseModel):
@@ -228,6 +254,7 @@ class SourceOut(BaseModel):
     deleted_at: UtcDateTime | None
     current_version_id: UUID | None
     current_version: VersionOut | None
+    latest_job: JobOut | None = None
     created_at: UtcDateTime
     updated_at: UtcDateTime
 

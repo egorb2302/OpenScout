@@ -2,7 +2,7 @@
 
 - **Инженерный статус S02:** `verified` (160 тестов, 12/12 локальных проверок, 8/8 контейнерных проверок); дизайн-контракт — `reviews/S02/design-recheck-02-review.md` (PASS); independent implementation-ревью — `reviews/S02/implementation-review.md` (FAIL, D-040); recheck-01 — `reviews/S02/recheck-01-review.md` (ship, D-041); recheck-02 — `reviews/S02/recheck-02-review.md` (ship, D-042); recheck-03 — `reviews/S02/recheck-03-review.md` (ship, D-043); финальный коммит — маркер `.local/opencode/review-<sha12>.md` (ship, critical 0/high 0) и отчёт `.local/opencode/codex-report-<sha12>.md`; ревизия в `docs/progress.md`.
 - **Статус обучения:** `pending` → `walkthrough` → `practice` → `understood`. Сейчас `pending`. Последний статус ставит только Егор; таблица ниже заполняется по мере разбора и практики, инженерные исправления не меняют статус обучения автоматически.
-- **Ревизия кода:** коммит S02 в `docs/progress.md` и `git log` (база `8a8fedc`).
+- **Ревизия кода:** коммит S02 в `docs/progress.md` и `git log` (база `8a8fedc`). Снимок S02: S03 добавляет миграцию `0004_s03_ingestion_jobs` (jobs/cleanup/поля page_map/page_count/original_key), не меняя семантику S02; см. `learning/S03/index.md`.
 - **Основной учебный файл:** `learning/S02/index.md`.
 
 ## 1. Что показали независимые ревью

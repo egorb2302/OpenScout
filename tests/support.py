@@ -166,7 +166,8 @@ def truncate_corpus(test_url: str, main_url: str) -> None:
     execute_test_sql(
         test_url,
         main_url,
-        "TRUNCATE TABLE source_versions, sources, contents, workspaces CASCADE",
+        "TRUNCATE TABLE storage_cleanup, ingestion_jobs, source_versions, sources, "
+        "contents, workspaces CASCADE",
     )
 
 
@@ -177,6 +178,14 @@ def make_settings(
     delay_ms: int = 0,
     database_url: str | None = None,
     owner_id: Any = None,
+    storage_dir: Any = None,
+    job_lease_seconds: int | None = None,
+    job_max_attempts: int | None = None,
+    parse_timeout_seconds: float | None = None,
+    storage_orphan_grace_seconds: int | None = None,
+    storage_tmp_grace_seconds: int | None = None,
+    orphan_reconcile_seconds: int | None = None,
+    worker_poll_seconds: float | None = None,
 ) -> Settings:
     kwargs: dict[str, Any] = {
         "mode": mode,
@@ -187,6 +196,22 @@ def make_settings(
     }
     if owner_id is not None:
         kwargs["owner_id"] = owner_id
+    if storage_dir is not None:
+        kwargs["storage_dir"] = storage_dir
+    if job_lease_seconds is not None:
+        kwargs["job_lease_seconds"] = job_lease_seconds
+    if job_max_attempts is not None:
+        kwargs["job_max_attempts"] = job_max_attempts
+    if parse_timeout_seconds is not None:
+        kwargs["parse_timeout_seconds"] = parse_timeout_seconds
+    if storage_orphan_grace_seconds is not None:
+        kwargs["storage_orphan_grace_seconds"] = storage_orphan_grace_seconds
+    if storage_tmp_grace_seconds is not None:
+        kwargs["storage_tmp_grace_seconds"] = storage_tmp_grace_seconds
+    if orphan_reconcile_seconds is not None:
+        kwargs["orphan_reconcile_seconds"] = orphan_reconcile_seconds
+    if worker_poll_seconds is not None:
+        kwargs["worker_poll_seconds"] = worker_poll_seconds
     return Settings(**kwargs)
 
 
