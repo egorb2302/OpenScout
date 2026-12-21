@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.write(error_to_json("original_missing") + "\n")
         return 0
     except OSError:
-        sys.stdout.write(error_to_json("original_missing") + "\n")
+        sys.stdout.write(error_to_json("internal_error") + "\n")
         return 0
     try:
         if len(data) > MAX_UPLOAD_FILE_BYTES:

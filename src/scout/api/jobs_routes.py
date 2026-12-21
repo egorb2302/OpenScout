@@ -74,7 +74,42 @@ async def _read_json_body(request: Request) -> Any:
         ) from exc
 
 
+def _multipart_boundary(content_type: str) -> bytes | None:
+    for segment in content_type.split(";")[1:]:
+        key, separator, value = segment.strip().partition("=")
+        if not separator or key.strip().lower() != "boundary":
+            continue
+        boundary = value.strip()
+        if len(boundary) >= 2 and boundary[0] == '"' and boundary[-1] == '"':
+            boundary = boundary[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+        if not boundary:
+            return None
+        try:
+            return boundary.encode("latin-1")
+        except UnicodeEncodeError:
+            return None
+    return None
+
+
+def _has_closing_boundary(raw_body: bytes, boundary: bytes) -> bool:
+    marker = b"--" + boundary + b"--"
+    start = 0
+    while True:
+        position = raw_body.find(marker, start)
+        if position == -1:
+            return False
+        if position == 0 or raw_body[position - 1 : position] == b"\n":
+            tail = raw_body[position + len(marker) :]
+            if not tail or tail.startswith(b"\r\n") or tail.startswith(b"\n"):
+                return True
+        start = position + 1
+
+
 async def _parse_form(request: Request) -> list[tuple[str, Any]]:
+    raw_body = await request.body()
+    boundary = _multipart_boundary(request.headers.get("content-type", ""))
+    if boundary is None or not _has_closing_boundary(raw_body, boundary):
+        raise validation_error("body", "value_error", "Invalid multipart request")
     try:
         form = await request.form(
             max_files=2,

@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import os
 import time
+from pathlib import Path
 from uuid import UUID
 
 import pytest
@@ -849,6 +850,102 @@ async def test_worker_once_processes_job_when_tmp_delete_denied(
         job = (await client.get(f"/api/v1/jobs/{job_id}")).json()
         assert job["stage"] == "ready"
         assert job["error_code"] is None
+
+
+async def test_worker_once_processes_job_when_storage_entry_unreadable(
+    test_url: str,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    storage_dir = tmp_path / "storage"
+    app = app_for(test_url, OWNER_A, storage_dir=storage_dir)
+    storage = Storage(storage_dir)
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Unreadable entry")
+        uploaded = await upload_source_file(
+            client,
+            space["id"],
+            filename="doc.txt",
+            data=b"Queue survives unreadable storage entry",
+            title="Unreadable entry job",
+            idempotency_key="unreadable-entry-job",
+        )
+        assert uploaded.status_code == 202, uploaded.text
+        job_id = uploaded.json()["job_id"]
+        storage.ensure_dirs()
+        old_time = time.time() - 7200
+        stuck_key = "originals/" + ("9" * 32)
+        stuck_temp = storage.temp_path_for(stuck_key)
+        stuck_temp.write_bytes(b"unreadable temp")
+        os.utime(stuck_temp, (old_time, old_time))
+        original_is_file = Path.is_file
+
+        def denied_is_file(self: Path) -> bool:
+            if self.name == stuck_temp.name:
+                raise PermissionError(str(self))
+            return original_is_file(self)
+
+        monkeypatch.setattr(Path, "is_file", denied_is_file)
+        processed = await run_worker_once(app.state.settings)
+        assert processed is True
+        assert stuck_temp.exists()
+        job = (await client.get(f"/api/v1/jobs/{job_id}")).json()
+        assert job["stage"] == "ready"
+        assert job["error_code"] is None
+
+
+async def test_parse_internal_error_is_retryable_and_retry_publishes(
+    test_url: str,
+    tmp_path,
+    monkeypatch,
+) -> None:
+    storage_dir = tmp_path / "storage"
+    app = app_for(test_url, OWNER_A, storage_dir=storage_dir)
+    storage = Storage(storage_dir)
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Retryable parse error")
+        uploaded = await upload_source_file(
+            client,
+            space["id"],
+            filename="doc.txt",
+            data=b"Retry after controlled parse read error",
+            title="Retryable internal error",
+            idempotency_key="retryable-parse-error",
+        )
+        assert uploaded.status_code == 202, uploaded.text
+        job_id = uploaded.json()["job_id"]
+        source_id = uploaded.json()["source_id"]
+        calls = {"count": 0}
+
+        async def flaky_child(path, file_format, timeout_seconds, cancel_event):
+            calls["count"] += 1
+            if calls["count"] == 1:
+                return ("error", ParsingError("internal_error"))
+            return await _run_parse_child(path, file_format, timeout_seconds, cancel_event)
+
+        monkeypatch.setattr("scout.worker._run_parse_child", flaky_child)
+        outcomes = await run_worker_steps(app)
+        assert outcomes == ["failed"]
+        failed = (await client.get(f"/api/v1/jobs/{job_id}")).json()
+        assert failed["stage"] == "failed"
+        assert failed["error_code"] == "internal_error"
+        assert failed["retryable"] is True
+        assert failed["attempt"] == 1
+        row = await job_row(app, job_id)
+        assert row is not None and row.original_key is not None
+        original_key = row.original_key
+        assert storage.path_for(original_key).exists()
+        retried = await client.post(f"/api/v1/jobs/{job_id}/retry")
+        assert retried.status_code == 202, retried.text
+        assert retried.json()["stage"] == "queued"
+        outcomes = await run_worker_steps(app)
+        assert outcomes == ["ready"]
+        ready = (await client.get(f"/api/v1/jobs/{job_id}")).json()
+        assert ready["stage"] == "ready"
+        assert ready["attempt"] == 2
+        assert calls["count"] == 2
+        detail = (await client.get(f"/api/v1/spaces/{space['id']}/sources/{source_id}")).json()
+        assert detail["current_content"] == "Retry after controlled parse read error"
 
 
 async def test_original_read_os_error_fails_job_without_crashing_queue(

@@ -296,6 +296,53 @@ async def test_multipart_part_limit_violations_return_validation_error(
     await app.state.engine.dispose()
 
 
+async def test_truncated_multipart_missing_closing_boundary_rejected(
+    test_url: str,
+    tmp_path,
+) -> None:
+    storage_dir = tmp_path / "storage"
+    app = app_for(test_url, OWNER_A, storage_dir=storage_dir)
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "Truncated multipart")
+        boundary = "----scout-truncated-boundary"
+        body = (
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="kind"\r\n\r\n'
+            "vacancy\r\n"
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="title"\r\n\r\n'
+            "Truncated request\r\n"
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="file"; filename="doc.txt"\r\n'
+            "Content-Type: text/plain\r\n\r\n"
+            "Hello file\r\n"
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="metadata"\r\n\r\n'
+            '{"partial": true'
+        ).encode()
+        response = await client.post(
+            f"/api/v1/spaces/{space['id']}/sources",
+            content=body,
+            headers={
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+                "Idempotency-Key": "truncated-multipart",
+            },
+        )
+        assert response.status_code == 422
+        assert response.json()["code"] == "validation_error"
+        assert "Hello file" not in response.text
+        assert (
+            fetch_test_scalar(
+                test_url,
+                "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout",
+                "SELECT count(*) FROM ingestion_jobs",
+            )
+            == 0
+        )
+        assert len(list(Storage(storage_dir).scan_original_keys())) == 0
+    await app.state.engine.dispose()
+
+
 async def test_version_upload_keeps_previous_until_ready_and_snapshots_title(
     test_url: str,
     tmp_path,

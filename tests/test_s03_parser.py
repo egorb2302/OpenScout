@@ -118,6 +118,72 @@ def test_parse_pdf_total_length_includes_page_separators() -> None:
     assert too_long.value.code == "content_too_long"
 
 
+def test_storage_scan_isolates_permission_errors(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    storage = Storage(tmp_path / "root")
+    kept_key, _, _ = storage.write_original(b"kept file")
+    denied_key, _, _ = storage.write_original(b"denied file")
+    storage.ensure_dirs()
+    kept_temp_key = "originals/" + ("1" * 32)
+    denied_temp_key = "originals/" + ("2" * 32)
+    kept_temp = storage.temp_path_for(kept_temp_key)
+    kept_temp.write_bytes(b"temp kept")
+    denied_temp = storage.temp_path_for(denied_temp_key)
+    denied_temp.write_bytes(b"temp denied")
+    denied_names = {denied_key.split("/", 1)[1], denied_temp.name}
+    original_is_file = Path.is_file
+
+    def denied_is_file(self: Path) -> bool:
+        if self.name in denied_names:
+            raise PermissionError(str(self))
+        return original_is_file(self)
+
+    monkeypatch.setattr(Path, "is_file", denied_is_file)
+    originals = dict(storage.scan_original_keys())
+    temps = dict(storage.scan_temp_files())
+    assert kept_key in originals
+    assert denied_key not in originals
+    assert kept_temp_key in temps
+    assert denied_temp_key not in temps
+    original_iterdir = Path.iterdir
+
+    def denied_iterdir(self: Path) -> object:
+        if self == tmp_path / "root" / "tmp":
+            raise PermissionError(str(self))
+        return original_iterdir(self)
+
+    monkeypatch.setattr(Path, "iterdir", denied_iterdir)
+    assert storage.scan_temp_files() == []
+
+
+def test_parse_child_unreadable_original_is_internal_error(tmp_path: Path) -> None:
+    directory = tmp_path / "not-a-file"
+    directory.mkdir()
+    unreadable = subprocess.run(
+        [sys.executable, "-m", "scout.parse_child", str(directory), "txt"],
+        capture_output=True,
+        check=False,
+        timeout=30,
+    )
+    assert unreadable.returncode == 0
+    assert unreadable.stderr == b""
+    unreadable_payload = json.loads(unreadable.stdout.decode("utf-8"))
+    assert unreadable_payload["ok"] is False
+    assert unreadable_payload["error_code"] == "internal_error"
+    missing = subprocess.run(
+        [sys.executable, "-m", "scout.parse_child", str(tmp_path / "missing.txt"), "txt"],
+        capture_output=True,
+        check=False,
+        timeout=30,
+    )
+    assert missing.returncode == 0
+    missing_payload = json.loads(missing.stdout.decode("utf-8"))
+    assert missing_payload["ok"] is False
+    assert missing_payload["error_code"] == "original_missing"
+
+
 def test_storage_scan_skips_files_vanishing_during_stat(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -187,6 +253,16 @@ def test_page_map_validator_rejects_bad_maps() -> None:
             "schema": "scout-page-map-v1",
             "page_count": 1,
             "pages": [{"page": 1, "char_start": 0, "char_end": 7}],
+        },
+        {
+            "schema": "scout-page-map-v1",
+            "page_count": 1,
+            "pages": [{"page": True, "char_start": 0, "char_end": 6}],
+        },
+        {
+            "schema": "scout-page-map-v1",
+            "page_count": 1,
+            "pages": [{"page": 1.0, "char_start": 0, "char_end": 6}],
         },
         {"schema": "scout-page-map-v1", "page_count": 0, "pages": []},
     ]

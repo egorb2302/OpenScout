@@ -1,14 +1,14 @@
-INFO:     Started server process [20600]
+INFO:     Started server process [10528]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
 INFO:     Uvicorn running on http://127.0.0.1:8089 (Press CTRL+C to quit)
-{"duration_ms": 20.324, "event": "http_request", "method": "GET", "mode": "live", "request_id": "c43c6c757222fc7843a62090b653d3de", "route_template": "/api/v1/health/live", "status": 200}
-{"duration_ms": 35.131, "event": "http_request", "method": "GET", "mode": "live", "request_id": "eee68e49603adcfc5d83cdc501f1dcc5", "route_template": "/api/v1/health/ready", "status": 200}
-{"duration_ms": 52.722, "event": "http_request", "method": "GET", "mode": "live", "request_id": "4fe3e734216af716965887230fdd558a", "route_template": "/api/v1/meta", "status": 200}
-{"duration_ms": 1.523, "event": "http_request", "method": "POST", "mode": "live", "request_id": "e48803dd48194f8c90c2327779111912", "route_template": "/api/v1/ask", "status": 503}
-{"duration_ms": 0.733, "event": "http_request", "method": "POST", "mode": "live", "request_id": "dc75230761234f334af3aa16c55c5471", "route_template": "/api/v1/ask", "status": 503}
-{"duration_ms": 1.532, "event": "http_request", "method": "GET", "mode": "live", "request_id": "bd358310bd0b93b06c52c1b0b182e4d5", "route_template": "/api/v1/demo/corpus", "status": 409}
-{"duration_ms": 1.15, "event": "http_request", "method": "GET", "mode": "live", "request_id": "bc2b6d362ae7180a389591433857987f", "route_template": "/api/v1/demo/corpus/{version_id}", "status": 409}
-{"duration_ms": 1.243, "event": "http_request", "method": "POST", "mode": "live", "request_id": "28a2294f00c71931347a47b3a3e66b35", "route_template": "/api/v1/demo/sources/{source_id}/pull", "status": 409}
-{"duration_ms": 1.04, "event": "http_request", "method": "GET", "mode": "live", "request_id": "6b928c4bd5440bdfabcab05fd4a64922", "route_template": "/api/v1/health/live", "status": 200}
-{"duration_ms": 11.234, "event": "http_request", "method": "GET", "mode": "live", "request_id": "01ca125d57b342e309b1a1e4323ab83e", "route_template": "/api/v1/health/ready", "status": 200}
+{"duration_ms": 19.543, "event": "http_request", "method": "GET", "mode": "live", "request_id": "1123709ad46af4aae013c348f7588e2a", "route_template": "/api/v1/health/live", "status": 200}
+{"duration_ms": 32.424, "event": "http_request", "method": "GET", "mode": "live", "request_id": "e5c94cd97cd6b388cf4ed9b147da9e1e", "route_template": "/api/v1/health/ready", "status": 200}
+{"duration_ms": 51.757, "event": "http_request", "method": "GET", "mode": "live", "request_id": "134ff2de61745dad85b920c3f026e871", "route_template": "/api/v1/meta", "status": 200}
+{"duration_ms": 1.325, "event": "http_request", "method": "POST", "mode": "live", "request_id": "49a60e0f46269dc025fae486d5fc984a", "route_template": "/api/v1/ask", "status": 503}
+{"duration_ms": 1.048, "event": "http_request", "method": "POST", "mode": "live", "request_id": "c1cb4752bb39cdbee57e0401ed6e26b0", "route_template": "/api/v1/ask", "status": 503}
+{"duration_ms": 1.786, "event": "http_request", "method": "GET", "mode": "live", "request_id": "3caf49473e16f9fc707561263658d4e2", "route_template": "/api/v1/demo/corpus", "status": 409}
+{"duration_ms": 1.24, "event": "http_request", "method": "GET", "mode": "live", "request_id": "d02291d603726522b4aae169f82f1de2", "route_template": "/api/v1/demo/corpus/{version_id}", "status": 409}
+{"duration_ms": 1.34, "event": "http_request", "method": "POST", "mode": "live", "request_id": "1a042fc33f889479264d7633371ba532", "route_template": "/api/v1/demo/sources/{source_id}/pull", "status": 409}
+{"duration_ms": 0.656, "event": "http_request", "method": "GET", "mode": "live", "request_id": "98af3fa8a1a6099a0e00e14fa5e18bd6", "route_template": "/api/v1/health/live", "status": 200}
+{"duration_ms": 9.892, "event": "http_request", "method": "GET", "mode": "live", "request_id": "d642b30444997e00d5ffecceba6271c6", "route_template": "/api/v1/health/ready", "status": 200}

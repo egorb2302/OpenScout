@@ -117,30 +117,38 @@ class Storage:
 
     def scan_original_keys(self) -> list[tuple[str, float]]:
         directory = self._originals_dir()
-        if not directory.is_dir():
+        try:
+            if not directory.is_dir():
+                return []
+            entries = list(directory.iterdir())
+        except OSError:
             return []
         found: list[tuple[str, float]] = []
-        for entry in directory.iterdir():
+        for entry in entries:
             try:
                 if entry.is_file() and OBJECT_ID_PATTERN.fullmatch(entry.name):
                     found.append((f"originals/{entry.name}", entry.stat().st_mtime))
-            except FileNotFoundError:
+            except OSError:
                 continue
         return sorted(found)
 
     def scan_temp_files(self) -> list[tuple[str, float]]:
         directory = self._tmp_dir()
-        if not directory.is_dir():
+        try:
+            if not directory.is_dir():
+                return []
+            entries = list(directory.iterdir())
+        except OSError:
             return []
         found: list[tuple[str, float]] = []
-        for entry in directory.iterdir():
+        for entry in entries:
             try:
                 if not entry.is_file() or not entry.name.endswith(".part"):
                     continue
                 object_id = entry.name[: -len(".part")]
                 if OBJECT_ID_PATTERN.fullmatch(object_id):
                     found.append((f"originals/{object_id}", entry.stat().st_mtime))
-            except FileNotFoundError:
+            except OSError:
                 continue
         return sorted(found)
 

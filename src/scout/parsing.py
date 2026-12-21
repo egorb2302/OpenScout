@@ -118,7 +118,7 @@ def validate_page_map(page_map: Any, normalized_text: str) -> None:
         page_number = entry["page"]
         start = entry["char_start"]
         end = entry["char_end"]
-        if page_number != index:
+        if type(page_number) is not int or page_number != index:
             raise ValueError("Page numbers must be sequential")
         if (
             not isinstance(start, int)
