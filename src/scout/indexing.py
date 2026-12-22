@@ -18,6 +18,7 @@ from scout.api.schemas import (
 from scout.chunking import (
     CHUNK_NORMALIZATION_ID,
     CHUNKER_REVISION,
+    SUPPORTED_CHUNKER_REVISIONS,
     TOKENIZER_ID,
     ChunkDraft,
     ChunkingError,
@@ -37,6 +38,7 @@ from scout.embedding import (
     embedding_model_for,
 )
 from scout.errors import ApiError
+from scout.lexical import build_chunk_lexical_metadata
 from scout.limits import (
     EMBEDDING_CACHE_BATCH_SIZE,
     MAX_CHUNK_MAX_TOKENS,
@@ -171,8 +173,9 @@ def resolve_index_config(
         raise IndexConfigError("metric", "Unsupported value")
     if values["tokenizer_id"] != TOKENIZER_ID:
         raise IndexConfigError("tokenizer_id", "Unsupported value")
-    if values["chunker_revision"] != CHUNKER_REVISION:
+    if values["chunker_revision"] not in SUPPORTED_CHUNKER_REVISIONS:
         raise IndexConfigError("chunker_revision", "Unsupported value")
+    chunker_revision = str(values["chunker_revision"])
     max_tokens = values["max_tokens"]
     overlap_tokens = values["overlap_tokens"]
     try:
@@ -190,7 +193,7 @@ def resolve_index_config(
             dimension=dimension,
             metric="cosine",
             tokenizer_id=TOKENIZER_ID,
-            chunker_revision=CHUNKER_REVISION,
+            chunker_revision=chunker_revision,
             max_tokens=max_tokens,
             overlap_tokens=overlap_tokens,
         )
@@ -199,7 +202,7 @@ def resolve_index_config(
         dimension=dimension,
         metric="cosine",
         tokenizer_id=TOKENIZER_ID,
-        chunker_revision=CHUNKER_REVISION,
+        chunker_revision=chunker_revision,
         max_tokens=max_tokens,
         overlap_tokens=overlap_tokens,
     )
@@ -275,6 +278,7 @@ def build_chunks(
             overlap_tokens=config.overlap_tokens,
             parser_rev=parser_rev,
             dimension=config.dimension,
+            chunker_revision=config.chunker_revision,
         )
         validate_chunk_slice(
             normalized_text,
@@ -716,6 +720,7 @@ async def ensure_chunk_slice(
         dimension=config.dimension,
         page_map=page_map,
     )
+    lexical_metadata = build_chunk_lexical_metadata(text, chunks)
     existing = (
         await session.execute(
             select(ChunkSlice).where(
@@ -742,7 +747,7 @@ async def ensure_chunk_slice(
         )
         if len(rows) != len(chunks):
             raise EmbeddingError("Existing chunk slice is inconsistent")
-        for row, draft in zip(rows, chunks, strict=True):
+        for row, draft, metadata in zip(rows, chunks, lexical_metadata, strict=True):
             if (
                 row.position != draft.position
                 or row.heading != draft.heading
@@ -753,6 +758,8 @@ async def ensure_chunk_slice(
                 or row.content_hash != draft.content_hash
                 or row.normalized_text != draft.normalized_text
                 or row.parser_rev != draft.parser_rev
+                or row.lexical_text != metadata[0]
+                or row.lexical_spans != metadata[1]
             ):
                 raise EmbeddingError("Existing chunk slice does not match deterministic chunks")
         return existing, rows
@@ -784,11 +791,13 @@ async def ensure_chunk_slice(
             char_end=draft.char_end,
             token_count=draft.token_count,
             normalized_text=draft.normalized_text,
+            lexical_text=lexical_metadata[index][0],
+            lexical_spans=lexical_metadata[index][1],
             content_hash=draft.content_hash,
             parser_rev=draft.parser_rev,
             created_at=now,
         )
-        for draft in chunks
+        for index, draft in enumerate(chunks)
     ]
     session.add_all(rows)
     await session.flush()

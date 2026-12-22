@@ -16,6 +16,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx
 from sqlalchemy import create_engine, text
@@ -2050,6 +2051,469 @@ def _run_s05_acceptance(
         stub_thread.join(timeout=5)
 
 
+def _run_s06_acceptance(
+    base_url: str,
+    env_vars: dict[str, str],
+    evidence_dir: Path,
+    checks: dict[str, Any],
+) -> None:
+    from scout.lexical import LEXICAL_NORMALIZATION_REV
+    from tests.support import sync_database_url
+
+    evidence: dict[str, Any] = {
+        "worker_runs": [],
+        "positives": {},
+    }
+    dotnet_content = (
+        "# Requirements\n\n"
+        "Commercial experience with .NET and C# is required. "
+        "Node.js developer tooling is preferred."
+    )
+    cpp_content = "# Requirements\n\nModern C++ and C experience is required."
+    aspnet_content = "Experience with ASP.NET services and Node.js developer workflows."
+    paraphrase_content = (
+        "We documented retrieval workflows for archived records. "
+        "This role builds reliable evidence pipelines."
+    )
+
+    def run_worker() -> None:
+        completed = _run([sys.executable, "-m", "scout.worker", "--once"], env_vars)
+        evidence["worker_runs"].append(
+            {
+                "exit": completed["returncode"],
+                "elapsed_ms": completed["elapsed_ms"],
+                "stderr_tail": completed["stderr"][-200:],
+            }
+        )
+
+    def upload(
+        client: httpx.Client,
+        space_id: str,
+        key: str,
+        title: str,
+        kind: str,
+        content: str,
+    ) -> str:
+        response = client.post(
+            f"/api/v1/spaces/{space_id}/sources",
+            data={"kind": kind, "title": title},
+            files={"file": (f"{key}.md", content.encode("utf-8"), "text/plain")},
+            headers={"Idempotency-Key": key},
+        )
+        assert response.status_code == 202, response.text
+        run_worker()
+        deadline = time.time() + 20
+        last: dict[str, Any] = {}
+        while time.time() < deadline:
+            job = client.get(f"/api/v1/jobs/{response.json()['job_id']}")
+            if job.status_code == 200:
+                last = job.json()
+                if last["stage"] == "ready":
+                    return str(response.json()["source_id"])
+            time.sleep(0.05)
+        raise AssertionError(f"S06 acceptance job did not finish: {last}")
+
+    def wait_run(client: httpx.Client, run_id: str) -> dict[str, Any]:
+        deadline = time.time() + 30
+        last: dict[str, Any] = {}
+        while time.time() < deadline:
+            response = client.get(f"/api/v1/runs/{run_id}")
+            if response.status_code == 200:
+                last = response.json()
+                if last["status"] in ("ready", "failed"):
+                    return last
+            run_worker()
+            time.sleep(0.05)
+        return last
+
+    def has_key(value: Any, target: str) -> bool:
+        if isinstance(value, dict):
+            return target in value or any(has_key(item, target) for item in value.values())
+        if isinstance(value, list):
+            return any(has_key(item, target) for item in value)
+        return False
+
+    def source_labels(candidates: list[dict[str, Any]], labels: dict[str, str]) -> list[str]:
+        return [labels.get(str(item["source_id"]), "other") for item in candidates]
+
+    def sanitize_plan(node: Any) -> Any:
+        safe_keys = {
+            "Node Type",
+            "Relation Name",
+            "Index Name",
+            "Plan Width",
+            "Actual Rows",
+            "Actual Loops",
+            "Plan Rows",
+            "Actual Total Time",
+            "Shared Hit Blocks",
+            "Shared Read Blocks",
+            "Shared Dirtied Blocks",
+            "Shared Written Blocks",
+            "Local Hit Blocks",
+            "Local Read Blocks",
+            "Local Dirtied Blocks",
+            "Temp Read Blocks",
+            "Temp Written Blocks",
+            "Plans",
+        }
+        if isinstance(node, dict):
+            return {key: sanitize_plan(value) for key, value in node.items() if key in safe_keys}
+        if isinstance(node, list):
+            return [sanitize_plan(item) for item in node]
+        return node
+
+    with httpx.Client(base_url=base_url, timeout=25.0) as client:
+        space_resp = client.post(
+            "/api/v1/spaces",
+            json={"title": "S06 acceptance hybrid", "template": "career_intelligence"},
+        )
+        assert space_resp.status_code == 201, space_resp.text
+        space_id = space_resp.json()["id"]
+        labels: dict[str, str] = {}
+        dotnet = upload(
+            client, space_id, "acceptance-s06-dotnet", "S06 .NET role", "vacancy", dotnet_content
+        )
+        cpp = upload(client, space_id, "acceptance-s06-cpp", "S06 C++ role", "vacancy", cpp_content)
+        aspnet = upload(
+            client, space_id, "acceptance-s06-aspnet", "S06 ASP.NET note", "note", aspnet_content
+        )
+        paraphrase = upload(
+            client,
+            space_id,
+            "acceptance-s06-paraphrase",
+            "S06 paraphrase target",
+            "vacancy",
+            paraphrase_content,
+        )
+        labels.update({dotnet: "dotnet", cpp: "cpp", aspnet: "aspnet", paraphrase: "paraphrase"})
+        for index in range(25):
+            source_id = upload(
+                client,
+                space_id,
+                f"acceptance-s06-distractor-{index}",
+                f"S06 distractor {index}",
+                "note",
+                f"Unrelated archival note number {index} about gardening and cooking.",
+            )
+            labels[source_id] = f"distractor-{index}"
+
+        lexical_dotnet = client.post(
+            f"/api/v1/spaces/{space_id}/search",
+            json={"query": ".NET", "strategy": "lexical", "limit": 10},
+        )
+        assert lexical_dotnet.status_code == 200, lexical_dotnet.text
+        lexical_body = lexical_dotnet.json()
+        lexical_labels = source_labels(lexical_body["candidates"], labels)
+        lexical_ok = (
+            lexical_body["retrieval_config"]["mode"] == "lexical-fts-v1"
+            and "dotnet" in lexical_labels
+            and "aspnet" in lexical_labels
+            and "cpp" not in lexical_labels
+            and lexical_body["diagnostics"]["lexical"]["query_terms"] == ["tdotnet"]
+        )
+
+        lexical_cpp = client.post(
+            f"/api/v1/spaces/{space_id}/search",
+            json={"query": "C++", "strategy": "lexical", "limit": 10},
+        )
+        assert lexical_cpp.status_code == 200, lexical_cpp.text
+        cpp_labels = source_labels(lexical_cpp.json()["candidates"], labels)
+        cpp_ok = cpp_labels == ["cpp"]
+
+        vector_dotnet = client.post(
+            f"/api/v1/spaces/{space_id}/search",
+            json={"query": ".NET", "strategy": "vector", "limit": 5},
+        )
+        assert vector_dotnet.status_code == 200, vector_dotnet.text
+        vector_body = vector_dotnet.json()
+        vector_ok = (
+            vector_body["retrieval_config"]["mode"] == "vector-exact-v1"
+            and bool(vector_body["candidates"])
+            and all(
+                item["diagnostics"]["vector"]["rank"] == item["rank"]
+                for item in vector_body["candidates"]
+            )
+        )
+
+        hybrid_dotnet = client.post(
+            f"/api/v1/spaces/{space_id}/search",
+            json={"query": ".NET", "strategy": "hybrid", "limit": 20},
+        )
+        assert hybrid_dotnet.status_code == 200, hybrid_dotnet.text
+        hybrid_body = hybrid_dotnet.json()
+        hybrid_ok = (
+            hybrid_body["strategy"] == "hybrid"
+            and hybrid_body["retrieval_config"]["mode"] == "hybrid-rrf-v1"
+            and 1 <= len(hybrid_body["candidates"]) <= 10
+            and hybrid_body["diagnostics"]["fusion"]["k"] == 60
+        )
+        for item in hybrid_body["candidates"]:
+            diag = item["diagnostics"]
+            expected = 0.0
+            if diag["vector"]["rank"] is not None:
+                expected += 1.0 / (60 + diag["vector"]["rank"])
+            if diag["lexical"]["rank"] is not None:
+                expected += 1.0 / (60 + diag["lexical"]["rank"])
+            if abs(diag["hybrid"]["score"] - expected) > 1e-9:
+                hybrid_ok = False
+            if diag["final"]["rank"] != item["rank"]:
+                hybrid_ok = False
+
+        hybrid_ids = {item["chunk_id"] for item in hybrid_body["candidates"]}
+        reranked = client.post(
+            f"/api/v1/spaces/{space_id}/search",
+            json={
+                "query": ".NET",
+                "strategy": "hybrid",
+                "reranker": "local-coverage-v1",
+                "limit": 20,
+            },
+        )
+        assert reranked.status_code == 200, reranked.text
+        reranked_body = reranked.json()
+        rerank_ids = {item["chunk_id"] for item in reranked_body["candidates"]}
+        rerank_ok = (
+            rerank_ids == hybrid_ids
+            and reranked_body["reranker"] == "local-coverage-v1"
+            and reranked_body["diagnostics"]["reranking"]["name"] == "local-coverage-v1"
+            and all(
+                item["diagnostics"]["reranker"] is not None for item in reranked_body["candidates"]
+            )
+        )
+
+        compare_dotnet = client.post(
+            f"/api/v1/spaces/{space_id}/search/compare",
+            json={"query": ".NET", "limit": 5},
+        )
+        assert compare_dotnet.status_code == 200, compare_dotnet.text
+        compare_body = compare_dotnet.json()
+        compare_labels = {
+            name: source_labels(strategy["candidates"], labels)
+            for name, strategy in compare_body["strategies"].items()
+        }
+        compare_dotnet_ok = (
+            set(compare_body["strategies"]) == {"vector", "lexical", "hybrid"}
+            and compare_body["limit"] == 5
+            and "dotnet" in compare_labels["lexical"]
+            and "cpp" not in compare_labels["lexical"]
+            and compare_body["coverage"]["candidate_count"]
+            == len(
+                {
+                    item["chunk_id"]
+                    for strategy in compare_body["strategies"].values()
+                    for item in strategy["candidates"]
+                }
+            )
+        )
+
+        paraphrase_query = "documenting retrieve workflow"
+        compare_paraphrase = client.post(
+            f"/api/v1/spaces/{space_id}/search/compare",
+            json={"query": paraphrase_query, "limit": 5},
+        )
+        assert compare_paraphrase.status_code == 200, compare_paraphrase.text
+        para_body = compare_paraphrase.json()
+        para_labels = {
+            name: source_labels(strategy["candidates"], labels)
+            for name, strategy in para_body["strategies"].items()
+        }
+        paraphrase_ok = (
+            "paraphrase" in para_labels["vector"]
+            and "paraphrase" not in para_labels["lexical"]
+            and bool(para_body["strategies"]["lexical"]["candidates"]) is False
+            and bool(para_body["strategies"]["hybrid"]["candidates"])
+            and para_body["strategies"]["lexical"]["pool_count"] == 0
+        )
+
+        dataset_diag = client.post(
+            f"/api/v1/spaces/{space_id}/search",
+            json={"query": ".NET", "strategy": "hybrid", "limit": 5},
+        )
+        assert dataset_diag.status_code == 200, dataset_diag.text
+        assert "query_terms" in dataset_diag.json()["diagnostics"]["lexical"]
+
+        created = client.post(
+            f"/api/v1/spaces/{space_id}/questions",
+            json={
+                "question": "Where is .NET and C# experience required?",
+                "strategy": "hybrid",
+                "reranker": "local-coverage-v1",
+            },
+            headers={"Idempotency-Key": "acceptance-s06-question"},
+        )
+        assert created.status_code == 202, created.text
+        run_id = created.json()["run_id"]
+        run = wait_run(client, run_id)
+        all_citations_exact = bool(run.get("citations"))
+        dotnet_citation_ok = False
+        for citation in run.get("citations", []):
+            passage_resp = client.get(
+                f"/api/v1/versions/{citation['version_id']}/passages/{citation['chunk_id']}"
+            )
+            if passage_resp.status_code != 200:
+                all_citations_exact = False
+                continue
+            chunk = passage_resp.json()["chunk"]
+            if chunk["quote"] is None:
+                all_citations_exact = False
+                continue
+            start = citation["char_start"] - chunk["char_start"]
+            end = citation["char_end"] - chunk["char_start"]
+            exact = (
+                chunk["quote"][start:end] == citation["quote"]
+                and citation["evidence_lost"] is False
+            )
+            all_citations_exact = all_citations_exact and exact
+            if (
+                citation["source_id"] == dotnet
+                and citation["quote"] in dotnet_content
+                and ".NET" in citation["quote"]
+            ):
+                dotnet_citation_ok = dotnet_citation_ok or exact
+        citation_ok = all_citations_exact and dotnet_citation_ok
+        run_debug = {
+            "status": run.get("status"),
+            "outcome": run.get("outcome"),
+            "strategy": run.get("strategy"),
+            "reranker": run.get("reranker"),
+            "mode": run["retrieval_config"]["mode"]
+            if isinstance(run.get("retrieval_config"), dict)
+            else None,
+            "normalization": run["retrieval_config"].get("lexical_config", {}).get("normalization")
+            if isinstance(run.get("retrieval_config"), dict)
+            else None,
+            "has_counts": bool(
+                run.get("retrieval_config", {}).get("counts")
+                if isinstance(run.get("retrieval_config"), dict)
+                else None
+            ),
+            "retrieval_has_query_terms": has_key(run.get("retrieval_config", {}), "query_terms"),
+            "candidates_have_query_terms": has_key(run.get("candidate_ids", []), "query_terms"),
+            "citation_ok": citation_ok,
+            "citations": len(run.get("citations", [])),
+            "claims": len(run.get("claims", [])),
+        }
+        run_ok = (
+            run_debug["status"] == "ready"
+            and run_debug["outcome"] == "answered"
+            and run_debug["strategy"] == "hybrid"
+            and run_debug["reranker"] == "local-coverage-v1"
+            and run_debug["mode"] == "hybrid-rrf-v1"
+            and run_debug["normalization"] == LEXICAL_NORMALIZATION_REV
+            and run_debug["has_counts"]
+            and not run_debug["retrieval_has_query_terms"]
+            and not run_debug["candidates_have_query_terms"]
+            and run_debug["citation_ok"]
+        )
+
+        explain_payload = client.get("/api/v1/health/ready")
+        assert explain_payload.status_code == 200
+        engine = create_engine(
+            sync_database_url(env_vars["SCOUT_DATABASE_URL"]), poolclass=NullPool
+        )
+        try:
+            with engine.begin() as connection:
+                connection.execute(text("SET LOCAL enable_seqscan = off"))
+                explain_rows = connection.execute(
+                    text(
+                        "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) "
+                        "WITH query AS (SELECT to_tsquery('simple'::regconfig, :tsq) AS tsq), "
+                        "scored AS MATERIALIZED ("
+                        "SELECT c.id, ts_rank_cd(to_tsvector('simple'::regconfig, c.lexical_text), "
+                        "query.tsq, 32) AS score "
+                        "FROM chunks c CROSS JOIN query "
+                        "WHERE c.workspace_id = :workspace_id AND c.source_id = :source_id "
+                        "AND c.lexical_text <> '' "
+                        "AND to_tsvector('simple'::regconfig, c.lexical_text) @@ query.tsq "
+                        "ORDER BY score DESC, c.id ASC LIMIT 20) "
+                        "SELECT id, score FROM scored ORDER BY score DESC, id ASC"
+                    ),
+                    {
+                        "tsq": "tdotnet",
+                        "workspace_id": UUID(space_id),
+                        "source_id": UUID(dotnet),
+                    },
+                ).scalar_one()
+        finally:
+            engine.dispose()
+        plan = explain_rows[0]["Plan"]
+        sanitized = sanitize_plan(plan)
+        serialized_nodes = json.dumps(sanitized)
+        index_names: list[str] = []
+
+        def collect_indexes(node: Any) -> None:
+            if isinstance(node, dict):
+                name = node.get("Index Name")
+                if isinstance(name, str) and name not in index_names:
+                    index_names.append(name)
+                for value in node.values():
+                    collect_indexes(value)
+            elif isinstance(node, list):
+                for value in node:
+                    collect_indexes(value)
+
+        collect_indexes(sanitized)
+        index_used = bool(set(index_names) & {"ix_chunks_fts_simple", "ix_chunks_workspace_slice"})
+        explain_ok = (
+            isinstance(explain_rows, list)
+            and len(explain_rows) == 1
+            and index_used
+            and int(plan.get("Actual Rows", 1000)) <= 20
+            and "Filter" not in serialized_nodes
+            and "Index Cond" not in serialized_nodes
+            and "tdotnet" not in serialized_nodes
+        )
+
+    evidence["positives"] = {
+        "lexical_dotnet": lexical_ok,
+        "lexical_cpp": cpp_ok,
+        "vector_dotnet": vector_ok,
+        "hybrid_dotnet": hybrid_ok,
+        "hybrid_reranker_set": rerank_ok,
+        "compare_dotnet": compare_dotnet_ok,
+        "compare_paraphrase": paraphrase_ok,
+        "question_run": run_ok,
+        "explain_index": explain_ok,
+    }
+    evidence["counts"] = {
+        "hybrid_candidates": len(hybrid_body["candidates"]),
+        "reranked_candidates": len(reranked_body["candidates"]),
+        "compare_paraphrase": {
+            name: {
+                "pool_count": strategy["pool_count"],
+                "returned_count": strategy["returned_count"],
+            }
+            for name, strategy in para_body["strategies"].items()
+        },
+        "question_counts_present": bool(run.get("retrieval_config", {}).get("counts")),
+    }
+    gin_plan_evidence = {
+        "sanitized": True,
+        "enable_seqscan": "off",
+        "index_used": index_used,
+        "index_names": index_names,
+        "bounded_rows": int(plan.get("Actual Rows", 0)),
+        "execution_time_ms": explain_rows[0].get("Execution Time"),
+        "plan": sanitized,
+    }
+    _write_json(evidence_dir / "gin-plan.json", gin_plan_evidence)
+    evidence["explain"] = {
+        "enable_seqscan": "off",
+        "index_used": index_used,
+        "index_names": index_names,
+        "bounded_rows": int(plan.get("Actual Rows", 0)),
+        "plan": sanitized,
+    }
+    _write_json(evidence_dir / "s06-hybrid-search.json", evidence)
+    _check(
+        checks,
+        "s06_hybrid_search",
+        all(evidence["positives"].values()),
+        evidence["positives"],
+    )
+
+
 def _check(checks: dict[str, Any], name: str, condition: bool, detail: Any = None) -> None:
     checks[name] = {"passed": bool(condition), "detail": detail}
     if not condition:
@@ -2442,6 +2906,7 @@ def run_acceptance(args: argparse.Namespace) -> int:
         _run_s03_acceptance(demo_url, env_vars, storage_root, evidence_dir, checks)
         _run_s04_acceptance(demo_url, env_vars, evidence_dir, checks)
         _run_s05_acceptance(demo_url, env_vars, evidence_dir, checks)
+        _run_s06_acceptance(demo_url, env_vars, evidence_dir, checks)
 
         delay_log = evidence_dir / "delay-uvicorn.log"
         delay_process, delay_handle = _start_uvicorn(

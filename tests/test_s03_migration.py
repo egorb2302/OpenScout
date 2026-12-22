@@ -21,7 +21,7 @@ from tests.support import (
     run_alembic,
 )
 
-HEAD = "0006_s05_search_rag"
+HEAD = "0007_s06_hybrid_search"
 S03 = "0004_s03_ingestion_jobs"
 PREVIOUS = "0003_s02_workspaces_versions"
 
@@ -281,6 +281,14 @@ async def test_migration_0004_downgrade_refuses_jobs_original_and_cleanup(
                 )
                 assert uploaded.status_code == 202
                 job_id = uploaded.json()["job_id"]
+                execute_test_sql_params(
+                    test_url,
+                    main_url,
+                    "UPDATE ingestion_jobs SET index_config = "
+                    "jsonb_set(index_config, '{chunker_revision}', "
+                    "'\"paragraph-heading-v1\"'::jsonb) WHERE id = :id",
+                    {"id": job_id},
+                )
                 run_alembic(test_url, "downgrade", S03)
                 assert (
                     fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version")

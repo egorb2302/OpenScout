@@ -463,6 +463,7 @@ class Chunk(Base):
         CheckConstraint("length(content_hash) = 64", name="ck_chunks_hash_len"),
         Index("ix_chunks_version", "workspace_id", "source_version_id"),
         Index("ix_chunks_workspace_content_hash", "workspace_id", "content_hash"),
+        Index("ix_chunks_workspace_slice", "workspace_id", "chunk_slice_id"),
     )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
@@ -477,6 +478,10 @@ class Chunk(Base):
     char_end: Mapped[int] = mapped_column(Integer, nullable=False)
     token_count: Mapped[int] = mapped_column(Integer, nullable=False)
     normalized_text: Mapped[str] = mapped_column(Text, nullable=False)
+    lexical_text: Mapped[str] = mapped_column(
+        Text, nullable=False, default="", server_default=text("''")
+    )
+    lexical_spans: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     content_hash: Mapped[str] = mapped_column(Text, nullable=False)
     parser_rev: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -880,6 +885,14 @@ class QuestionRun(Base):
             name="ck_question_runs_model_id",
         ),
         CheckConstraint(
+            "retrieval_strategy IN ('vector','lexical','hybrid')",
+            name="ck_question_runs_retrieval_strategy",
+        ),
+        CheckConstraint(
+            "reranker IN ('none','local-coverage-v1')",
+            name="ck_question_runs_reranker",
+        ),
+        CheckConstraint(
             "status IN ('queued','retrieving','answering','ready','failed')",
             name="ck_question_runs_status",
         ),
@@ -945,6 +958,12 @@ class QuestionRun(Base):
     provider: Mapped[str] = mapped_column(Text, nullable=False)
     model_id: Mapped[str] = mapped_column(Text, nullable=False)
     live_config_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
+    retrieval_strategy: Mapped[str] = mapped_column(
+        Text, nullable=False, default="vector", server_default=text("'vector'")
+    )
+    reranker: Mapped[str] = mapped_column(
+        Text, nullable=False, default="none", server_default=text("'none'")
+    )
     status: Mapped[str] = mapped_column(Text, nullable=False, default="queued")
     outcome: Mapped[str | None] = mapped_column(Text, nullable=True)
     evidence_lost: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

@@ -168,13 +168,21 @@ async def test_runs_schema_triggers_cascade_downgrade_refusal_and_links(
         space = await create_workspace(client, "S05 migration triggers")
         await indexed_source(client, space["id"], kind="vacancy", title="Vacancy", content=CONTENT)
         created = await ask_question(
-            client, space["id"], "Where is commercial RAG evaluation required?", "mig-q1"
+            client,
+            space["id"],
+            "Where is commercial RAG evaluation required?",
+            "mig-q1",
+            strategy="vector",
         )
         assert created.status_code == 202
         assert await run_run_steps(app) == ["ready"]
         run_id = UUID(created.json()["run_id"])
         created2 = await ask_question(
-            client, space["id"], "Where is commercial RAG evaluation required?", "mig-q2"
+            client,
+            space["id"],
+            "Where is commercial RAG evaluation required?",
+            "mig-q2",
+            strategy="vector",
         )
         assert created2.status_code == 202
         assert await run_run_steps(app) == ["ready"]
@@ -278,6 +286,10 @@ async def test_runs_schema_triggers_cascade_downgrade_refusal_and_links(
                 "'excerpt', 0, 7, repeat('b', 64), true, clock_timestamp(), clock_timestamp())",
                 {"run_id": run_id},
             )
+        run_alembic(test_url, "downgrade", HEAD)
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+        )
         with pytest.raises(RuntimeError):
             run_alembic(test_url, "downgrade", PREVIOUS)
         assert (

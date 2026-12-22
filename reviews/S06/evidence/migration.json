@@ -1,0 +1,14 @@
+{
+  "acceptance_database": "temporary_database_created_and_dropped",
+  "upgrade": {
+    "command": [
+      "D:\\projwcts\\OpenScout\\.venv\\Scripts\\alembic.exe",
+      "upgrade",
+      "head"
+    ],
+    "elapsed_ms": 1240.602,
+    "returncode": 0,
+    "stderr": "",
+    "stdout": ""
+  }
+}

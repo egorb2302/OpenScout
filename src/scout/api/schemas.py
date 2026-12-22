@@ -34,6 +34,8 @@ from scout.limits import (
 )
 
 Mode = Literal["demo", "live"]
+SearchStrategy = Literal["vector", "lexical", "hybrid"]
+RerankerName = Literal["none", "local-coverage-v1"]
 Integrity = Literal["ok", "empty", "mismatch"]
 
 
@@ -446,6 +448,8 @@ class SearchRequest(BaseModel):
     source_ids: list[UUID] | None = None
     kinds: list[DocumentKind] | None = None
     limit: StrictInt = Field(default=DEFAULT_SEARCH_LIMIT, ge=1, le=MAX_SEARCH_LIMIT)
+    strategy: SearchStrategy = "hybrid"
+    reranker: RerankerName = "none"
 
     @field_validator("query")
     @classmethod
@@ -483,6 +487,8 @@ class QuestionRequest(BaseModel):
     source_ids: list[UUID] | None = None
     kinds: list[DocumentKind] | None = None
     top_k: StrictInt = Field(default=DEFAULT_QUESTION_TOP_K, ge=1, le=MAX_QUESTION_TOP_K)
+    strategy: SearchStrategy = "hybrid"
+    reranker: RerankerName = "none"
 
     @field_validator("question")
     @classmethod
@@ -544,6 +550,43 @@ class CoverageOut(BaseModel):
     corpus_revision: str
 
 
+class SearchCompareRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: StrictStr = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
+    source_ids: list[UUID] | None = None
+    kinds: list[DocumentKind] | None = None
+    limit: StrictInt = Field(default=10, ge=1, le=10)
+
+    @field_validator("query")
+    @classmethod
+    def validate_query(cls, value: str) -> str:
+        ensure_text_clean(value)
+        if not value.strip():
+            raise ValueError("Query must not be blank")
+        return value
+
+    @field_validator("source_ids")
+    @classmethod
+    def validate_source_ids(cls, value: list[UUID] | None) -> list[UUID] | None:
+        if value is None:
+            return None
+        if not 1 <= len(value) <= MAX_QUESTION_SOURCE_IDS:
+            raise ValueError("Invalid source_ids length")
+        if len(set(value)) != len(value):
+            raise ValueError("Duplicate source_ids")
+        return value
+
+    @field_validator("kinds")
+    @classmethod
+    def validate_kinds(cls, value: list[DocumentKind] | None) -> list[DocumentKind] | None:
+        if value is None:
+            return None
+        if not 1 <= len(value) <= 5 or len(set(value)) != len(value):
+            raise ValueError("Invalid kinds")
+        return value
+
+
 class RetrievalConfigOut(BaseModel):
     mode: str
     embedding_model: str | None = None
@@ -560,6 +603,14 @@ class RetrievalConfigOut(BaseModel):
     top_k: int | None = None
     prompt_revision: str | None = None
     schema_revision: str | None = None
+    strategy: str | None = None
+    reranker: str | None = None
+    lexical_config: dict[str, Any] | None = None
+    fusion: dict[str, Any] | None = None
+    reranker_config: dict[str, Any] | None = None
+    counts: dict[str, Any] | None = None
+    base_pool_limit: int | None = None
+    fused_candidate_limit: int | None = None
 
 
 class SearchCandidateOut(BaseModel):
@@ -582,6 +633,7 @@ class SearchCandidateOut(BaseModel):
     content_hash: str
     score: float
     rank: int
+    diagnostics: dict[str, Any] = Field(default_factory=dict)
 
 
 class SearchOut(BaseModel):
@@ -590,9 +642,33 @@ class SearchOut(BaseModel):
     filters: dict[str, Any]
     vector_space: VectorSpaceOut | None
     retrieval_config: RetrievalConfigOut
+    strategy: SearchStrategy
+    reranker: RerankerName
     candidates: list[SearchCandidateOut]
     coverage: CoverageOut
     corpus_revision: str
+    diagnostics: dict[str, Any] = Field(default_factory=dict)
+
+
+class SearchStrategyOut(BaseModel):
+    mode: str
+    retrieval_config: RetrievalConfigOut
+    pool_count: int
+    candidate_count: int
+    returned_count: int
+    candidates: list[SearchCandidateOut]
+
+
+class SearchCompareOut(BaseModel):
+    workspace_id: UUID
+    query: str
+    filters: dict[str, Any]
+    vector_space: VectorSpaceOut | None
+    corpus_revision: str
+    coverage: CoverageOut
+    limit: int
+    strategies: dict[str, SearchStrategyOut]
+    diagnostics: dict[str, Any] = Field(default_factory=dict)
 
 
 class UsageOut(BaseModel):
@@ -670,6 +746,8 @@ class QuestionRunOut(BaseModel):
     question: str
     filters: dict[str, Any]
     top_k: int
+    strategy: SearchStrategy
+    reranker: RerankerName
     retrieval_config: RetrievalConfigOut
     corpus_revision: str | None
     candidate_ids: list[dict[str, Any]]

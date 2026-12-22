@@ -17,6 +17,27 @@ from scout.chunking import TOKEN_RE
 from scout.config import Settings
 from scout.corpus.text import normalize_text
 from scout.errors import ApiError
+from scout.hybrid import (
+    BASE_POOL_LIMIT,
+    FUSED_CANDIDATE_LIMIT,
+    FUSION_CONFIG,
+    HYBRID_RETRIEVAL_MODE,
+    LEXICAL_CONFIG,
+    LEXICAL_RETRIEVAL_MODE,
+    RERANKER_CONFIG,
+    RERANKER_NAMES,
+    SEARCH_STRATEGIES,
+    VECTOR_RETRIEVAL_MODE,
+)
+from scout.lexical import (
+    MAX_LEXICAL_QUERY_TERMS,
+    QUESTION_STOPWORDS,
+    WORD_RE,
+    LexicalSpan,
+    analyze_text,
+    query_term_details,
+    stored_spans_from_payload,
+)
 from scout.limits import (
     DEFAULT_QUESTION_TOP_K,
     MAX_ANSWER_CLAIMS,
@@ -121,89 +142,6 @@ REPAIR_INSTRUCTION_TEMPLATE = (
 NO_EVIDENCE_MESSAGE = "No searchable evidence is available in the selected corpus."
 REFERENCE_ABSTAIN_MESSAGE = "No relevant evidence found in selected passages."
 
-QUESTION_STOPWORDS = frozenset(
-    {
-        "a",
-        "an",
-        "and",
-        "are",
-        "as",
-        "at",
-        "be",
-        "by",
-        "can",
-        "do",
-        "does",
-        "for",
-        "from",
-        "how",
-        "i",
-        "in",
-        "is",
-        "it",
-        "me",
-        "my",
-        "of",
-        "on",
-        "or",
-        "that",
-        "the",
-        "this",
-        "to",
-        "was",
-        "what",
-        "when",
-        "where",
-        "which",
-        "who",
-        "why",
-        "with",
-        "you",
-        "your",
-        "в",
-        "во",
-        "где",
-        "для",
-        "до",
-        "же",
-        "за",
-        "и",
-        "из",
-        "или",
-        "как",
-        "какая",
-        "какие",
-        "какой",
-        "который",
-        "которая",
-        "которые",
-        "ли",
-        "мне",
-        "меня",
-        "мой",
-        "мои",
-        "моих",
-        "на",
-        "над",
-        "не",
-        "но",
-        "о",
-        "об",
-        "от",
-        "по",
-        "под",
-        "при",
-        "про",
-        "с",
-        "со",
-        "у",
-        "что",
-        "чтобы",
-        "это",
-        "я",
-    }
-)
-WORD_RE = re.compile(r"\w+", re.UNICODE)
 SENTENCE_RE = re.compile(r"[^.!?…]+(?:[.!?…]+|$)", re.UNICODE)
 REQUIRED_DRAFT_KEYS = frozenset({"outcome", "claims", "missing_evidence"})
 REQUIRED_CLAIM_KEYS = frozenset({"text", "status", "citations"})
@@ -483,20 +421,64 @@ def _trim_span(text: str, start: int, end: int) -> tuple[int, int]:
     return start, end
 
 
-def _word_matches(text: str, terms: set[str]) -> set[str]:
+def _passage_body_spans(passage: Passage) -> list[LexicalSpan]:
+    payload = getattr(passage, "lexical_spans", None)
+    quote = passage.quote
+    if isinstance(payload, dict) and "body" in payload:
+        stored = stored_spans_from_payload(payload, "body")
+        base = int(passage.char_start)
+        limit = base + len(quote)
+        result: list[LexicalSpan] = []
+        for span in stored:
+            if span.start < base or span.end > limit:
+                continue
+            result.append(
+                LexicalSpan(
+                    start=span.start - base,
+                    end=span.end - base,
+                    kind=span.kind,
+                    display=span.display,
+                    primary=span.primary,
+                    expanded=span.expanded,
+                )
+            )
+        return result
+    spans, _ = analyze_text(quote)
+    return spans
+
+
+def _matches_in_range(
+    spans: list[LexicalSpan],
+    start: int,
+    end: int,
+    terms: set[str],
+) -> set[str]:
     matched: set[str] = set()
-    for token in WORD_RE.findall(text.lower()):
-        if token in terms:
-            matched.add(token)
+    for span in spans:
+        if span.start < start or span.end > end:
+            continue
+        for token in span.expanded:
+            if token in terms:
+                matched.add(token)
     return matched
 
 
-def _term_occurrences(text: str, terms: set[str]) -> list[tuple[int, int, str]]:
-    occurrences: list[tuple[int, int, str]] = []
-    for match in WORD_RE.finditer(text):
-        token = match.group(0).lower()
-        if token in terms:
-            occurrences.append((match.start(), match.end(), token))
+def _term_occurrences(
+    spans: list[LexicalSpan],
+    start: int,
+    end: int,
+    terms: set[str],
+) -> list[tuple[int, int]]:
+    occurrences: list[tuple[int, int]] = []
+    seen: set[tuple[int, int]] = set()
+    for span in spans:
+        if span.start < start or span.end > end:
+            continue
+        if any(token in terms for token in span.expanded):
+            key = (span.start, span.end)
+            if key not in seen:
+                seen.add(key)
+                occurrences.append(key)
     return occurrences
 
 
@@ -526,54 +508,78 @@ def _bounded_span(text: str, term_start: int, term_end: int) -> tuple[int, int] 
     return start, end
 
 
-def _sentence_spans(text: str) -> list[tuple[int, int]]:
+def _sentence_spans(text: str, lexical_spans: list[LexicalSpan]) -> list[tuple[int, int]]:
+    blocked = bytearray(len(text))
+    for span in lexical_spans:
+        begin = max(0, span.start)
+        end = min(len(text), span.end)
+        if end > begin:
+            blocked[begin:end] = b"\x01" * (end - begin)
     spans: list[tuple[int, int]] = []
-    for match in SENTENCE_RE.finditer(text):
-        start, end = _trim_span(text, match.start(), match.end())
-        if end > start:
-            spans.append((start, end))
+    start = 0
+    index = 0
+    length = len(text)
+    while index < length:
+        char = text[index]
+        if char in ".!?…" and not blocked[index]:
+            end = index + 1
+            while end < length and text[end] in ".!?…" and not blocked[end]:
+                end += 1
+            trimmed_start, trimmed_end = _trim_span(text, start, end)
+            if trimmed_end > trimmed_start:
+                spans.append((trimmed_start, trimmed_end))
+            start = end
+            index = end
+            continue
+        index += 1
+    if start < length:
+        trimmed_start, trimmed_end = _trim_span(text, start, length)
+        if trimmed_end > trimmed_start:
+            spans.append((trimmed_start, trimmed_end))
     return spans
 
 
 def _reference_candidates(
     text: str,
+    lexical_spans: list[LexicalSpan],
     term_set: set[str],
 ) -> list[tuple[int, int, int, str, set[str]]]:
     candidates: list[tuple[int, int, int, str, set[str]]] = []
-    for start, end in _sentence_spans(text):
+    for start, end in _sentence_spans(text, lexical_spans):
         span_text = text[start:end]
         if len(span_text) <= MAX_CLAIM_CHARS:
-            matched = _word_matches(span_text, term_set)
+            matched = _matches_in_range(lexical_spans, start, end, term_set)
             if matched:
                 candidates.append((len(matched), -start, start, span_text, matched))
             continue
-        segment = text[start:end]
         windows: list[tuple[int, int]] = []
-        for term_start, term_end, _ in _term_occurrences(segment, term_set):
-            bounded = _bounded_span(segment, term_start, term_end)
+        for term_start, term_end in _term_occurrences(lexical_spans, start, end, term_set):
+            bounded = _bounded_span(text, term_start, term_end)
             if bounded is None or bounded in windows:
+                continue
+            if bounded[0] < start or bounded[1] > end:
                 continue
             windows.append(bounded)
             if len(windows) >= MAX_REFERENCE_WINDOWS_PER_PASSAGE:
                 break
         for win_start, win_end in windows:
-            window_text = segment[win_start:win_end]
-            matched = _word_matches(window_text, term_set)
+            window_text = text[win_start:win_end]
+            matched = _matches_in_range(lexical_spans, win_start, win_end, term_set)
             if matched:
-                candidates.append(
-                    (len(matched), -(start + win_start), start + win_start, window_text, matched)
-                )
+                candidates.append((len(matched), -win_start, win_start, window_text, matched))
     return candidates
 
 
 def reference_draft(question: str, passages: tuple[Passage, ...]) -> dict[str, Any]:
-    terms_list = content_terms(question)
+    details, _, _ = query_term_details(question)
+    terms_list = [token for token, _ in details]
     if not passages or not terms_list:
         return {
             "outcome": "insufficient_evidence",
             "claims": [],
             "missing_evidence": [REFERENCE_ABSTAIN_MESSAGE],
         }
+    display_by_token = {token: display for token, display in details}
     term_set = set(terms_list)
     matched_any: set[str] = set()
     selected_claims: list[dict[str, Any]] = []
@@ -581,7 +587,8 @@ def reference_draft(question: str, passages: tuple[Passage, ...]) -> dict[str, A
     for passage in passages:
         if len(selected_claims) >= MAX_REFERENCE_CLAIMS:
             break
-        candidates = _reference_candidates(passage.quote, term_set)
+        spans = _passage_body_spans(passage)
+        candidates = _reference_candidates(passage.quote, spans, term_set)
         if not candidates:
             continue
         candidates.sort(key=lambda item: (-item[0], -item[1]))
@@ -604,7 +611,7 @@ def reference_draft(question: str, passages: tuple[Passage, ...]) -> dict[str, A
             "claims": [],
             "missing_evidence": [REFERENCE_ABSTAIN_MESSAGE],
         }
-    missing_terms = [term for term in terms_list if term not in matched_any]
+    missing_terms = [display_by_token[token] for token in terms_list if token not in matched_any]
     missing_evidence: list[str] = []
     if missing_terms:
         full = "No supporting sentence for: " + ", ".join(missing_terms)
@@ -1068,6 +1075,37 @@ def select_context(
     )
 
 
+def mode_for_strategy(strategy: str) -> str:
+    if strategy == "vector":
+        return VECTOR_RETRIEVAL_MODE
+    if strategy == "lexical":
+        return LEXICAL_RETRIEVAL_MODE
+    if strategy == "hybrid":
+        return HYBRID_RETRIEVAL_MODE
+    raise ValueError("Unsupported search strategy")
+
+
+def initial_retrieval_config(strategy: str, reranker: str) -> dict[str, Any]:
+    return {
+        "mode": mode_for_strategy(strategy),
+        "strategy": strategy,
+        "reranker": reranker,
+        "limit": BASE_POOL_LIMIT,
+        "candidate_limit": BASE_POOL_LIMIT,
+        "base_pool_limit": BASE_POOL_LIMIT,
+        "fused_candidate_limit": FUSED_CANDIDATE_LIMIT if strategy == "hybrid" else None,
+        "lexical_config": {
+            **LEXICAL_CONFIG,
+            "query_term_limit": MAX_LEXICAL_QUERY_TERMS,
+            "query_term_count": 0,
+            "query_terms_truncated": False,
+            "oversized_query_terms": 0,
+        },
+        "fusion": FUSION_CONFIG if strategy == "hybrid" else None,
+        "reranker_config": RERANKER_CONFIG if reranker != "none" else {"name": "none"},
+    }
+
+
 def build_retrieval_config(
     result_retrieval_config: dict[str, Any],
     selected_meta: dict[str, Any],
@@ -1264,7 +1302,9 @@ async def question_run_out(
         "skipped": {},
         "corpus_revision": "",
     }
-    retrieval_payload = run.retrieval_config or {"mode": "vector-exact-v1"}
+    retrieval_payload = run.retrieval_config or initial_retrieval_config(
+        run.retrieval_strategy, run.reranker
+    )
     reason = RUN_ERROR_REASONS.get(run.error_code) if run.error_code else None
     retryable = bool(run.error_code and run.error_code in RUN_RETRYABLE_CODES)
     return {
@@ -1284,6 +1324,8 @@ async def question_run_out(
         "question": run.question,
         "filters": run.filters or {},
         "top_k": run.top_k,
+        "strategy": run.retrieval_strategy,
+        "reranker": run.reranker,
         "retrieval_config": retrieval_payload,
         "corpus_revision": run.corpus_revision,
         "candidate_ids": run.candidate_ids or [],
@@ -1403,6 +1445,22 @@ async def create_question_run(
                 retryable=False,
             )
         top_k = top_k_value
+        strategy_value = provided_fields.get("strategy", "hybrid")
+        if not isinstance(strategy_value, str) or strategy_value not in SEARCH_STRATEGIES:
+            raise ApiError(
+                422,
+                "validation_error",
+                "Request validation failed",
+                retryable=False,
+            )
+        reranker_value = provided_fields.get("reranker", "none")
+        if not isinstance(reranker_value, str) or reranker_value not in RERANKER_NAMES:
+            raise ApiError(
+                422,
+                "validation_error",
+                "Request validation failed",
+                retryable=False,
+            )
         if settings.mode == "demo":
             provider = REFERENCE_PROVIDER
             model_id = REFERENCE_MODEL_ID
@@ -1446,6 +1504,8 @@ async def create_question_run(
             provider=provider,
             model_id=model_id,
             live_config_hash=live_hash,
+            retrieval_strategy=strategy_value,
+            reranker=reranker_value,
             status="queued",
             outcome=None,
             evidence_lost=False,
@@ -1455,7 +1515,7 @@ async def create_question_run(
             lease_until=None,
             lease_renewed_at=None,
             deadline_at=None,
-            retrieval_config={},
+            retrieval_config=initial_retrieval_config(strategy_value, reranker_value),
             corpus_revision=None,
             candidate_ids=[],
             coverage={},

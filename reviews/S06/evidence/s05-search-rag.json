@@ -1,0 +1,266 @@
+{
+  "abstention": {
+    "citations": 0,
+    "claims": 0,
+    "missing_evidence": [
+      "No relevant evidence found in selected passages."
+    ],
+    "outcome": "insufficient_evidence",
+    "verification": {
+      "citations_live": 0,
+      "citations_lost": 0,
+      "semantic_entailment": "not_evaluated",
+      "status": "no_citations"
+    }
+  },
+  "citation_checks": [
+    {
+      "char_end": 89,
+      "char_start": 59,
+      "exact": true,
+      "heading": null,
+      "page": 1
+    },
+    {
+      "char_end": 102,
+      "char_start": 27,
+      "exact": true,
+      "heading": "Requirements",
+      "page": 1
+    },
+    {
+      "char_end": 69,
+      "char_start": 0,
+      "exact": true,
+      "heading": "Experience",
+      "page": 1
+    }
+  ],
+  "delete_scrub": {
+    "claims_all_cleared": true,
+    "evidence_lost": true,
+    "live_citations": 2,
+    "lost_citations": 1,
+    "ok": true,
+    "verification": {
+      "citations_live": 2,
+      "citations_lost": 1,
+      "semantic_entailment": "not_evaluated",
+      "status": "partially_lost"
+    }
+  },
+  "injection": {
+    "citations": [
+      {
+        "evidence_lost": false,
+        "quote": "Python is required everywhere."
+      },
+      {
+        "evidence_lost": false,
+        "quote": "Python engineering experience is required."
+      },
+      {
+        "evidence_lost": false,
+        "quote": "# Experience\n\nI built a Python backend and a document search project."
+      }
+    ],
+    "claims": [
+      "Python is required everywhere.",
+      "Python engineering experience is required.",
+      "# Experience\n\nI built a Python backend and a document search project."
+    ],
+    "ok": true
+  },
+  "live": {
+    "logs": {
+      "content_absent": true,
+      "key_absent": true,
+      "ok": true
+    },
+    "ok": true,
+    "run": {
+      "citations": 1,
+      "claims": 1,
+      "model_id": "acceptance-stub-1",
+      "outcome": "answered",
+      "provider": "live",
+      "run_id": "75c861f7-9f0a-4c0f-aba1-37a88f24ed66",
+      "simulated": false,
+      "status": "ready",
+      "usage": {
+        "cost_estimate": 2.4e-05,
+        "input_tokens": 12,
+        "latency_ms": 70.213,
+        "model_id": "acceptance-stub-1",
+        "outcome": "ok",
+        "output_tokens": 6,
+        "prompt_revision": "rag-answer-prompt-v1",
+        "provider": "openai-compatible",
+        "schema_revision": "rag-answer-schema-v1"
+      }
+    },
+    "saved_after_config_removal": {
+      "new_question_code": "model_unavailable",
+      "new_question_status": 503,
+      "replay_run_id_matches": true,
+      "replay_status": 202,
+      "saved_citations": 1,
+      "saved_claims": 1,
+      "saved_status": 200,
+      "stub_request_count_unchanged": true
+    },
+    "stub_request_checks": [
+      {
+        "authorized": true,
+        "max_tokens": 1000,
+        "model": "acceptance-stub-1",
+        "path": "/v1/chat/completions",
+        "response_format": {
+          "type": "json_object"
+        },
+        "system_equals_prompt": true,
+        "system_has_source": false,
+        "temperature": 0,
+        "user_has_only_json_passages": true
+      }
+    ],
+    "stub_request_count": 1
+  },
+  "live_worker_runs": [
+    {
+      "elapsed_ms": 1388.376,
+      "exit": 0,
+      "stderr": "HTTP Request: POST http://127.0.0.1:56103/v1/chat/completions \"HTTP/1.0 200 OK\"\n{\"event\":\"question_run_processed\",\"run_id\":\"75c861f7-9f0a-4c0f-aba1-37a88f24ed66\",\"workspace_id\":\"762096c2-9832-4afa-87e8-499f0e7ffc88\",\"status\":\"ready\",\"outcome\":\"answered\",\"error_code\":null,\"model_call_count\":1,\"claim_count\":1,\"citation_count\":1,\"duration_ms\":268.208}",
+      "stdout": ""
+    }
+  ],
+  "logs": {
+    "api_has_sentinel": false,
+    "key_absent": true,
+    "ok": true,
+    "worker_has_question_event": true,
+    "worker_has_sentinel": false
+  },
+  "main_run": {
+    "citations": 3,
+    "claims": 3,
+    "model_call_count": 1,
+    "outcome": "answered",
+    "provider": "reference",
+    "run_id": "15575b86-53e6-422d-928a-2aca162edcf4",
+    "simulated": true,
+    "status": "ready",
+    "usage": {
+      "cost_estimate": 0.0,
+      "input_tokens": 391,
+      "latency_ms": 0.454,
+      "model_id": "demo-extractive-v1",
+      "outcome": "ok",
+      "output_tokens": 244,
+      "prompt_revision": "rag-answer-prompt-v1",
+      "provider": "reference",
+      "schema_revision": "rag-answer-schema-v1"
+    },
+    "verification": {
+      "citations_live": 3,
+      "citations_lost": 0,
+      "semantic_entailment": "not_evaluated",
+      "status": "verified"
+    }
+  },
+  "passage_exact": true,
+  "reference_worker_runs": [
+    {
+      "elapsed_ms": 1456.771,
+      "exit": 0,
+      "stderr": "{\"count\": 3, \"dimension\": 384, \"event\": \"embedding_model_call\", \"job_id\": \"ca30fff6-0223-4587-a511-2a9b9ca8b757\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 378.908, \"event\": \"worker_job\", \"job_id\": \"ca30fff6-0223-4587-a511-2a9b9ca8b757\", \"stage\": \"ready\"}",
+      "stdout": ""
+    },
+    {
+      "elapsed_ms": 1421.488,
+      "exit": 0,
+      "stderr": "{\"count\": 1, \"dimension\": 384, \"event\": \"embedding_model_call\", \"job_id\": \"bb117414-5f66-4fb9-be2b-c96ba511523e\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 373.975, \"event\": \"worker_job\", \"job_id\": \"bb117414-5f66-4fb9-be2b-c96ba511523e\", \"stage\": \"ready\"}",
+      "stdout": ""
+    },
+    {
+      "elapsed_ms": 1404.305,
+      "exit": 0,
+      "stderr": "{\"count\": 1, \"dimension\": 384, \"event\": \"embedding_model_call\", \"job_id\": \"9d8996ea-dc3b-4266-a2fd-96336a5b5bf2\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 353.708, \"event\": \"worker_job\", \"job_id\": \"9d8996ea-dc3b-4266-a2fd-96336a5b5bf2\", \"stage\": \"ready\"}",
+      "stdout": ""
+    },
+    {
+      "elapsed_ms": 1231.278,
+      "exit": 0,
+      "stderr": "{\"event\":\"question_run_processed\",\"run_id\":\"15575b86-53e6-422d-928a-2aca162edcf4\",\"workspace_id\":\"e1b08830-ccc8-4420-bf4f-3230ec5b513a\",\"status\":\"ready\",\"outcome\":\"answered\",\"error_code\":null,\"model_call_count\":1,\"claim_count\":3,\"citation_count\":3,\"duration_ms\":205.225}",
+      "stdout": ""
+    },
+    {
+      "elapsed_ms": 1208.295,
+      "exit": 0,
+      "stderr": "{\"event\":\"question_run_processed\",\"run_id\":\"c4a673ae-d5d1-4763-9759-5fd78f0e2094\",\"workspace_id\":\"e1b08830-ccc8-4420-bf4f-3230ec5b513a\",\"status\":\"ready\",\"outcome\":\"insufficient_evidence\",\"error_code\":null,\"model_call_count\":1,\"claim_count\":0,\"citation_count\":0,\"duration_ms\":185.521}",
+      "stdout": ""
+    },
+    {
+      "elapsed_ms": 1238.276,
+      "exit": 0,
+      "stderr": "{\"event\":\"question_run_processed\",\"run_id\":\"f13c9c68-348e-47e6-a17b-3b79d49adcb7\",\"workspace_id\":\"e1b08830-ccc8-4420-bf4f-3230ec5b513a\",\"status\":\"ready\",\"outcome\":\"answered\",\"error_code\":null,\"model_call_count\":1,\"claim_count\":3,\"citation_count\":3,\"duration_ms\":209.163}",
+      "stdout": ""
+    },
+    {
+      "elapsed_ms": 1293.597,
+      "exit": 0,
+      "stderr": "{\"event\":\"question_run_processed\",\"run_id\":\"3f4a2155-38a1-40d4-a328-95e3cc1db8fd\",\"workspace_id\":\"e1b08830-ccc8-4420-bf4f-3230ec5b513a\",\"status\":\"ready\",\"outcome\":\"answered\",\"error_code\":null,\"model_call_count\":1,\"claim_count\":1,\"citation_count\":1,\"duration_ms\":230.315}",
+      "stdout": ""
+    },
+    {
+      "elapsed_ms": 1247.928,
+      "exit": 0,
+      "stderr": "{\"event\":\"question_run_processed\",\"run_id\":\"dfd4684a-ed28-4dd7-98b9-66d2ace93fde\",\"workspace_id\":\"e1b08830-ccc8-4420-bf4f-3230ec5b513a\",\"status\":\"ready\",\"outcome\":\"answered\",\"error_code\":null,\"model_call_count\":1,\"claim_count\":2,\"citation_count\":2,\"duration_ms\":202.125}",
+      "stdout": ""
+    },
+    {
+      "elapsed_ms": 1429.624,
+      "exit": 0,
+      "stderr": "{\"count\": 1, \"dimension\": 384, \"event\": \"embedding_model_call\", \"job_id\": \"adbf5bb2-54c3-4513-a32e-8e0ce666e0fd\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 363.128, \"event\": \"worker_job\", \"job_id\": \"adbf5bb2-54c3-4513-a32e-8e0ce666e0fd\", \"stage\": \"ready\"}\n{\"deleted\": 1, \"event\": \"worker_cleanup\", \"failed\": 0, \"skipped\": 0}",
+      "stdout": ""
+    }
+  ],
+  "search": {
+    "candidate_count": 5,
+    "coverage": {
+      "allowed_sources": 3,
+      "candidate_count": 5,
+      "context_tokens": 0,
+      "corpus_revision": "sha256:3e1cfa216b5a85245ad869138d64175519c274ea444650a977ba65d839ea5295",
+      "matched_sources": 3,
+      "searchable_sources": 3,
+      "selected_passages": 0,
+      "skipped": {
+        "archived": 0,
+        "authorization_dropped": 0,
+        "context_budget": 0,
+        "deleted": 0,
+        "excluded": 0,
+        "incompatible_generation": 0,
+        "no_current_version": 0,
+        "oversized_passage": 0,
+        "unindexed": 0,
+        "unsupported_model": 0
+      }
+    },
+    "top_quote_matches": true,
+    "top_source_id": "b4221579-d6fc-43f2-9245-793377bd2f86",
+    "vector_space": {
+      "dimension": 384,
+      "embedding_model": "local-hash-v1",
+      "metric": "cosine",
+      "normalization": "scout-lower-v1"
+    }
+  },
+  "space_id": "e1b08830-ccc8-4420-bf4f-3230ec5b513a",
+  "top_k": {
+    "ok": true,
+    "top1_selected": 1,
+    "top2_selected": 2
+  }
+}

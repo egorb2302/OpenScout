@@ -135,7 +135,9 @@ async def test_reference_answers_with_exact_citations_and_abstains(test_url: str
             assert citation["quote"]
             assert citation["evidence_lost"] is False
             await _citation_exact(client, app, space["id"], citation)
-        assert run["retrieval_config"]["mode"] == "vector-exact-v1"
+        assert run["strategy"] == "hybrid"
+        assert run["reranker"] == "none"
+        assert run["retrieval_config"]["mode"] == "hybrid-rrf-v1"
         assert run["retrieval_config"]["prompt_revision"] == "rag-answer-prompt-v1"
         assert run["retrieval_config"]["schema_revision"] == "rag-answer-schema-v1"
         assert run["retrieval_config"]["selected_passages"] <= 5

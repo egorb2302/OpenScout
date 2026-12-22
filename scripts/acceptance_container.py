@@ -200,14 +200,14 @@ def main(argv: list[str] | None = None) -> int:
     from tests.support import measure_pull_responsiveness
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--evidence-dir", default="reviews/S05/evidence")
-    parser.add_argument("--api-port", type=int, default=8099)
-    parser.add_argument("--db-port", type=int, default=55534)
+    parser.add_argument("--evidence-dir", default="reviews/S06/evidence")
+    parser.add_argument("--api-port", type=int, default=8100)
+    parser.add_argument("--db-port", type=int, default=55535)
     args = parser.parse_args(argv)
     evidence_dir = (PROJECT_ROOT / args.evidence_dir).resolve()
     api_port = _pick_port(args.api_port)
     db_port = _pick_port(args.db_port)
-    project = f"scout_s05_acceptance_{secrets.token_hex(3)}"
+    project = f"scout_s06_acceptance_{secrets.token_hex(3)}"
     password = secrets.token_urlsafe(24)
     env = os.environ.copy()
     env.update(
@@ -1189,6 +1189,218 @@ def main(argv: list[str] | None = None) -> int:
             },
         )
 
+        container_s06_sentinel = "SENTINEL_S06_CONTAINER_PRIVATE"
+        container_s06_filename = "SENTINEL_S06_CONTAINER.md"
+        container_s06_dotnet = (
+            f"{container_s06_sentinel}\n\n# Requirements\n\n"
+            "Commercial experience with .NET and C# is required. "
+            "Node.js developer tooling is preferred."
+        )
+        container_s06_cpp = "# Requirements\n\nModern C++ and C experience is required."
+        container_s06_paraphrase = (
+            "We documented retrieval workflows for archived records. "
+            "This role builds reliable evidence pipelines."
+        )
+        container_s06_bulk = "\n\n".join(
+            f"Unrelated archival note {index} " + ("gardening cooking " * 150)
+            for index in range(22)
+        )
+        s06_details: dict[str, Any] = {}
+        with httpx.Client(base_url=base_url, timeout=25.0) as client:
+            s06_space_resp = client.post(
+                "/api/v1/spaces",
+                json={"title": "S06 container space", "template": "career_intelligence"},
+            )
+            assert s06_space_resp.status_code == 201, s06_space_resp.text
+            s06_space_id = s06_space_resp.json()["id"]
+
+            def s06_upload(key: str, filename: str, title: str, kind: str, content: str) -> str:
+                response = client.post(
+                    f"/api/v1/spaces/{s06_space_id}/sources",
+                    data={"kind": kind, "title": title},
+                    files={"file": (filename, content.encode("utf-8"), "text/plain")},
+                    headers={"Idempotency-Key": key},
+                )
+                assert response.status_code == 202, response.text
+                job = wait_job(client, response.json()["job_id"], "ready")
+                assert job.get("stage") == "ready", job
+                return str(response.json()["source_id"])
+
+            s06_dotnet_source = s06_upload(
+                "container-s06-dotnet",
+                container_s06_filename,
+                "S06 container .NET role",
+                "vacancy",
+                container_s06_dotnet,
+            )
+            s06_cpp_source = s06_upload(
+                "container-s06-cpp",
+                "s06-cpp.md",
+                "S06 container C++ role",
+                "vacancy",
+                container_s06_cpp,
+            )
+            s06_paraphrase_source = s06_upload(
+                "container-s06-paraphrase",
+                "s06-paraphrase.md",
+                "S06 container paraphrase",
+                "vacancy",
+                container_s06_paraphrase,
+            )
+            s06_bulk_source = s06_upload(
+                "container-s06-bulk",
+                "s06-bulk.md",
+                "S06 container distractors",
+                "note",
+                container_s06_bulk,
+            )
+            s06_labels = {
+                s06_dotnet_source: "dotnet",
+                s06_cpp_source: "cpp",
+                s06_paraphrase_source: "paraphrase",
+                s06_bulk_source: "bulk",
+            }
+            s06_lexical = client.post(
+                f"/api/v1/spaces/{s06_space_id}/search",
+                json={"query": ".NET", "strategy": "lexical", "limit": 10},
+            )
+            assert s06_lexical.status_code == 200, s06_lexical.text
+            s06_lexical_body = s06_lexical.json()
+            s06_lexical_labels = [
+                s06_labels.get(str(item["source_id"]), "other")
+                for item in s06_lexical_body["candidates"]
+            ]
+            s06_lexical_ok = (
+                s06_lexical_body["retrieval_config"]["mode"] == "lexical-fts-v1"
+                and "dotnet" in s06_lexical_labels
+                and "cpp" not in s06_lexical_labels
+                and s06_lexical_body["diagnostics"]["lexical"]["query_terms"] == ["tdotnet"]
+            )
+            s06_hybrid = client.post(
+                f"/api/v1/spaces/{s06_space_id}/search",
+                json={"query": ".NET", "strategy": "hybrid", "limit": 20},
+            )
+            assert s06_hybrid.status_code == 200, s06_hybrid.text
+            s06_hybrid_body = s06_hybrid.json()
+            s06_hybrid_ids = {item["chunk_id"] for item in s06_hybrid_body["candidates"]}
+            s06_hybrid_ok = (
+                s06_hybrid_body["retrieval_config"]["mode"] == "hybrid-rrf-v1"
+                and 1 <= len(s06_hybrid_body["candidates"]) <= 10
+                and s06_hybrid_body["diagnostics"]["fusion"]["k"] == 60
+            )
+            for item in s06_hybrid_body["candidates"]:
+                diag = item["diagnostics"]
+                expected = 0.0
+                if diag["vector"]["rank"] is not None:
+                    expected += 1.0 / (60 + diag["vector"]["rank"])
+                if diag["lexical"]["rank"] is not None:
+                    expected += 1.0 / (60 + diag["lexical"]["rank"])
+                if abs(diag["hybrid"]["score"] - expected) > 1e-9:
+                    s06_hybrid_ok = False
+            s06_reranked = client.post(
+                f"/api/v1/spaces/{s06_space_id}/search",
+                json={
+                    "query": ".NET",
+                    "strategy": "hybrid",
+                    "reranker": "local-coverage-v1",
+                    "limit": 20,
+                },
+            )
+            assert s06_reranked.status_code == 200, s06_reranked.text
+            s06_reranked_body = s06_reranked.json()
+            s06_rerank_ok = {
+                item["chunk_id"] for item in s06_reranked_body["candidates"]
+            } == s06_hybrid_ids and s06_reranked_body["diagnostics"]["reranking"][
+                "name"
+            ] == "local-coverage-v1"
+            s06_compare = client.post(
+                f"/api/v1/spaces/{s06_space_id}/search/compare",
+                json={"query": "documenting retrieve workflow", "limit": 5},
+            )
+            assert s06_compare.status_code == 200, s06_compare.text
+            s06_compare_body = s06_compare.json()
+            s06_compare_labels = {
+                name: [
+                    s06_labels.get(str(item["source_id"]), "other")
+                    for item in strategy["candidates"]
+                ]
+                for name, strategy in s06_compare_body["strategies"].items()
+            }
+            s06_compare_ok = (
+                set(s06_compare_body["strategies"]) == {"vector", "lexical", "hybrid"}
+                and "paraphrase" in s06_compare_labels["vector"]
+                and "paraphrase" not in s06_compare_labels["lexical"]
+                and s06_compare_body["strategies"]["lexical"]["pool_count"] == 0
+                and bool(s06_compare_body["strategies"]["hybrid"]["candidates"])
+            )
+            s06_created = client.post(
+                f"/api/v1/spaces/{s06_space_id}/questions",
+                json={
+                    "question": "Where is .NET and C# experience required?",
+                    "strategy": "hybrid",
+                    "reranker": "local-coverage-v1",
+                },
+                headers={"Idempotency-Key": "container-s06-question"},
+            )
+            assert s06_created.status_code == 202, s06_created.text
+            s06_run = wait_run(client, s06_created.json()["run_id"], "ready")
+            s06_citation_exact = False
+            if s06_run.get("citations"):
+                s06_citation = s06_run["citations"][0]
+                s06_citable = client.get(
+                    f"/api/v1/versions/{s06_citation['version_id']}"
+                    f"/passages/{s06_citation['chunk_id']}"
+                )
+                if s06_citable.status_code == 200:
+                    s06_chunk = s06_citable.json()["chunk"]
+                    if s06_chunk["quote"] is not None:
+                        s06_rel_start = s06_citation["char_start"] - s06_chunk["char_start"]
+                        s06_rel_end = s06_citation["char_end"] - s06_chunk["char_start"]
+                        s06_citation_exact = (
+                            s06_chunk["quote"][s06_rel_start:s06_rel_end] == s06_citation["quote"]
+                            and s06_citation["quote"] in container_s06_dotnet
+                        )
+            s06_run_config = s06_run.get("retrieval_config") or {}
+            s06_run_ok = (
+                s06_run.get("status") == "ready"
+                and s06_run.get("outcome") == "answered"
+                and s06_run.get("strategy") == "hybrid"
+                and s06_run.get("reranker") == "local-coverage-v1"
+                and s06_run_config.get("mode") == "hybrid-rrf-v1"
+                and bool(s06_run_config.get("counts"))
+                and '"query_terms":' not in json.dumps(s06_run_config)
+                and '"query_terms":' not in json.dumps(s06_run.get("candidate_ids") or [])
+                and s06_citation_exact
+            )
+            s06_details = {
+                "lexical_ok": s06_lexical_ok,
+                "hybrid_ok": s06_hybrid_ok,
+                "rerank_ok": s06_rerank_ok,
+                "compare_ok": s06_compare_ok,
+                "hybrid_candidates": len(s06_hybrid_body["candidates"]),
+                "compare_paraphrase": {
+                    name: {
+                        "pool_count": strategy["pool_count"],
+                        "returned_count": strategy["returned_count"],
+                    }
+                    for name, strategy in s06_compare_body["strategies"].items()
+                },
+                "run": {
+                    "status": s06_run.get("status"),
+                    "outcome": s06_run.get("outcome"),
+                    "strategy": s06_run.get("strategy"),
+                    "reranker": s06_run.get("reranker"),
+                    "mode": s06_run_config.get("mode"),
+                    "citation_exact": s06_citation_exact,
+                },
+            }
+        results["steps"]["s06_hybrid_search"] = s06_details
+        check(
+            "container_s06_hybrid_search",
+            s06_lexical_ok and s06_hybrid_ok and s06_rerank_ok and s06_compare_ok and s06_run_ok,
+            s06_details,
+        )
+
         delay_env = dict(env)
         delay_env["SCOUT_DEMO_SOURCE_DELAY_MS"] = "2000"
         delay_env["SCOUT_MODE"] = "demo"
@@ -1243,6 +1455,10 @@ def main(argv: list[str] | None = None) -> int:
             "worker_has_s05_filename": container_s05_filename in worker_log_text,
             "api_has_s05_content": container_s05_sentinel in log_text,
             "api_has_s05_filename": container_s05_filename in log_text,
+            "worker_has_s06_content": container_s06_sentinel in worker_log_text,
+            "worker_has_s06_filename": container_s06_filename in worker_log_text,
+            "api_has_s06_content": container_s06_sentinel in log_text,
+            "api_has_s06_filename": container_s06_filename in log_text,
             "worker_has_question_event": "question_run_processed" in worker_log_text,
         }
         check(
@@ -1265,6 +1481,10 @@ def main(argv: list[str] | None = None) -> int:
             and container_s05_filename not in worker_log_text
             and container_s05_sentinel not in log_text
             and container_s05_filename not in log_text
+            and container_s06_sentinel not in worker_log_text
+            and container_s06_filename not in worker_log_text
+            and container_s06_sentinel not in log_text
+            and container_s06_filename not in log_text
             and "question_run_processed" in worker_log_text,
             results["steps"]["log_privacy"],
         )

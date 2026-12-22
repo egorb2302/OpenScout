@@ -37,7 +37,11 @@ async def test_search_scoped_candidates_passage_and_exact_scores(test_url: str, 
         )
         response = await client.post(
             f"/api/v1/spaces/{space['id']}/search",
-            json={"query": "commercial RAG pipeline evaluation experience", "limit": 10},
+            json={
+                "query": "commercial RAG pipeline evaluation experience",
+                "limit": 10,
+                "strategy": "vector",
+            },
         )
         assert response.status_code == 200, response.text
         body = response.json()
@@ -69,7 +73,7 @@ async def test_search_scoped_candidates_passage_and_exact_scores(test_url: str, 
         scores = [item["score"] for item in candidates]
         assert scores == sorted(scores, reverse=True)
         assert candidates[0]["source_id"] == vacancy["id"]
-        assert '"vector":' not in response.text.lower()
+        assert '"vector":[' not in response.text.lower()
         assert "embedding" not in candidates[0]
         top = candidates[0]
         assert top["quote"] in RU_VACANCY or top["quote"] in RESUME

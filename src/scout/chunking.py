@@ -4,6 +4,7 @@ from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from typing import Any
 
+from scout.lexical import MAX_LEXICAL_SPAN_BYTES, analyze_text
 from scout.limits import (
     DEFAULT_CHUNK_MAX_TOKENS,
     DEFAULT_CHUNK_OVERLAP_TOKENS,
@@ -15,7 +16,9 @@ from scout.limits import (
     MIN_CHUNK_MAX_TOKENS,
 )
 
-CHUNKER_REVISION = "paragraph-heading-v1"
+CHUNKER_REVISION = "paragraph-heading-v2"
+LEGACY_CHUNKER_REVISION = "paragraph-heading-v1"
+SUPPORTED_CHUNKER_REVISIONS = (CHUNKER_REVISION, LEGACY_CHUNKER_REVISION)
 TOKENIZER_ID = "scout-token-v1"
 CHUNK_NORMALIZATION_ID = "scout-normalize-v1"
 DEFAULT_MAX_TOKENS = DEFAULT_CHUNK_MAX_TOKENS
@@ -161,6 +164,82 @@ def _page_boundary_tokens(
     return result
 
 
+def _protected_clusters(
+    text: str,
+    section_start: int,
+    section_end: int,
+    tokens: list[TokenSpan],
+    max_tokens: int,
+) -> list[tuple[int, int]]:
+    if not tokens:
+        return []
+    spans, _ = analyze_text(text[section_start:section_end])
+    if not spans:
+        return []
+    starts = [token.start for token in tokens]
+    ends = [token.end for token in tokens]
+    ranges: list[tuple[int, int, int, int]] = []
+    for span in spans:
+        if span.kind not in {"tech", "generic"}:
+            continue
+        absolute_start = section_start + span.start
+        absolute_end = section_start + span.end
+        token_start = bisect_right(ends, absolute_start)
+        token_end = bisect_left(starts, absolute_end)
+        if token_end <= token_start:
+            continue
+        ranges.append((token_start, token_end, absolute_start, absolute_end))
+    if not ranges:
+        return []
+    ranges.sort(key=lambda item: (item[0], item[1]))
+    merged: list[list[int]] = []
+    for token_start, token_end, char_start, char_end in ranges:
+        if merged and token_start < merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], token_end)
+            merged[-1][2] = min(merged[-1][2], char_start)
+            merged[-1][3] = max(merged[-1][3], char_end)
+        else:
+            merged.append([token_start, token_end, char_start, char_end])
+    clusters: list[tuple[int, int]] = []
+    for token_start, token_end, char_start, char_end in merged:
+        if token_end - token_start > max_tokens:
+            continue
+        if len(text[char_start:char_end].encode("utf-8")) > MAX_LEXICAL_SPAN_BYTES:
+            continue
+        clusters.append((token_start, token_end))
+    return clusters
+
+
+def _containing_cluster(boundary: int, clusters: list[tuple[int, int]]) -> tuple[int, int] | None:
+    for cluster_start, cluster_end in clusters:
+        if cluster_start < boundary < cluster_end:
+            return cluster_start, cluster_end
+        if cluster_start >= boundary:
+            break
+    return None
+
+
+def _snap_end(
+    end: int,
+    start: int,
+    previous_end: int,
+    clusters: list[tuple[int, int]],
+    max_tokens: int,
+) -> int | None:
+    while True:
+        cluster = _containing_cluster(end, clusters)
+        if cluster is None:
+            return end
+        cluster_start, cluster_end = cluster
+        if cluster_end - start <= max_tokens:
+            end = cluster_end
+            continue
+        if cluster_start > previous_end and cluster_start > start:
+            end = cluster_start
+            continue
+        return None
+
+
 def chunk_text(
     text: str,
     page_map: Any,
@@ -169,18 +248,27 @@ def chunk_text(
     overlap_tokens: int = DEFAULT_OVERLAP_TOKENS,
     parser_rev: str,
     dimension: int = 1,
+    chunker_revision: str = CHUNKER_REVISION,
 ) -> list[ChunkDraft]:
     validate_chunk_config(max_tokens, overlap_tokens)
     if dimension < 1:
+        raise ChunkingError("invalid_chunk_config")
+    if chunker_revision not in SUPPORTED_CHUNKER_REVISIONS:
         raise ChunkingError("invalid_chunk_config")
     ranges = _page_ranges(page_map)
     page_starts = {start for start, _, _ in ranges if start > 0}
     chunks: list[ChunkDraft] = []
     heading_total_chars = 0
+    use_protected = chunker_revision == CHUNKER_REVISION
     for section in _sections(text):
         tokens = _tokens(text, section.start, section.end)
         if not tokens:
             continue
+        clusters = (
+            _protected_clusters(text, section.start, section.end, tokens, max_tokens)
+            if use_protected
+            else []
+        )
         heading_chars = len(section.heading) if section.heading is not None else 0
         boundaries = _paragraph_boundaries(text, section, tokens, page_starts)
         boundary_set = set(boundaries)
@@ -192,28 +280,43 @@ def chunk_text(
         while previous_end < total:
             if len(chunks) >= MAX_CHUNKS_PER_GENERATION:
                 raise ChunkingError("index_limit_exceeded")
-            limit = min(start + max_tokens, total)
-            candidate_index = bisect_right(block_boundaries, limit) - 1
-            if candidate_index >= 0 and block_boundaries[candidate_index] > previous_end:
-                end = block_boundaries[candidate_index]
-            elif start < previous_end:
-                reconsider_limit = min(previous_end + max_tokens, total)
-                reconsider_index = bisect_right(block_boundaries, reconsider_limit) - 1
-                if reconsider_index >= 0 and block_boundaries[reconsider_index] > previous_end:
-                    start = previous_end
-                    end = block_boundaries[reconsider_index]
+            end = 0
+            while True:
+                limit = min(start + max_tokens, total)
+                candidate_index = bisect_right(block_boundaries, limit) - 1
+                if candidate_index >= 0 and block_boundaries[candidate_index] > previous_end:
+                    end = block_boundaries[candidate_index]
+                elif start < previous_end:
+                    reconsider_limit = min(previous_end + max_tokens, total)
+                    reconsider_index = bisect_right(block_boundaries, reconsider_limit) - 1
+                    if reconsider_index >= 0 and block_boundaries[reconsider_index] > previous_end:
+                        start = previous_end
+                        end = block_boundaries[reconsider_index]
+                    else:
+                        end = min(start + max_tokens, total)
                 else:
+                    end = limit
+                if end <= previous_end:
+                    start = previous_end
                     end = min(start + max_tokens, total)
-            else:
-                end = limit
-            if end <= previous_end:
-                start = previous_end
-                end = min(start + max_tokens, total)
-            if end <= previous_end:
-                raise ChunkingError("index_limit_exceeded")
+                if end <= previous_end:
+                    raise ChunkingError("index_limit_exceeded")
+                snapped_end = _snap_end(end, start, previous_end, clusters, max_tokens)
+                if snapped_end is not None:
+                    end = snapped_end
+                    break
+                if start != previous_end:
+                    start = previous_end
+                    continue
+                break
             mandatory_overlap = 0
             if end in page_boundary_tokens and end < total and end not in boundary_set:
-                if end - 1 > previous_end:
+                can_decrement = (
+                    end - 1 > previous_end
+                    and end - 1 > start
+                    and _containing_cluster(end - 1, clusters) is None
+                )
+                if can_decrement:
                     end -= 1
                 else:
                     mandatory_overlap = 1
@@ -252,7 +355,11 @@ def chunk_text(
             overlap_used = min(overlap_tokens, max(0, end - start - 1))
             if mandatory_overlap:
                 overlap_used = max(overlap_used, min(mandatory_overlap, end - start))
-            start = end - overlap_used
+            next_start = end - overlap_used
+            cluster = _containing_cluster(next_start, clusters)
+            if cluster is not None:
+                next_start = min(end, cluster[1])
+            start = next_start
         if len(chunks) >= MAX_CHUNKS_PER_GENERATION and previous_end < total:
             raise ChunkingError("index_limit_exceeded")
     return chunks

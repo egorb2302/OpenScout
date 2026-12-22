@@ -72,6 +72,8 @@ class ClaimedRun:
     max_attempts: int
     claim_epoch: int
     deadline_at: datetime
+    retrieval_strategy: str = "vector"
+    reranker: str = "none"
 
 
 def _log_event(event: str, **fields: Any) -> None:
@@ -307,6 +309,8 @@ async def claim_next_question_run(
                     max_attempts=run.max_attempts,
                     claim_epoch=int(run.claim_epoch),
                     deadline_at=run.deadline_at,
+                    retrieval_strategy=run.retrieval_strategy,
+                    reranker=run.reranker,
                 )
             if not progressed:
                 return None
@@ -1396,6 +1400,8 @@ async def process_claimed_question_run(
                         limit=20,
                         pool_limit=20,
                         requested_limit=20,
+                        strategy=claimed.retrieval_strategy,
+                        reranker=claimed.reranker,
                     )
         except TimeoutError:
             return (
@@ -1460,6 +1466,7 @@ async def process_claimed_question_run(
                 "rank": passage.rank,
                 "score": passage.score,
                 "selected": passage.chunk_id in selected_ids,
+                "diagnostics": passage.diagnostics,
             }
             for passage in search_result.candidates
         ]
@@ -1759,14 +1766,20 @@ async def _reserve_call(
                     "max_passages": 5,
                     "top_k": claimed.top_k,
                 }
+                mutable_selection_fields = {
+                    "selected_passages",
+                    "context_tokens",
+                    "selected_chunk_ids",
+                    "context_max_tokens",
+                    "max_passages",
+                    "top_k",
+                    "prompt_revision",
+                    "schema_revision",
+                }
                 base_config = {
-                    "mode": retrieval_config.get("mode", "vector-exact-v1"),
-                    "embedding_model": retrieval_config.get("embedding_model"),
-                    "dimension": retrieval_config.get("dimension"),
-                    "metric": retrieval_config.get("metric"),
-                    "normalization": retrieval_config.get("normalization"),
-                    "limit": retrieval_config.get("limit"),
-                    "candidate_limit": retrieval_config.get("candidate_limit"),
+                    key: value
+                    for key, value in retrieval_config.items()
+                    if key not in mutable_selection_fields
                 }
                 retrieval_config = build_retrieval_config(base_config, selected_meta)
                 coverage["selected_passages"] = selected_meta["selected_passages"]
