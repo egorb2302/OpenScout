@@ -869,6 +869,77 @@ async def _build_report(
     request_hash: str,
     now: datetime,
 ) -> CareerReport:
+    scope_conditions = (
+        Source.workspace_id == workspace.id,
+        Source.owner_id == owner_id,
+        Source.kind == "vacancy",
+        Source.deleted_at.is_(None),
+        Source.archived_at.is_(None),
+        Source.excluded.is_(False),
+    )
+    version_count = int(
+        (
+            await session.execute(
+                select(func.count(SourceVersion.id))
+                .select_from(Source)
+                .join(
+                    SourceVersion,
+                    and_(
+                        SourceVersion.workspace_id == Source.workspace_id,
+                        SourceVersion.source_id == Source.id,
+                        SourceVersion.id == Source.current_version_id,
+                    ),
+                )
+                .where(*scope_conditions)
+            )
+        ).scalar_one()
+    )
+    if version_count > MAX_CAREER_SCAN_VERSIONS:
+        raise ApiError(
+            422,
+            SCAN_LIMIT_ERROR,
+            "Scanned vacancy corpus exceeds the report scan limit.",
+            retryable=False,
+        )
+    distinct_chars_subquery = (
+        select(
+            SourceVersion.content_hash.label("content_hash"),
+            func.length(Content.normalized_text).label("char_count"),
+        )
+        .select_from(Source)
+        .join(
+            SourceVersion,
+            and_(
+                SourceVersion.workspace_id == Source.workspace_id,
+                SourceVersion.source_id == Source.id,
+                SourceVersion.id == Source.current_version_id,
+            ),
+        )
+        .join(
+            Content,
+            and_(
+                Content.workspace_id == SourceVersion.workspace_id,
+                Content.content_hash == SourceVersion.content_hash,
+            ),
+        )
+        .where(*scope_conditions)
+        .group_by(SourceVersion.content_hash, Content.normalized_text)
+        .subquery()
+    )
+    scan_chars = int(
+        (
+            await session.execute(
+                select(func.coalesce(func.sum(distinct_chars_subquery.c.char_count), 0))
+            )
+        ).scalar_one()
+    )
+    if scan_chars > MAX_CAREER_SCAN_CHARS:
+        raise ApiError(
+            422,
+            SCAN_LIMIT_ERROR,
+            "Scanned vacancy corpus exceeds the report scan limit.",
+            retryable=False,
+        )
     statement = (
         select(
             Source.id.label("source_id"),
@@ -898,14 +969,7 @@ async def _build_report(
                 Content.content_hash == SourceVersion.content_hash,
             ),
         )
-        .where(
-            Source.workspace_id == workspace.id,
-            Source.owner_id == owner_id,
-            Source.kind == "vacancy",
-            Source.deleted_at.is_(None),
-            Source.archived_at.is_(None),
-            Source.excluded.is_(False),
-        )
+        .where(*scope_conditions)
         .order_by(Source.created_at.asc(), Source.id.asc(), SourceVersion.id.asc())
         .limit(MAX_CAREER_SCAN_VERSIONS + 1)
     )
