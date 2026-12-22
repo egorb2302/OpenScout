@@ -5,7 +5,12 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from alembic import op
-from scout.lexical import analyze_text, searchable_heading, tokens_for_spans
+from scout.lexical import (
+    analyze_text,
+    build_lexical_payload,
+    searchable_heading,
+    spans_in_range,
+)
 
 revision = "0007_s06_hybrid_search"
 down_revision = "0006_s05_search_rag"
@@ -88,6 +93,7 @@ def _backfill_lexical(bind: sa.Connection) -> None:
             },
         ).scalar_one()
         source_spans, _ = analyze_text(str(normalized_text))
+        source_starts = [span.start for span in source_spans]
         chunk_rows = list(
             bind.execute(
                 sa.text(
@@ -102,14 +108,8 @@ def _backfill_lexical(bind: sa.Connection) -> None:
             heading_spans, _ = analyze_text(heading_text) if heading_text else ([], 0)
             char_start = int(row["char_start"])
             char_end = int(row["char_end"])
-            body_spans = [
-                span for span in source_spans if span.start >= char_start and span.end <= char_end
-            ]
-            tokens = tokens_for_spans(heading_spans) + tokens_for_spans(body_spans)
-            payload = {
-                "heading": [span.as_dict() for span in heading_spans],
-                "body": [span.as_dict() for span in body_spans],
-            }
+            body_spans = spans_in_range(source_spans, source_starts, char_start, char_end)
+            lexical_text, payload = build_lexical_payload(heading_spans, body_spans)
             bind.execute(
                 sa.text(
                     "UPDATE chunks SET lexical_text = :lexical_text, "
@@ -117,11 +117,12 @@ def _backfill_lexical(bind: sa.Connection) -> None:
                 ),
                 {
                     "id": row["id"],
-                    "lexical_text": " ".join(tokens),
+                    "lexical_text": lexical_text,
                     "lexical_spans": json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
                 },
             )
         del source_spans
+        del source_starts
 
 
 def upgrade() -> None:

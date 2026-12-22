@@ -1,6 +1,7 @@
 import hashlib
 import re
 import unicodedata
+from bisect import bisect_left
 from dataclasses import dataclass
 from typing import Any
 
@@ -9,6 +10,8 @@ MAX_LEXICAL_QUERY_TERMS = 32
 MAX_LEXICAL_TERM_BYTES = 256
 MAX_LEXICAL_SPAN_BYTES = 200
 MAX_SEARCH_HEADING_CHARS = 500
+MAX_LEXICAL_CHUNK_TOKENS = 4096
+MAX_LEXICAL_CHUNK_BYTES = 131_072
 
 QUESTION_STOPWORDS = frozenset(
     {
@@ -352,16 +355,65 @@ def tokens_for_spans(
     return tokens
 
 
+def spans_in_range(
+    spans: list[LexicalSpan],
+    starts: list[int],
+    char_start: int,
+    char_end: int,
+) -> list[LexicalSpan]:
+    index = bisect_left(starts, char_start)
+    result: list[LexicalSpan] = []
+    length = len(spans)
+    while index < length and spans[index].start < char_end:
+        span = spans[index]
+        if span.end <= char_end:
+            result.append(span)
+        index += 1
+    return result
+
+
+def build_lexical_payload(
+    heading_spans: list[LexicalSpan],
+    body_spans: list[LexicalSpan],
+) -> tuple[str, dict[str, Any]]:
+    tokens: list[str] = []
+    kept_heading: list[LexicalSpan] = []
+    kept_body: list[LexicalSpan] = []
+    total_bytes = 0
+    for target, source in ((kept_heading, heading_spans), (kept_body, body_spans)):
+        for span in source:
+            expanded = [str(token) for token in span.expanded]
+            if not expanded:
+                continue
+            new_count = len(tokens) + len(expanded)
+            added_bytes = sum(len(token.encode("utf-8")) for token in expanded)
+            if tokens:
+                added_bytes += 1
+            added_bytes += len(expanded) - 1
+            if (
+                new_count > MAX_LEXICAL_CHUNK_TOKENS
+                or total_bytes + added_bytes > MAX_LEXICAL_CHUNK_BYTES
+            ):
+                payload = {
+                    "heading": [item.as_dict() for item in kept_heading],
+                    "body": [item.as_dict() for item in kept_body],
+                }
+                return " ".join(tokens), payload
+            tokens.extend(expanded)
+            total_bytes += added_bytes
+            target.append(span)
+    payload = {
+        "heading": [item.as_dict() for item in kept_heading],
+        "body": [item.as_dict() for item in kept_body],
+    }
+    return " ".join(tokens), payload
+
+
 def quick_document_text(heading: str | None, normalized_text: str) -> tuple[str, dict[str, Any]]:
     heading_text = searchable_heading(heading)
     heading_spans, _ = analyze_text(heading_text) if heading_text else ([], 0)
     body_spans, _ = analyze_text(normalized_text)
-    tokens = tokens_for_spans(heading_spans) + tokens_for_spans(body_spans)
-    payload = {
-        "heading": [span.as_dict() for span in heading_spans],
-        "body": [span.as_dict() for span in body_spans],
-    }
-    return " ".join(tokens), payload
+    return build_lexical_payload(heading_spans, body_spans)
 
 
 def build_chunk_lexical_metadata(
@@ -369,21 +421,15 @@ def build_chunk_lexical_metadata(
     chunks: list[Any],
 ) -> list[tuple[str, dict[str, Any]]]:
     source_spans, _ = analyze_text(source_text)
+    source_starts = [span.start for span in source_spans]
     results: list[tuple[str, dict[str, Any]]] = []
     for chunk in chunks:
         heading_text = searchable_heading(getattr(chunk, "heading", None))
         heading_spans, _ = analyze_text(heading_text) if heading_text else ([], 0)
         char_start = int(chunk.char_start)
         char_end = int(chunk.char_end)
-        body_spans = [
-            span for span in source_spans if span.start >= char_start and span.end <= char_end
-        ]
-        tokens = tokens_for_spans(heading_spans) + tokens_for_spans(body_spans)
-        payload = {
-            "heading": [span.as_dict() for span in heading_spans],
-            "body": [span.as_dict() for span in body_spans],
-        }
-        results.append((" ".join(tokens), payload))
+        body_spans = spans_in_range(source_spans, source_starts, char_start, char_end)
+        results.append(build_lexical_payload(heading_spans, body_spans))
     return results
 
 
@@ -451,6 +497,8 @@ def stored_spans_from_payload(
 __all__ = [
     "LEXICAL_NORMALIZATION_REV",
     "LexicalSpan",
+    "MAX_LEXICAL_CHUNK_BYTES",
+    "MAX_LEXICAL_CHUNK_TOKENS",
     "MAX_LEXICAL_QUERY_TERMS",
     "MAX_LEXICAL_SPAN_BYTES",
     "MAX_LEXICAL_TERM_BYTES",
@@ -459,6 +507,7 @@ __all__ = [
     "WORD_RE",
     "analyze_text",
     "build_chunk_lexical_metadata",
+    "build_lexical_payload",
     "lexical_document_text_v1",
     "lexical_document_tokens",
     "lexical_primary_tokens",
@@ -469,6 +518,7 @@ __all__ = [
     "quick_document_text",
     "searchable_heading",
     "span_from_payload",
+    "spans_in_range",
     "stored_spans_from_payload",
     "tokens_for_spans",
 ]

@@ -73,6 +73,64 @@ def test_migration_fts_contract_real_db(test_url: str, main_url: str) -> None:
         engine.dispose()
 
 
+async def test_migration_0007_backfill_caps_huge_fts_document(
+    test_url: str, main_url: str, tmp_path
+) -> None:
+    from scout.lexical import MAX_LEXICAL_CHUNK_BYTES
+
+    content = "²".join(f"x_{index:05d}" for index in range(35000))
+    assert len(content) < 300000
+    run_alembic(test_url, "downgrade", "base")
+    try:
+        run_alembic(test_url, "upgrade", HEAD)
+        app = s06_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+        async with asgi_client(app) as client:
+            space = await create_workspace(client, "S06 huge lexical")
+            source = await indexed_source(
+                client, space["id"], kind="note", title="Huge lexical", content=content
+            )
+            assert (
+                fetch_test_scalar(
+                    test_url,
+                    main_url,
+                    "SELECT max(octet_length(lexical_text)) FROM chunks",
+                )
+                <= MAX_LEXICAL_CHUNK_BYTES
+            )
+        await app.state.engine.dispose()
+        run_alembic(test_url, "downgrade", PREVIOUS)
+        run_alembic(test_url, "upgrade", HEAD)
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT count(*) FROM pg_indexes WHERE indexname='ix_chunks_fts_simple'",
+            )
+            == 1
+        )
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT max(octet_length(lexical_text)) FROM chunks",
+            )
+            <= MAX_LEXICAL_CHUNK_BYTES
+        )
+        app2 = s06_app(test_url, OWNER_A, storage_dir=tmp_path / "storage2")
+        async with asgi_client(app2) as client:
+            found = await search(
+                client,
+                space["id"],
+                "x_00000",
+                strategy="lexical",
+                limit=5,
+            )
+            assert [item["source_id"] for item in found["candidates"]] == [source["id"]]
+        await app2.state.engine.dispose()
+    finally:
+        run_alembic(test_url, "upgrade", "head")
+
+
 async def test_migration_0007_empty_cycle_and_fts_contract(test_url: str, main_url: str) -> None:
     run_alembic(test_url, "downgrade", "base")
     try:

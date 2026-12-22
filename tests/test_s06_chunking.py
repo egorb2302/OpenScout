@@ -1,5 +1,5 @@
 from scout.chunking import chunk_text, validate_chunk_slice
-from scout.lexical import analyze_text, lexical_document_text_v1
+from scout.lexical import analyze_text, build_chunk_lexical_metadata, lexical_document_text_v1
 
 
 def _validate(
@@ -146,3 +146,13 @@ def test_chunk_v2_protected_names_never_split_across_overlaps() -> None:
             for chunk in chunks:
                 if token in {"C++", "C#", "F#"}:
                     assert not chunk.normalized_text.endswith(("C+", "C", "F"))
+
+
+def test_large_document_binary_span_selection() -> None:
+    text = "a " * 149999 + "a"
+    chunks = chunk_text(text, None, parser_rev="txt-v1", max_tokens=450, overlap_tokens=60)
+    _validate(text, chunks, max_tokens=450, overlap=60)
+    metadata = build_chunk_lexical_metadata(text, chunks)
+    assert len(chunks) > 300
+    assert len(metadata) == len(chunks)
+    assert all(entry[0] for entry in metadata)
