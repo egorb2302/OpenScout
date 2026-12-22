@@ -37,20 +37,31 @@ from scout.api.schemas import (
     WorkspaceListOut,
     WorkspaceOut,
 )
+from scout.config import Settings
 from scout.corpus.generator import DocumentKind
 from scout.corpus.ids import DEMO_WORKSPACE_ID
 from scout.corpus.text import content_hash as compute_content_hash
 from scout.db import consistent_read_transaction
 from scout.errors import ApiError
+from scout.indexing import (
+    IndexConfigError,
+    build_chunks,
+    default_index_config,
+    precompute_embeddings_with_session,
+    publish_generation_rows,
+)
 from scout.limits import DEDUP_PREVIEW_LIMIT
 from scout.models import (
     Content,
+    EmbeddingCacheRef,
+    IndexGeneration,
     IngestionJob,
     Source,
     SourceVersion,
     StorageCleanup,
     Workspace,
 )
+from scout.parsing import default_page_map
 
 
 def _now() -> datetime:
@@ -382,18 +393,42 @@ async def get_workspace(
     return _workspace_out(workspace)
 
 
+def _sync_index_precompute(
+    normalized: str,
+    settings: Settings,
+) -> tuple[Any, list[Any], dict[str, Any]]:
+    config = default_index_config(settings)
+    page_map = default_page_map()
+    try:
+        chunks = build_chunks(normalized, page_map, "plain-v1", config)
+    except IndexConfigError as exc:
+        raise ApiError(
+            422,
+            "validation_error",
+            "Request validation failed",
+            retryable=False,
+            details=[{"loc": "body.content", "type": "value_error", "msg": "Invalid value"}],
+        ) from exc
+    return config, chunks, page_map
+
+
 async def import_text_source(
     session: AsyncSession,
     workspace_id: UUID,
     owner_id: UUID,
     payload: SourceImportTextRequest,
+    settings: Settings,
 ) -> SourceDetailOut:
+    normalized = payload.normalized_content()
+    config, chunks, page_map = _sync_index_precompute(normalized, settings)
+    vectors, computed = await precompute_embeddings_with_session(
+        session, workspace_id, config, chunks, config.model
+    )
     async with session.begin():
         workspace = await _require_personal_workspace(
             session, workspace_id, owner_id, for_update=True
         )
         now = _now()
-        normalized = payload.normalized_content()
         digest = compute_content_hash(normalized)
         await _upsert_content(session, workspace.id, normalized, digest, now)
         source = Source(
@@ -425,10 +460,28 @@ async def import_text_source(
             corpus_revision=None,
             synthetic=False,
             origin="user",
+            page_map=page_map,
             created_at=now,
         )
         session.add(version)
         await session.flush()
+        await publish_generation_rows(
+            session,
+            workspace_id=workspace.id,
+            owner_id=owner_id,
+            source_id=source.id,
+            source_version_id=version.id,
+            text=normalized,
+            page_map=page_map,
+            parser_rev="plain-v1",
+            chunks=chunks,
+            config=config,
+            vectors=vectors,
+            model_input_count=computed,
+            now=now,
+            persist_sync_cache=True,
+            activate=True,
+        )
         source.current_version_id = version.id
         source.updated_at = now
         await session.flush()
@@ -441,7 +494,13 @@ async def append_source_version(
     source_id: UUID,
     owner_id: UUID,
     payload: VersionCreateRequest,
+    settings: Settings,
 ) -> SourceDetailOut:
+    normalized = payload.normalized_content()
+    config, chunks, page_map = _sync_index_precompute(normalized, settings)
+    vectors, computed = await precompute_embeddings_with_session(
+        session, workspace_id, config, chunks, config.model
+    )
     try:
         async with session.begin():
             workspace = await _require_personal_workspace(
@@ -458,7 +517,6 @@ async def append_source_version(
                     retryable=False,
                 )
             now = _now()
-            normalized = payload.normalized_content()
             digest = compute_content_hash(normalized)
             await _upsert_content(session, workspace.id, normalized, digest, now)
             max_revision = int(
@@ -487,10 +545,28 @@ async def append_source_version(
                 corpus_revision=None,
                 synthetic=False,
                 origin="user",
+                page_map=page_map,
                 created_at=now,
             )
             session.add(version)
             await session.flush()
+            await publish_generation_rows(
+                session,
+                workspace_id=workspace.id,
+                owner_id=owner_id,
+                source_id=source.id,
+                source_version_id=version.id,
+                text=normalized,
+                page_map=page_map,
+                parser_rev="plain-v1",
+                chunks=chunks,
+                config=config,
+                vectors=vectors,
+                model_input_count=computed,
+                now=now,
+                persist_sync_cache=True,
+                activate=True,
+            )
             source.current_version_id = version.id
             source.updated_at = now
             await session.flush()
@@ -755,6 +831,20 @@ async def _purge_source(
         if version_key is not None:
             cleanup_keys.add(version_key)
     await session.flush()
+    job_id_subquery = select(IngestionJob.id).where(
+        IngestionJob.workspace_id == source.workspace_id,
+        IngestionJob.source_id == source.id,
+    )
+    generation_id_subquery = select(IndexGeneration.id).where(
+        IndexGeneration.workspace_id == source.workspace_id,
+        IndexGeneration.source_id == source.id,
+    )
+    await session.execute(
+        delete(EmbeddingCacheRef).where(
+            (EmbeddingCacheRef.job_id.in_(job_id_subquery))
+            | (EmbeddingCacheRef.generation_id.in_(generation_id_subquery))
+        )
+    )
     for cleanup_key in sorted(cleanup_keys):
         await session.execute(
             pg_insert(StorageCleanup)
@@ -783,6 +873,17 @@ async def _purge_source(
         )
     )
     purged_versions = int(getattr(version_delete, "rowcount", 0) or 0)
+    await session.execute(
+        text(
+            "DELETE FROM embedding_cache c WHERE c.workspace_id = :workspace_id "
+            "AND NOT EXISTS (SELECT 1 FROM chunks ch JOIN chunk_slices cs "
+            "ON cs.id = ch.chunk_slice_id WHERE cs.workspace_id = c.workspace_id "
+            "AND ch.content_hash = c.text_hash) "
+            "AND NOT EXISTS (SELECT 1 FROM embedding_cache_refs r "
+            "WHERE r.cache_id = c.id)"
+        ),
+        {"workspace_id": source.workspace_id},
+    )
     await session.execute(text("SELECT set_config('scout.allow_version_delete', 'off', true)"))
     await session.execute(text("SELECT set_config('scout.cleanup_source_id', '', true)"))
 

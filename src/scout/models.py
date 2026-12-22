@@ -20,6 +20,7 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from scout.corpus.ids import DEMO_WORKSPACE_ID, LOCAL_OWNER_ID
+from scout.vector import Vector
 
 DEMO_WORKSPACE_ID_SQL = str(DEMO_WORKSPACE_ID)
 
@@ -241,6 +242,23 @@ class IngestionJob(Base):
             name="ck_ingestion_jobs_personal_only",
         ),
         CheckConstraint(
+            "(lease_until IS NOT NULL) = (stage IN ('parsing','chunking','embedding'))",
+            name="ck_ingestion_jobs_active_lease",
+        ),
+        CheckConstraint(
+            "stage NOT IN ('parsing','chunking','embedding') OR attempt > 0",
+            name="ck_ingestion_jobs_active_attempt",
+        ),
+        CheckConstraint("claim_epoch >= 0", name="ck_ingestion_jobs_claim_epoch"),
+        CheckConstraint(
+            "embedding_input_count >= 0",
+            name="ck_ingestion_jobs_embedding_input_count",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(index_config) = 'object'",
+            name="ck_ingestion_jobs_index_config_object",
+        ),
+        CheckConstraint(
             "operation IN ('create_source', 'create_version')",
             name="ck_ingestion_jobs_operation",
         ),
@@ -255,14 +273,6 @@ class IngestionJob(Base):
         CheckConstraint(
             "stage IN ('queued','parsing','chunking','embedding','ready','failed','cancelled')",
             name="ck_ingestion_jobs_stage",
-        ),
-        CheckConstraint(
-            "(stage = 'parsing') = (lease_until IS NOT NULL)",
-            name="ck_ingestion_jobs_parsing_lease",
-        ),
-        CheckConstraint(
-            "stage <> 'parsing' OR attempt > 0",
-            name="ck_ingestion_jobs_parsing_attempt",
         ),
         CheckConstraint("attempt >= 0", name="ck_ingestion_jobs_attempt_nonnegative"),
         CheckConstraint("attempt <= max_attempts", name="ck_ingestion_jobs_attempt_limit"),
@@ -347,9 +357,461 @@ class IngestionJob(Base):
         default=dict,
         server_default=text("'{}'::jsonb"),
     )
+    index_config: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'::jsonb"),
+    )
+    claim_epoch: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
+    embedding_input_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ChunkSlice(Base):
+    __tablename__ = "chunk_slices"
+    __table_args__ = (
+        UniqueConstraint(
+            "source_version_id",
+            "chunker_revision",
+            "tokenizer_id",
+            "max_tokens",
+            "overlap_tokens",
+            "normalization",
+            name="uq_chunk_slices_version_config",
+        ),
+        UniqueConstraint(
+            "workspace_id",
+            "source_id",
+            "source_version_id",
+            "id",
+            name="uq_chunk_slices_ws_source_version_id",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "source_id", "source_version_id"],
+            ["source_versions.workspace_id", "source_versions.source_id", "source_versions.id"],
+            name="fk_chunk_slices_version_same_source",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("max_tokens BETWEEN 250 AND 800", name="ck_chunk_slices_max_tokens"),
+        CheckConstraint("overlap_tokens BETWEEN 0 AND 60", name="ck_chunk_slices_overlap"),
+        CheckConstraint(
+            "overlap_tokens < max_tokens",
+            name="ck_chunk_slices_overlap_lt_max",
+        ),
+        CheckConstraint(
+            "chunker_revision <> '' AND tokenizer_id <> '' AND normalization <> ''",
+            name="ck_chunk_slices_config_text",
+        ),
+        Index("ix_chunk_slices_version", "workspace_id", "source_version_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_version_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    chunker_revision: Mapped[str] = mapped_column(Text, nullable=False)
+    tokenizer_id: Mapped[str] = mapped_column(Text, nullable=False)
+    max_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    overlap_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    normalization: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class Chunk(Base):
+    __tablename__ = "chunks"
+    __table_args__ = (
+        UniqueConstraint("chunk_slice_id", "position", name="uq_chunks_slice_position"),
+        UniqueConstraint(
+            "workspace_id",
+            "source_id",
+            "source_version_id",
+            "chunk_slice_id",
+            "id",
+            name="uq_chunks_ws_source_version_slice_id",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "source_id", "source_version_id", "chunk_slice_id"],
+            [
+                "chunk_slices.workspace_id",
+                "chunk_slices.source_id",
+                "chunk_slices.source_version_id",
+                "chunk_slices.id",
+            ],
+            name="fk_chunks_slice_same_version",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("position >= 0", name="ck_chunks_position"),
+        CheckConstraint("char_start >= 0", name="ck_chunks_char_start"),
+        CheckConstraint("char_end > char_start", name="ck_chunks_char_range"),
+        CheckConstraint("token_count > 0", name="ck_chunks_token_count"),
+        CheckConstraint("length(normalized_text) > 0", name="ck_chunks_text_nonempty"),
+        CheckConstraint("length(content_hash) = 64", name="ck_chunks_hash_len"),
+        Index("ix_chunks_version", "workspace_id", "source_version_id"),
+        Index("ix_chunks_workspace_content_hash", "workspace_id", "content_hash"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_version_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    chunk_slice_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    heading: Mapped[str | None] = mapped_column(Text, nullable=True)
+    page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    char_start: Mapped[int] = mapped_column(Integer, nullable=False)
+    char_end: Mapped[int] = mapped_column(Integer, nullable=False)
+    token_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    normalized_text: Mapped[str] = mapped_column(Text, nullable=False)
+    content_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    parser_rev: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class IndexGeneration(Base):
+    __tablename__ = "index_generations"
+    __table_args__ = (
+        UniqueConstraint(
+            "workspace_id",
+            "source_version_id",
+            "index_config_id",
+            name="uq_index_generations_version_config",
+        ),
+        UniqueConstraint(
+            "workspace_id",
+            "source_id",
+            "source_version_id",
+            "id",
+            name="uq_index_generations_ws_source_version_id",
+        ),
+        UniqueConstraint(
+            "workspace_id",
+            "source_id",
+            "source_version_id",
+            "chunk_slice_id",
+            "id",
+            name="uq_index_generations_ws_source_version_slice_id",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "source_id", "source_version_id"],
+            ["source_versions.workspace_id", "source_versions.source_id", "source_versions.id"],
+            name="fk_index_generations_version_same_source",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "source_id", "source_version_id", "chunk_slice_id"],
+            [
+                "chunk_slices.workspace_id",
+                "chunk_slices.source_id",
+                "chunk_slices.source_version_id",
+                "chunk_slices.id",
+            ],
+            name="fk_index_generations_chunk_slice_same_version",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "stage IN ('queued','chunking','embedding','ready','failed','cancelled')",
+            name="ck_index_generations_stage",
+        ),
+        CheckConstraint(
+            "(lease_until IS NOT NULL) = (stage IN ('chunking','embedding') AND attempt > 0)",
+            name="ck_index_generations_lease_rule",
+        ),
+        CheckConstraint(
+            "stage <> 'chunking' OR attempt > 0",
+            name="ck_index_generations_chunking_attempt",
+        ),
+        CheckConstraint("attempt >= 0", name="ck_index_generations_attempt_nonnegative"),
+        CheckConstraint("attempt <= max_attempts", name="ck_index_generations_attempt_limit"),
+        CheckConstraint("max_attempts >= 1", name="ck_index_generations_max_attempts"),
+        CheckConstraint("claim_epoch >= 0", name="ck_index_generations_claim_epoch"),
+        CheckConstraint("dimension BETWEEN 8 AND 2048", name="ck_index_generations_dimension"),
+        CheckConstraint("max_tokens BETWEEN 250 AND 800", name="ck_index_generations_max_tokens"),
+        CheckConstraint("overlap_tokens BETWEEN 0 AND 60", name="ck_index_generations_overlap"),
+        CheckConstraint(
+            "overlap_tokens < max_tokens",
+            name="ck_index_generations_overlap_lt_max",
+        ),
+        CheckConstraint("metric = 'cosine'", name="ck_index_generations_metric"),
+        CheckConstraint(
+            "embedding_model <> '' AND chunker_revision <> '' AND tokenizer_id <> '' "
+            "AND normalization <> ''",
+            name="ck_index_generations_config_text",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(checkpoint) = 'object'",
+            name="ck_index_generations_checkpoint_object",
+        ),
+        CheckConstraint("chunk_count >= 0", name="ck_index_generations_chunk_count"),
+        CheckConstraint("embedding_count >= 0", name="ck_index_generations_embedding_count"),
+        CheckConstraint(
+            "model_input_count >= 0",
+            name="ck_index_generations_model_input_count",
+        ),
+        CheckConstraint(
+            "stage <> 'ready' OR chunk_slice_id IS NOT NULL",
+            name="ck_index_generations_ready_slice",
+        ),
+        CheckConstraint("length(index_config_id) = 64", name="ck_index_generations_config_id_len"),
+        Index("ix_index_generations_claim", "stage", "lease_until", "created_at", "id"),
+        Index(
+            "ix_index_generations_source_version",
+            "workspace_id",
+            "source_version_id",
+            "created_at",
+        ),
+        Index("ix_index_generations_owner", "owner_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    owner_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_version_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    index_config_id: Mapped[str] = mapped_column(Text, nullable=False)
+    embedding_model: Mapped[str] = mapped_column(Text, nullable=False)
+    dimension: Mapped[int] = mapped_column(Integer, nullable=False)
+    metric: Mapped[str] = mapped_column(Text, nullable=False, default="cosine")
+    tokenizer_id: Mapped[str] = mapped_column(Text, nullable=False)
+    chunker_revision: Mapped[str] = mapped_column(Text, nullable=False)
+    max_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    overlap_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    normalization: Mapped[str] = mapped_column(Text, nullable=False)
+    stage: Mapped[str] = mapped_column(Text, nullable=False, default="queued")
+    error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    attempt: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    claim_epoch: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_renewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    checkpoint: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    chunk_slice_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    chunk_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    embedding_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    model_input_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    activate_on_ready: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    expected_active_generation_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), nullable=True
+    )
+    expected_activation_revision: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Embedding(Base):
+    __tablename__ = "embeddings"
+    __table_args__ = (
+        UniqueConstraint("index_generation_id", "chunk_id", name="uq_embeddings_generation_chunk"),
+        ForeignKeyConstraint(
+            [
+                "workspace_id",
+                "source_id",
+                "source_version_id",
+                "chunk_slice_id",
+                "index_generation_id",
+            ],
+            [
+                "index_generations.workspace_id",
+                "index_generations.source_id",
+                "index_generations.source_version_id",
+                "index_generations.chunk_slice_id",
+                "index_generations.id",
+            ],
+            name="fk_embeddings_generation_slice",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "source_id", "source_version_id", "chunk_slice_id", "chunk_id"],
+            [
+                "chunks.workspace_id",
+                "chunks.source_id",
+                "chunks.source_version_id",
+                "chunks.chunk_slice_id",
+                "chunks.id",
+            ],
+            name="fk_embeddings_chunk_slice",
+            ondelete="CASCADE",
+        ),
+        Index("ix_embeddings_generation", "index_generation_id"),
+        Index("ix_embeddings_chunk", "chunk_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_version_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    chunk_slice_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    index_generation_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    chunk_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    vector: Mapped[list[float]] = mapped_column(Vector(), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class VersionIndexState(Base):
+    __tablename__ = "version_index_state"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "source_id", "source_version_id"],
+            ["source_versions.workspace_id", "source_versions.source_id", "source_versions.id"],
+            name="fk_version_index_state_version_same_source",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "source_id", "source_version_id", "active_generation_id"],
+            [
+                "index_generations.workspace_id",
+                "index_generations.source_id",
+                "index_generations.source_version_id",
+                "index_generations.id",
+            ],
+            name="fk_version_index_state_active_generation",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("activation_revision >= 1", name="ck_version_index_state_revision"),
+    )
+
+    source_version_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    active_generation_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    activation_revision: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=1, server_default=text("1")
+    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class EmbeddingCache(Base):
+    __tablename__ = "embedding_cache"
+    __table_args__ = (
+        UniqueConstraint(
+            "workspace_id",
+            "embedding_model",
+            "dimension",
+            "normalization",
+            "text_hash",
+            name="uq_embedding_cache_key",
+        ),
+        CheckConstraint("length(text_hash) = 64", name="ck_embedding_cache_hash_len"),
+        CheckConstraint("dimension BETWEEN 8 AND 2048", name="ck_embedding_cache_dimension"),
+        CheckConstraint(
+            "embedding_model <> '' AND normalization <> ''",
+            name="ck_embedding_cache_config_text",
+        ),
+        Index("ix_embedding_cache_workspace", "workspace_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    embedding_model: Mapped[str] = mapped_column(Text, nullable=False)
+    dimension: Mapped[int] = mapped_column(Integer, nullable=False)
+    normalization: Mapped[str] = mapped_column(Text, nullable=False)
+    text_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    vector: Mapped[list[float]] = mapped_column(Vector(), nullable=False)
+    created_by_job_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("ingestion_jobs.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_by_generation_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("index_generations.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class EmbeddingCacheRef(Base):
+    __tablename__ = "embedding_cache_refs"
+    __table_args__ = (
+        CheckConstraint(
+            "(job_id IS NOT NULL) <> (generation_id IS NOT NULL)",
+            name="ck_embedding_cache_refs_one_owner",
+        ),
+        Index(
+            "uq_embedding_cache_refs_job",
+            "cache_id",
+            "job_id",
+            unique=True,
+            postgresql_where=text("job_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_embedding_cache_refs_generation",
+            "cache_id",
+            "generation_id",
+            unique=True,
+            postgresql_where=text("generation_id IS NOT NULL"),
+        ),
+        Index("ix_embedding_cache_refs_job", "job_id"),
+        Index("ix_embedding_cache_refs_generation", "generation_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    cache_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("embedding_cache.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    job_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("ingestion_jobs.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    generation_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("index_generations.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class IndexRequest(Base):
+    __tablename__ = "index_requests"
+    __table_args__ = (
+        UniqueConstraint(
+            "owner_id",
+            "workspace_id",
+            "operation",
+            "dedup_key",
+            name="uq_index_requests_idempotency",
+        ),
+        CheckConstraint("length(dedup_key) = 64", name="ck_index_requests_dedup_key_len"),
+        CheckConstraint("length(request_hash) = 64", name="ck_index_requests_request_hash_len"),
+        CheckConstraint("operation <> ''", name="ck_index_requests_operation"),
+        Index("ix_index_requests_generation", "generation_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    operation: Mapped[str] = mapped_column(Text, nullable=False)
+    dedup_key: Mapped[str] = mapped_column(Text, nullable=False)
+    request_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    generation_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("index_generations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class StorageCleanup(Base):
@@ -378,12 +840,20 @@ class StorageCleanup(Base):
 
 __all__ = [
     "Base",
+    "Chunk",
+    "ChunkSlice",
     "Content",
     "DEMO_WORKSPACE_ID",
+    "Embedding",
+    "EmbeddingCache",
+    "EmbeddingCacheRef",
+    "IndexGeneration",
+    "IndexRequest",
     "IngestionJob",
     "LOCAL_OWNER_ID",
     "Source",
     "SourceVersion",
     "StorageCleanup",
+    "VersionIndexState",
     "Workspace",
 ]

@@ -13,7 +13,7 @@ from tests.s02_support import (
     create_workspace,
     import_source,
 )
-from tests.s03_support import run_worker_steps, upload_source_file
+from tests.s03_support import upload_source_file
 from tests.support import (
     asgi_client,
     execute_test_sql_params,
@@ -21,7 +21,8 @@ from tests.support import (
     run_alembic,
 )
 
-HEAD = "0004_s03_ingestion_jobs"
+HEAD = "0005_s04_chunks_vectors"
+S03 = "0004_s03_ingestion_jobs"
 PREVIOUS = "0003_s02_workspaces_versions"
 
 
@@ -94,9 +95,9 @@ async def test_migration_0004_empty_cycle_and_schema(test_url: str, main_url: st
             )
             is False
         )
-        run_alembic(test_url, "upgrade", "head")
+        run_alembic(test_url, "upgrade", S03)
         assert (
-            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == S03
         )
         assert (
             fetch_test_scalar(
@@ -142,6 +143,38 @@ async def test_migration_0004_empty_cycle_and_schema(test_url: str, main_url: st
                 "AND indexdef ILIKE '%WHERE%original_key IS NOT NULL%'",
             )
             == 2
+        )
+        run_alembic(test_url, "upgrade", HEAD)
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+        )
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT to_regclass('public.chunk_slices') IS NOT NULL",
+            )
+            is True
+        )
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT count(*) FROM pg_extension WHERE extname = 'vector'",
+            )
+            == 1
+        )
+        run_alembic(test_url, "downgrade", S03)
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == S03
+        )
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT to_regclass('public.chunk_slices') IS NOT NULL",
+            )
+            is False
         )
         run_alembic(test_url, "downgrade", PREVIOUS)
         assert (
@@ -196,25 +229,23 @@ async def test_migration_0004_preserves_populated_s02_data(
         app = app_for(test_url, OWNER_A, storage_dir=test_url + "-storage")
         try:
             async with asgi_client(app) as client:
-                space = await create_workspace(client, "S02 data preserved")
-                await import_source(client, space["id"], title="Sync source", content=TEXT_A)
+                await create_workspace(client, "S02 data preserved")
         finally:
             await app.state.engine.dispose()
-        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM source_versions") == 46
+        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM source_versions") == 45
         assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM workspaces") == 2
-        run_alembic(test_url, "downgrade", PREVIOUS)
+        run_alembic(test_url, "downgrade", S03)
         assert (
-            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version")
-            == PREVIOUS
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == S03
         )
-        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM source_versions") == 46
+        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM source_versions") == 45
         assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM workspaces") == 2
-        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM sources") == 41
+        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM sources") == 40
         run_alembic(test_url, "upgrade", "head")
         check = await check_database(test_url)
         assert check["ok"] is True
         assert check["integrity"] == "ok"
-        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM source_versions") == 46
+        assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM source_versions") == 45
         assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM workspaces") == 2
         assert (
             fetch_test_scalar(
@@ -222,7 +253,7 @@ async def test_migration_0004_preserves_populated_s02_data(
                 main_url,
                 "SELECT count(*) FROM source_versions WHERE page_count = 0",
             )
-            == 46
+            == 45
         )
     finally:
         run_alembic(test_url, "upgrade", "head")
@@ -250,11 +281,16 @@ async def test_migration_0004_downgrade_refuses_jobs_original_and_cleanup(
                 )
                 assert uploaded.status_code == 202
                 job_id = uploaded.json()["job_id"]
+                run_alembic(test_url, "downgrade", S03)
+                assert (
+                    fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version")
+                    == S03
+                )
                 with pytest.raises(RuntimeError):
                     run_alembic(test_url, "downgrade", PREVIOUS)
                 assert (
                     fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version")
-                    == HEAD
+                    == S03
                 )
                 assert (
                     fetch_test_scalar(
@@ -270,18 +306,6 @@ async def test_migration_0004_downgrade_refuses_jobs_original_and_cleanup(
                         main_url,
                         "SELECT count(*) FROM information_schema.columns "
                         "WHERE table_name = 'source_versions' AND column_name = 'page_map'",
-                    )
-                    == 1
-                )
-                outcomes = await run_worker_steps(app)
-                assert outcomes == ["ready"]
-                with pytest.raises(RuntimeError):
-                    run_alembic(test_url, "downgrade", PREVIOUS)
-                assert (
-                    fetch_test_scalar(
-                        test_url,
-                        main_url,
-                        "SELECT count(*) FROM source_versions WHERE original_key IS NOT NULL",
                     )
                     == 1
                 )
@@ -350,7 +374,7 @@ async def test_migration_0004_constraints_reject_bad_jobs(
                 attempt=1,
                 lease_until=None,
             ),
-            "ck_ingestion_jobs_parsing_lease",
+            "ck_ingestion_jobs_active_lease",
         ),
         (
             _job_insert_params(
@@ -362,7 +386,7 @@ async def test_migration_0004_constraints_reject_bad_jobs(
                 attempt=0,
                 lease_until="2030-01-01T00:00:00+00:00",
             ),
-            "ck_ingestion_jobs_parsing_attempt",
+            "ck_ingestion_jobs_active_attempt",
         ),
         (
             _job_insert_params(

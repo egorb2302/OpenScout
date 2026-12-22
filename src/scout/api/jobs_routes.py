@@ -171,6 +171,12 @@ def _storage_and_sessionmaker(request: Request) -> tuple[Any, Any]:
     return request.app.state.storage, request.app.state.sessionmaker
 
 
+def _index_config_snapshot(settings: SettingsDep) -> dict[str, Any]:
+    from scout.indexing import config_snapshot_for_job, default_index_config
+
+    return config_snapshot_for_job(default_index_config(settings))
+
+
 @router.post("/spaces/{space_id}/sources", response_model=JobOut, status_code=202)
 async def create_source_job_route(
     space_id: UUID,
@@ -193,6 +199,7 @@ async def create_source_job_route(
             payload,
             idempotency_key,
             settings.job_max_attempts,
+            _index_config_snapshot(settings),
         )
     if content_type == "multipart/form-data":
         upload = await _parse_upload_fields(
@@ -209,6 +216,7 @@ async def create_source_job_route(
             upload,
             idempotency_key,
             settings.job_max_attempts,
+            _index_config_snapshot(settings),
         )
     raise validation_error("body", "value_error", "Unsupported content type")
 
@@ -236,6 +244,7 @@ async def create_version_route(
             source_id,
             settings.owner_id,
             payload,
+            settings,
         )
         response.status_code = 201
         return result
@@ -257,6 +266,7 @@ async def create_version_route(
             upload,
             idempotency_key,
             settings.job_max_attempts,
+            _index_config_snapshot(settings),
         )
         response.status_code = 202
         return result_job

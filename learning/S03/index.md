@@ -4,6 +4,7 @@
 - **Статус обучения:** `pending` → `walkthrough` → `practice` → `understood`. Сейчас `pending`; последний статус ставит только Егор после разбора и самостоятельной практики. Инженерный статус и статус обучения ведутся раздельно (`docs/progress.md`).
 - **Ревизия кода:** коммит S03 в `docs/progress.md` и `git log`; база — `13ec4c9` (S02). План: `reviews/S03/plan.md` (rev 4), решения `docs/decisions.md` D-044…D-062. Учебный пакет — этот файл и `learning/S03/review.md`.
 - **Главные файлы:** `src/scout/parsing.py`, `parse_child.py`, `storage.py`, `ingestion.py`, `worker.py`, `api/jobs_routes.py`, `alembic/versions/0004_s03_ingestion_jobs.py`, `tests/test_s03_*.py`.
+- **S03 после S04:** миграция `0005_s04_chunks_vectors` добавила чанки/векторы/поколения/кэш и новые колонки `ingestion_jobs` (`index_config`, `claim_epoch`, `embedding_input_count`), не меняя семантику парсинга S03, storage и идемпотентности HTTP. Worker S03 теперь после `parsing` проходит `chunking` → `embedding` и публикует `ready` только с активным поколением индекса; старые задания S03 с `index_config={}` получают канонический конфиг при первом claim, прежние версии/демо-данные и golden digest сохранены, а демо/старые версии не индексируются автоматически без `python -m scout.reindex`. См. `learning/S04/index.md`.
 
 ## 1. Короткая теория
 

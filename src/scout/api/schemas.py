@@ -385,6 +385,52 @@ class DedupGroupSourcesOut(BaseModel):
     pagination: PaginationOut
 
 
+class ReindexRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    embedding_model: str | None = None
+    dimension: int | None = None
+    metric: str | None = None
+    tokenizer_id: str | None = None
+    chunker_revision: str | None = None
+    max_tokens: int | None = None
+    overlap_tokens: int | None = None
+    activate_on_ready: bool | None = None
+
+
+class IndexGenerationOut(BaseModel):
+    generation_id: UUID
+    source_id: UUID
+    source_version_id: UUID
+    index_config_id: str
+    embedding_model: str
+    dimension: int
+    metric: str
+    tokenizer_id: str
+    chunker_revision: str
+    max_tokens: int
+    overlap_tokens: int
+    normalization: str
+    stage: str
+    error_code: str | None
+    reason: str | None
+    retryable: bool
+    attempt: int
+    max_attempts: int
+    chunk_count: int
+    embedding_count: int
+    is_active: bool
+    lease_until: UtcDateTime | None
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
+    completed_at: UtcDateTime | None
+
+
+class IndexGenerationListOut(BaseModel):
+    items: list[IndexGenerationOut]
+    pagination: PaginationOut
+
+
 __all__ = [
     "AskOut",
     "AskRequest",
@@ -396,12 +442,15 @@ __all__ = [
     "DedupOut",
     "DeleteOut",
     "DocumentOut",
+    "IndexGenerationListOut",
+    "IndexGenerationOut",
     "LiveOut",
     "MAX_METADATA_BYTES",
     "MetaOut",
     "PaginationOut",
     "PullOut",
     "ReadyOut",
+    "ReindexRequest",
     "RuntimeOut",
     "SourceDetailOut",
     "SourceImportTextRequest",

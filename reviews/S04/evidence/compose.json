@@ -1,0 +1,488 @@
+{
+  "base_config": {
+    "name": "scout",
+    "networks": {
+      "default": {
+        "ipam": {},
+        "name": "scout_default"
+      }
+    },
+    "services": {
+      "api": {
+        "build": {
+          "context": "D:\\projwcts\\OpenScout",
+          "dockerfile": "Dockerfile"
+        },
+        "command": [
+          "uvicorn",
+          "scout.api.main:app",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "8000",
+          "--no-access-log"
+        ],
+        "depends_on": {
+          "db": {
+            "condition": "service_healthy",
+            "required": true
+          },
+          "migrate": {
+            "condition": "service_completed_successfully",
+            "required": true
+          }
+        },
+        "entrypoint": null,
+        "environment": {
+          "SCOUT_CHUNK_MAX_TOKENS": "***",
+          "SCOUT_CHUNK_OVERLAP_TOKENS": "***",
+          "SCOUT_DATABASE_URL": "***",
+          "SCOUT_DEMO_SOURCE_DELAY_MS": "0",
+          "SCOUT_EMBEDDING_CACHE_BATCH_SIZE": "64",
+          "SCOUT_EMBEDDING_DIMENSION": "384",
+          "SCOUT_EMBEDDING_MODEL": "local-hash-v1",
+          "SCOUT_JOB_LEASE_SECONDS": "30",
+          "SCOUT_JOB_MAX_ATTEMPTS": "3",
+          "SCOUT_LOG_LEVEL": "INFO",
+          "SCOUT_MODE": "demo",
+          "SCOUT_ORPHAN_RECONCILE_SECONDS": "300",
+          "SCOUT_OWNER_ID": "b3f0a1c2-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+          "SCOUT_PARSE_TIMEOUT_SECONDS": "20",
+          "SCOUT_STORAGE_DIR": "/data/scout",
+          "SCOUT_STORAGE_ORPHAN_GRACE_SECONDS": "3600",
+          "SCOUT_STORAGE_TMP_GRACE_SECONDS": "3600",
+          "SCOUT_TEST_DATABASE_URL": "***",
+          "SCOUT_WORKER_POLL_SECONDS": "1.0"
+        },
+        "healthcheck": {
+          "interval": "5s",
+          "retries": 10,
+          "start_period": "5s",
+          "test": [
+            "CMD-SHELL",
+            "***"
+          ],
+          "timeout": "5s"
+        },
+        "networks": {
+          "default": null
+        },
+        "ports": [
+          {
+            "host_ip": "127.0.0.1",
+            "mode": "ingress",
+            "protocol": "tcp",
+            "published": "8087",
+            "target": 8000
+          }
+        ],
+        "volumes": [
+          {
+            "source": "scout-files",
+            "target": "/data/scout",
+            "type": "volume",
+            "volume": {}
+          }
+        ]
+      },
+      "db": {
+        "command": null,
+        "entrypoint": null,
+        "environment": {
+          "POSTGRES_DB": "scout",
+          "POSTGRES_PASSWORD": "***",
+          "POSTGRES_USER": "scout"
+        },
+        "healthcheck": {
+          "interval": "5s",
+          "retries": 20,
+          "test": [
+            "CMD-SHELL",
+            "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"
+          ],
+          "timeout": "3s"
+        },
+        "image": "pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
+        "networks": {
+          "default": null
+        },
+        "volumes": [
+          {
+            "source": "scout-db-data",
+            "target": "/var/lib/postgresql/data",
+            "type": "volume",
+            "volume": {}
+          },
+          {
+            "bind": {},
+            "read_only": true,
+            "source": "D:\\projwcts\\OpenScout\\docker\\postgres\\init",
+            "target": "/docker-entrypoint-initdb.d",
+            "type": "bind"
+          }
+        ]
+      },
+      "migrate": {
+        "build": {
+          "context": "D:\\projwcts\\OpenScout",
+          "dockerfile": "Dockerfile"
+        },
+        "command": [
+          "alembic",
+          "upgrade",
+          "head"
+        ],
+        "depends_on": {
+          "db": {
+            "condition": "service_healthy",
+            "required": true
+          }
+        },
+        "entrypoint": null,
+        "environment": {
+          "SCOUT_CHUNK_MAX_TOKENS": "***",
+          "SCOUT_CHUNK_OVERLAP_TOKENS": "***",
+          "SCOUT_DATABASE_URL": "***",
+          "SCOUT_DEMO_SOURCE_DELAY_MS": "0",
+          "SCOUT_EMBEDDING_CACHE_BATCH_SIZE": "64",
+          "SCOUT_EMBEDDING_DIMENSION": "384",
+          "SCOUT_EMBEDDING_MODEL": "local-hash-v1",
+          "SCOUT_JOB_LEASE_SECONDS": "30",
+          "SCOUT_JOB_MAX_ATTEMPTS": "3",
+          "SCOUT_LOG_LEVEL": "INFO",
+          "SCOUT_MODE": "demo",
+          "SCOUT_ORPHAN_RECONCILE_SECONDS": "300",
+          "SCOUT_OWNER_ID": "b3f0a1c2-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+          "SCOUT_PARSE_TIMEOUT_SECONDS": "20",
+          "SCOUT_STORAGE_DIR": "/data/scout",
+          "SCOUT_STORAGE_ORPHAN_GRACE_SECONDS": "3600",
+          "SCOUT_STORAGE_TMP_GRACE_SECONDS": "3600",
+          "SCOUT_TEST_DATABASE_URL": "***",
+          "SCOUT_WORKER_POLL_SECONDS": "1.0"
+        },
+        "networks": {
+          "default": null
+        },
+        "restart": "no"
+      },
+      "worker": {
+        "build": {
+          "context": "D:\\projwcts\\OpenScout",
+          "dockerfile": "Dockerfile"
+        },
+        "command": [
+          "python",
+          "-m",
+          "scout.worker"
+        ],
+        "depends_on": {
+          "db": {
+            "condition": "service_healthy",
+            "required": true
+          },
+          "migrate": {
+            "condition": "service_completed_successfully",
+            "required": true
+          }
+        },
+        "entrypoint": null,
+        "environment": {
+          "SCOUT_CHUNK_MAX_TOKENS": "***",
+          "SCOUT_CHUNK_OVERLAP_TOKENS": "***",
+          "SCOUT_DATABASE_URL": "***",
+          "SCOUT_DEMO_SOURCE_DELAY_MS": "0",
+          "SCOUT_EMBEDDING_CACHE_BATCH_SIZE": "64",
+          "SCOUT_EMBEDDING_DIMENSION": "384",
+          "SCOUT_EMBEDDING_MODEL": "local-hash-v1",
+          "SCOUT_JOB_LEASE_SECONDS": "30",
+          "SCOUT_JOB_MAX_ATTEMPTS": "3",
+          "SCOUT_LOG_LEVEL": "INFO",
+          "SCOUT_MODE": "demo",
+          "SCOUT_ORPHAN_RECONCILE_SECONDS": "300",
+          "SCOUT_OWNER_ID": "b3f0a1c2-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+          "SCOUT_PARSE_TIMEOUT_SECONDS": "20",
+          "SCOUT_STORAGE_DIR": "/data/scout",
+          "SCOUT_STORAGE_ORPHAN_GRACE_SECONDS": "3600",
+          "SCOUT_STORAGE_TMP_GRACE_SECONDS": "3600",
+          "SCOUT_TEST_DATABASE_URL": "***",
+          "SCOUT_WORKER_POLL_SECONDS": "1.0"
+        },
+        "networks": {
+          "default": null
+        },
+        "restart": "unless-stopped",
+        "volumes": [
+          {
+            "source": "scout-files",
+            "target": "/data/scout",
+            "type": "volume",
+            "volume": {}
+          }
+        ]
+      }
+    },
+    "volumes": {
+      "scout-db-data": {
+        "name": "scout_scout-db-data"
+      },
+      "scout-files": {
+        "name": "scout_scout-files"
+      }
+    }
+  },
+  "container_runtime": "daemon_reported_version_but_containers_not_started",
+  "dev_config": {
+    "name": "scout",
+    "networks": {
+      "default": {
+        "ipam": {},
+        "name": "scout_default"
+      }
+    },
+    "services": {
+      "api": {
+        "build": {
+          "context": "D:\\projwcts\\OpenScout",
+          "dockerfile": "Dockerfile"
+        },
+        "command": [
+          "uvicorn",
+          "scout.api.main:app",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "8000",
+          "--no-access-log"
+        ],
+        "depends_on": {
+          "db": {
+            "condition": "service_healthy",
+            "required": true
+          },
+          "migrate": {
+            "condition": "service_completed_successfully",
+            "required": true
+          }
+        },
+        "entrypoint": null,
+        "environment": {
+          "SCOUT_CHUNK_MAX_TOKENS": "***",
+          "SCOUT_CHUNK_OVERLAP_TOKENS": "***",
+          "SCOUT_DATABASE_URL": "***",
+          "SCOUT_DEMO_SOURCE_DELAY_MS": "0",
+          "SCOUT_EMBEDDING_CACHE_BATCH_SIZE": "64",
+          "SCOUT_EMBEDDING_DIMENSION": "384",
+          "SCOUT_EMBEDDING_MODEL": "local-hash-v1",
+          "SCOUT_JOB_LEASE_SECONDS": "30",
+          "SCOUT_JOB_MAX_ATTEMPTS": "3",
+          "SCOUT_LOG_LEVEL": "INFO",
+          "SCOUT_MODE": "demo",
+          "SCOUT_ORPHAN_RECONCILE_SECONDS": "300",
+          "SCOUT_OWNER_ID": "b3f0a1c2-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+          "SCOUT_PARSE_TIMEOUT_SECONDS": "20",
+          "SCOUT_STORAGE_DIR": "/data/scout",
+          "SCOUT_STORAGE_ORPHAN_GRACE_SECONDS": "3600",
+          "SCOUT_STORAGE_TMP_GRACE_SECONDS": "3600",
+          "SCOUT_TEST_DATABASE_URL": "***",
+          "SCOUT_WORKER_POLL_SECONDS": "1.0"
+        },
+        "healthcheck": {
+          "interval": "5s",
+          "retries": 10,
+          "start_period": "5s",
+          "test": [
+            "CMD-SHELL",
+            "***"
+          ],
+          "timeout": "5s"
+        },
+        "networks": {
+          "default": null
+        },
+        "ports": [
+          {
+            "host_ip": "127.0.0.1",
+            "mode": "ingress",
+            "protocol": "tcp",
+            "published": "8087",
+            "target": 8000
+          }
+        ],
+        "volumes": [
+          {
+            "source": "scout-files",
+            "target": "/data/scout",
+            "type": "volume",
+            "volume": {}
+          }
+        ]
+      },
+      "db": {
+        "command": null,
+        "entrypoint": null,
+        "environment": {
+          "POSTGRES_DB": "scout",
+          "POSTGRES_PASSWORD": "***",
+          "POSTGRES_USER": "scout"
+        },
+        "healthcheck": {
+          "interval": "5s",
+          "retries": 20,
+          "test": [
+            "CMD-SHELL",
+            "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"
+          ],
+          "timeout": "3s"
+        },
+        "image": "pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
+        "networks": {
+          "default": null
+        },
+        "ports": [
+          {
+            "host_ip": "127.0.0.1",
+            "mode": "ingress",
+            "protocol": "tcp",
+            "published": "55432",
+            "target": 5432
+          }
+        ],
+        "volumes": [
+          {
+            "source": "scout-db-data",
+            "target": "/var/lib/postgresql/data",
+            "type": "volume",
+            "volume": {}
+          },
+          {
+            "bind": {},
+            "read_only": true,
+            "source": "D:\\projwcts\\OpenScout\\docker\\postgres\\init",
+            "target": "/docker-entrypoint-initdb.d",
+            "type": "bind"
+          }
+        ]
+      },
+      "migrate": {
+        "build": {
+          "context": "D:\\projwcts\\OpenScout",
+          "dockerfile": "Dockerfile"
+        },
+        "command": [
+          "alembic",
+          "upgrade",
+          "head"
+        ],
+        "depends_on": {
+          "db": {
+            "condition": "service_healthy",
+            "required": true
+          }
+        },
+        "entrypoint": null,
+        "environment": {
+          "SCOUT_CHUNK_MAX_TOKENS": "***",
+          "SCOUT_CHUNK_OVERLAP_TOKENS": "***",
+          "SCOUT_DATABASE_URL": "***",
+          "SCOUT_DEMO_SOURCE_DELAY_MS": "0",
+          "SCOUT_EMBEDDING_CACHE_BATCH_SIZE": "64",
+          "SCOUT_EMBEDDING_DIMENSION": "384",
+          "SCOUT_EMBEDDING_MODEL": "local-hash-v1",
+          "SCOUT_JOB_LEASE_SECONDS": "30",
+          "SCOUT_JOB_MAX_ATTEMPTS": "3",
+          "SCOUT_LOG_LEVEL": "INFO",
+          "SCOUT_MODE": "demo",
+          "SCOUT_ORPHAN_RECONCILE_SECONDS": "300",
+          "SCOUT_OWNER_ID": "b3f0a1c2-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+          "SCOUT_PARSE_TIMEOUT_SECONDS": "20",
+          "SCOUT_STORAGE_DIR": "/data/scout",
+          "SCOUT_STORAGE_ORPHAN_GRACE_SECONDS": "3600",
+          "SCOUT_STORAGE_TMP_GRACE_SECONDS": "3600",
+          "SCOUT_TEST_DATABASE_URL": "***",
+          "SCOUT_WORKER_POLL_SECONDS": "1.0"
+        },
+        "networks": {
+          "default": null
+        },
+        "restart": "no"
+      },
+      "worker": {
+        "build": {
+          "context": "D:\\projwcts\\OpenScout",
+          "dockerfile": "Dockerfile"
+        },
+        "command": [
+          "python",
+          "-m",
+          "scout.worker"
+        ],
+        "depends_on": {
+          "db": {
+            "condition": "service_healthy",
+            "required": true
+          },
+          "migrate": {
+            "condition": "service_completed_successfully",
+            "required": true
+          }
+        },
+        "entrypoint": null,
+        "environment": {
+          "SCOUT_CHUNK_MAX_TOKENS": "***",
+          "SCOUT_CHUNK_OVERLAP_TOKENS": "***",
+          "SCOUT_DATABASE_URL": "***",
+          "SCOUT_DEMO_SOURCE_DELAY_MS": "0",
+          "SCOUT_EMBEDDING_CACHE_BATCH_SIZE": "64",
+          "SCOUT_EMBEDDING_DIMENSION": "384",
+          "SCOUT_EMBEDDING_MODEL": "local-hash-v1",
+          "SCOUT_JOB_LEASE_SECONDS": "30",
+          "SCOUT_JOB_MAX_ATTEMPTS": "3",
+          "SCOUT_LOG_LEVEL": "INFO",
+          "SCOUT_MODE": "demo",
+          "SCOUT_ORPHAN_RECONCILE_SECONDS": "300",
+          "SCOUT_OWNER_ID": "b3f0a1c2-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+          "SCOUT_PARSE_TIMEOUT_SECONDS": "20",
+          "SCOUT_STORAGE_DIR": "/data/scout",
+          "SCOUT_STORAGE_ORPHAN_GRACE_SECONDS": "3600",
+          "SCOUT_STORAGE_TMP_GRACE_SECONDS": "3600",
+          "SCOUT_TEST_DATABASE_URL": "***",
+          "SCOUT_WORKER_POLL_SECONDS": "1.0"
+        },
+        "networks": {
+          "default": null
+        },
+        "restart": "unless-stopped",
+        "volumes": [
+          {
+            "source": "scout-files",
+            "target": "/data/scout",
+            "type": "volume",
+            "volume": {}
+          }
+        ]
+      }
+    },
+    "volumes": {
+      "scout-db-data": {
+        "name": "scout_scout-db-data"
+      },
+      "scout-files": {
+        "name": "scout_scout-files"
+      }
+    }
+  },
+  "docker_daemon_check": {
+    "command": [
+      "docker",
+      "info",
+      "--format",
+      "{{.ServerVersion}}"
+    ],
+    "returncode": 0,
+    "stderr_sanitized": "",
+    "stdout_sanitized": "29.7.2",
+    "timed_out": false
+  },
+  "static_config_base_exit": 0,
+  "static_config_dev_exit": 0
+}

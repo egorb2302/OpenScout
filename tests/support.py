@@ -166,8 +166,9 @@ def truncate_corpus(test_url: str, main_url: str) -> None:
     execute_test_sql(
         test_url,
         main_url,
-        "TRUNCATE TABLE storage_cleanup, ingestion_jobs, source_versions, sources, "
-        "contents, workspaces CASCADE",
+        "TRUNCATE TABLE embedding_cache_refs, index_requests, embedding_cache, embeddings, "
+        "version_index_state, index_generations, chunks, chunk_slices, storage_cleanup, "
+        "ingestion_jobs, source_versions, sources, contents, workspaces CASCADE",
     )
 
 
@@ -186,6 +187,11 @@ def make_settings(
     storage_tmp_grace_seconds: int | None = None,
     orphan_reconcile_seconds: int | None = None,
     worker_poll_seconds: float | None = None,
+    embedding_model: str | None = None,
+    embedding_dimension: int | None = None,
+    chunk_max_tokens: int | None = None,
+    chunk_overlap_tokens: int | None = None,
+    embedding_cache_batch_size: int | None = None,
 ) -> Settings:
     kwargs: dict[str, Any] = {
         "mode": mode,
@@ -212,6 +218,16 @@ def make_settings(
         kwargs["orphan_reconcile_seconds"] = orphan_reconcile_seconds
     if worker_poll_seconds is not None:
         kwargs["worker_poll_seconds"] = worker_poll_seconds
+    if embedding_model is not None:
+        kwargs["embedding_model"] = embedding_model
+    if embedding_dimension is not None:
+        kwargs["embedding_dimension"] = embedding_dimension
+    if chunk_max_tokens is not None:
+        kwargs["chunk_max_tokens"] = chunk_max_tokens
+    if chunk_overlap_tokens is not None:
+        kwargs["chunk_overlap_tokens"] = chunk_overlap_tokens
+    if embedding_cache_batch_size is not None:
+        kwargs["embedding_cache_batch_size"] = embedding_cache_batch_size
     return Settings(**kwargs)
 
 

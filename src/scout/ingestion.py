@@ -344,6 +344,7 @@ async def _create_job(
     metadata: dict[str, Any],
     target_source_id: UUID | None,
     max_attempts: int,
+    index_config: dict[str, Any] | None = None,
 ) -> JobOut:
     validate_upload_data(data)
     dedup_key = compute_dedup_key(owner_id, workspace_id, operation, client_key)
@@ -454,6 +455,9 @@ async def _create_job(
             lease_until=None,
             lease_renewed_at=None,
             checkpoint={},
+            index_config=index_config or {},
+            claim_epoch=0,
+            embedding_input_count=0,
             created_at=now,
             updated_at=now,
             completed_at=None,
@@ -546,6 +550,7 @@ async def create_source_job_from_text(
     payload: SourceImportTextRequest,
     client_key: str,
     max_attempts: int,
+    index_config: dict[str, Any] | None = None,
 ) -> JobOut:
     validate_idempotency_key(client_key)
     data = payload.content.encode("utf-8")
@@ -578,6 +583,7 @@ async def create_source_job_from_text(
         metadata=payload.metadata,
         target_source_id=None,
         max_attempts=max_attempts,
+        index_config=index_config,
     )
 
 
@@ -590,6 +596,7 @@ async def create_source_job_from_upload(
     upload: UploadInput,
     client_key: str,
     max_attempts: int,
+    index_config: dict[str, Any] | None = None,
 ) -> JobOut:
     validate_idempotency_key(client_key)
     if upload.title is None:
@@ -624,6 +631,7 @@ async def create_source_job_from_upload(
         metadata=upload.metadata,
         target_source_id=None,
         max_attempts=max_attempts,
+        index_config=index_config,
     )
 
 
@@ -637,6 +645,7 @@ async def create_version_job_from_upload(
     upload: UploadInput,
     client_key: str,
     max_attempts: int,
+    index_config: dict[str, Any] | None = None,
 ) -> JobOut:
     validate_idempotency_key(client_key)
     request_hash = _canonical_hash(
@@ -668,6 +677,7 @@ async def create_version_job_from_upload(
         metadata=upload.metadata,
         target_source_id=source_id,
         max_attempts=max_attempts,
+        index_config=index_config,
     )
 
 

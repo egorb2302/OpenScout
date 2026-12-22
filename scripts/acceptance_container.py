@@ -8,6 +8,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -199,14 +200,14 @@ def main(argv: list[str] | None = None) -> int:
     from tests.support import measure_pull_responsiveness
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--evidence-dir", default="reviews/S02/evidence")
-    parser.add_argument("--api-port", type=int, default=8097)
-    parser.add_argument("--db-port", type=int, default=55532)
+    parser.add_argument("--evidence-dir", default="reviews/S04/evidence")
+    parser.add_argument("--api-port", type=int, default=8098)
+    parser.add_argument("--db-port", type=int, default=55533)
     args = parser.parse_args(argv)
     evidence_dir = (PROJECT_ROOT / args.evidence_dir).resolve()
     api_port = _pick_port(args.api_port)
     db_port = _pick_port(args.db_port)
-    project = f"scout_s03_acceptance_{secrets.token_hex(3)}"
+    project = f"scout_s04_acceptance_{secrets.token_hex(3)}"
     password = secrets.token_urlsafe(24)
     env = os.environ.copy()
     env.update(
@@ -392,6 +393,54 @@ def main(argv: list[str] | None = None) -> int:
                 time.sleep(0.2)
             return last
 
+        def wait_generation(
+            client: httpx.Client, generation_id: str, expected: str
+        ) -> dict[str, Any]:
+            deadline = time.time() + 30
+            last: dict[str, Any] = {}
+            while time.time() < deadline:
+                response = client.get(f"/api/v1/index-generations/{generation_id}")
+                if response.status_code == 200:
+                    last = response.json()
+                    if last["stage"] == expected:
+                        return last
+                time.sleep(0.2)
+            return last
+
+        def db_rows(sql: str) -> list[list[str]]:
+            result = _compose(
+                project,
+                env,
+                "exec",
+                "-T",
+                "db",
+                "psql",
+                "-U",
+                "scout",
+                "-d",
+                "scout",
+                "-At",
+                "-F",
+                "|",
+                "-c",
+                sql,
+                timeout=60,
+            )
+            if result["returncode"] != 0:
+                raise RuntimeError(result["stderr"][-800:] or "psql query failed")
+            return [
+                line.split("|") for line in (result["stdout"] or "").splitlines() if line.strip()
+            ]
+
+        def db_scalar(sql: str) -> str:
+            rows = db_rows(sql)
+            if not rows:
+                raise RuntimeError(f"psql query returned no rows: {sql[:120]}")
+            return rows[0][0]
+
+        def uid(value: str) -> str:
+            return str(uuid.UUID(value))
+
         def wait_file_count(expected: int) -> int:
             deadline = time.time() + 20
             last = storage_file_count()
@@ -522,6 +571,367 @@ def main(argv: list[str] | None = None) -> int:
             },
         )
 
+        container_s04_sentinel = "SENTINEL_S04_CONTAINER_PRIVATE"
+        container_s04_filename = "SENTINEL_S04_CONTAINER.md"
+        ru_text = (
+            f"{container_s04_sentinel}\n\n# Требования\n\n"
+            "Опыт оценки RAG и поиска по документам.\n\n# Проект\n\n"
+            "Python backend and SQL."
+        )
+        en_text = "Requirements\n\nExperience evaluating RAG retrieval quality in Python."
+        s04_details: dict[str, Any] = {}
+        with httpx.Client(base_url=base_url, timeout=20.0) as client:
+            space_response = client.post(
+                "/api/v1/spaces",
+                json={"title": "S04 container space", "template": "career_intelligence"},
+            )
+            assert space_response.status_code == 201, space_response.text
+            space_id = space_response.json()["id"]
+            ru_upload = client.post(
+                f"/api/v1/spaces/{space_id}/sources",
+                data={"kind": "vacancy", "title": "S04 RU"},
+                files={
+                    "file": (
+                        container_s04_filename,
+                        ru_text.encode("utf-8"),
+                        "text/plain",
+                    )
+                },
+                headers={"Idempotency-Key": "container-s04-ru"},
+            )
+            assert ru_upload.status_code == 202, ru_upload.text
+            ru_source_id = ru_upload.json()["source_id"]
+            ru_job = wait_job(client, ru_upload.json()["job_id"], "ready")
+            assert ru_job.get("stage") == "ready", ru_job
+            ru_detail = client.get(f"/api/v1/spaces/{space_id}/sources/{ru_source_id}").json()
+            ru_items = client.get(
+                f"/api/v1/spaces/{space_id}/sources/{ru_source_id}/index-generations"
+            ).json()["items"]
+            ru_gen = next(item for item in ru_items if item["is_active"])
+            dup_upload = client.post(
+                f"/api/v1/spaces/{space_id}/sources",
+                data={"kind": "vacancy", "title": "S04 duplicate RU"},
+                files={
+                    "file": (
+                        "s04-dup.md",
+                        ru_text.encode("utf-8"),
+                        "text/plain",
+                    )
+                },
+                headers={"Idempotency-Key": "container-s04-dup"},
+            )
+            assert dup_upload.status_code == 202, dup_upload.text
+            dup_done = wait_job(client, dup_upload.json()["job_id"], "ready")
+            assert dup_done.get("stage") == "ready", dup_done
+            dup_source_id = dup_upload.json()["source_id"]
+            dup_items = client.get(
+                f"/api/v1/spaces/{space_id}/sources/{dup_source_id}/index-generations"
+            ).json()["items"]
+            dup_gen = next(item for item in dup_items if item["is_active"])
+            en_upload = client.post(
+                f"/api/v1/spaces/{space_id}/sources",
+                data={"kind": "vacancy", "title": "S04 EN"},
+                files={
+                    "file": (
+                        "s04-en.txt",
+                        en_text.encode("utf-8"),
+                        "text/plain",
+                    )
+                },
+                headers={"Idempotency-Key": "container-s04-en"},
+            )
+            assert en_upload.status_code == 202, en_upload.text
+            en_done = wait_job(client, en_upload.json()["job_id"], "ready")
+            assert en_done.get("stage") == "ready", en_done
+            en_source_id = en_upload.json()["source_id"]
+            en_items = client.get(
+                f"/api/v1/spaces/{space_id}/sources/{en_source_id}/index-generations"
+            ).json()["items"]
+            en_gen = next(item for item in en_items if item["is_active"])
+            ru_source = uid(ru_source_id)
+            dup_source = uid(dup_source_id)
+            en_source = uid(en_source_id)
+            ru_gen_id = uid(ru_gen["generation_id"])
+            dup_gen_id = uid(dup_gen["generation_id"])
+            en_gen_id = uid(en_gen["generation_id"])
+            ru_version = uid(ru_detail["current_version_id"])
+            ru_chunk_count = int(
+                db_scalar(f"SELECT count(*) FROM chunks WHERE source_id = '{ru_source}'")
+            )
+            ru_embedding_count = int(
+                db_scalar(
+                    f"SELECT count(*) FROM embeddings WHERE index_generation_id = '{ru_gen_id}'"
+                )
+            )
+            ru_dimension = int(
+                db_scalar(
+                    "SELECT min(vector_dims(vector)) FROM embeddings "
+                    f"WHERE index_generation_id = '{ru_gen_id}'"
+                )
+            )
+            ru_dimension_count = int(
+                db_scalar(
+                    "SELECT count(DISTINCT vector_dims(vector)) FROM embeddings "
+                    f"WHERE index_generation_id = '{ru_gen_id}'"
+                )
+            )
+            ru_model_count = int(
+                db_scalar(
+                    f"SELECT model_input_count FROM index_generations WHERE id = '{ru_gen_id}'"
+                )
+            )
+            dup_chunk_count = int(
+                db_scalar(f"SELECT count(*) FROM chunks WHERE source_id = '{dup_source}'")
+            )
+            dup_embedding_count = int(
+                db_scalar(
+                    f"SELECT count(*) FROM embeddings WHERE index_generation_id = '{dup_gen_id}'"
+                )
+            )
+            dup_model_count = int(
+                db_scalar(
+                    f"SELECT model_input_count FROM index_generations WHERE id = '{dup_gen_id}'"
+                )
+            )
+            en_embedding_count = int(
+                db_scalar(
+                    f"SELECT count(*) FROM embeddings WHERE index_generation_id = '{en_gen_id}'"
+                )
+            )
+            en_dimension = int(
+                db_scalar(
+                    "SELECT min(vector_dims(vector)) FROM embeddings "
+                    f"WHERE index_generation_id = '{en_gen_id}'"
+                )
+            )
+            active_pointer_before = db_scalar(
+                "SELECT active_generation_id::text FROM version_index_state "
+                f"WHERE source_version_id = '{ru_version}'"
+            )
+            same = client.post(
+                f"/api/v1/spaces/{space_id}/sources/{ru_source_id}/reindex",
+                json={},
+                headers={"Idempotency-Key": "container-s04-reindex-same"},
+            )
+            assert same.status_code == 202, same.text
+            same_again = client.post(
+                f"/api/v1/spaces/{space_id}/sources/{ru_source_id}/reindex",
+                json={},
+                headers={"Idempotency-Key": "container-s04-reindex-same"},
+            )
+            assert same_again.status_code == 202, same_again.text
+            ru_model_count_after_replay = int(
+                db_scalar(
+                    f"SELECT model_input_count FROM index_generations WHERE id = '{ru_gen_id}'"
+                )
+            )
+            dim_request = client.post(
+                f"/api/v1/spaces/{space_id}/sources/{ru_source_id}/reindex",
+                json={"dimension": 16},
+                headers={"Idempotency-Key": "container-s04-dim16"},
+            )
+            assert dim_request.status_code == 202, dim_request.text
+            dim16_id = dim_request.json()["generation_id"]
+            dim16_out = wait_generation(client, dim16_id, "ready")
+            dim16_uid = uid(dim16_id)
+            dim16_dimension = int(
+                db_scalar(
+                    "SELECT min(vector_dims(vector)) FROM embeddings "
+                    f"WHERE index_generation_id = '{dim16_uid}'"
+                )
+            )
+            dim16_dimension_count = int(
+                db_scalar(
+                    "SELECT count(DISTINCT vector_dims(vector)) FROM embeddings "
+                    f"WHERE index_generation_id = '{dim16_uid}'"
+                )
+            )
+            dim16_embedding_count = int(
+                db_scalar(
+                    f"SELECT count(*) FROM embeddings WHERE index_generation_id = '{dim16_uid}'"
+                )
+            )
+            activate_new = client.post(
+                f"/api/v1/spaces/{space_id}/sources/{ru_source_id}/index-generations/"
+                f"{dim16_id}/activate"
+            )
+            assert activate_new.status_code == 200, activate_new.text
+            activated_items = client.get(
+                f"/api/v1/spaces/{space_id}/sources/{ru_source_id}/index-generations"
+            ).json()["items"]
+            active_after_activate = [
+                item["generation_id"] for item in activated_items if item["is_active"]
+            ]
+            rollback = client.post(
+                f"/api/v1/spaces/{space_id}/sources/{ru_source_id}/index-generations/"
+                f"{ru_gen['generation_id']}/activate"
+            )
+            assert rollback.status_code == 200, rollback.text
+            rollback_items = client.get(
+                f"/api/v1/spaces/{space_id}/sources/{ru_source_id}/index-generations"
+            ).json()["items"]
+            active_after_rollback = [
+                item["generation_id"] for item in rollback_items if item["is_active"]
+            ]
+            order_rows = db_rows(
+                "SELECT label, score FROM ("
+                "SELECT 'a' AS label, 1 - (CAST('[1,0,0]' AS vector) <=> "
+                "CAST('[1,0,0]' AS vector)) AS score "
+                "UNION ALL SELECT 'b', 1 - (CAST('[0.9,0.1,0]' AS vector) <=> "
+                "CAST('[1,0,0]' AS vector)) "
+                "UNION ALL SELECT 'c', 1 - (CAST('[0,1,0]' AS vector) <=> "
+                "CAST('[1,0,0]' AS vector))"
+                ") scores ORDER BY score DESC"
+            )
+            sql_order = [row[0] for row in order_rows]
+            sql_scores = [float(row[1]) for row in order_rows]
+            from scout.vector import cosine_similarity
+
+            python_vectors = {
+                "a": [1.0, 0.0, 0.0],
+                "b": [0.9, 0.1, 0.0],
+                "c": [0.0, 1.0, 0.0],
+            }
+            python_scores = {
+                label: cosine_similarity(vector, [1.0, 0.0, 0.0])
+                for label, vector in python_vectors.items()
+            }
+            python_order = sorted(
+                python_scores,
+                key=lambda label: float(python_scores[label]),
+                reverse=True,
+            )
+            zero_flag = db_scalar(
+                "SELECT CASE WHEN vector_norm(CAST('[0,0,0]' AS vector)) = 0 "
+                "THEN 'zero' ELSE 'nonzero' END"
+            )
+            python_zero = cosine_similarity([1.0, 0.0, 0.0], [0.0, 0.0, 0.0])
+            content_hashes = [
+                row[0]
+                for row in db_rows(
+                    "SELECT DISTINCT content_hash FROM chunks WHERE source_id IN "
+                    f"('{ru_source}','{dup_source}','{en_source}')"
+                )
+            ]
+            for source_id in (ru_source_id, dup_source_id, en_source_id):
+                deleted_s04 = client.delete(f"/api/v1/spaces/{space_id}/sources/{source_id}")
+                assert deleted_s04.status_code == 200, deleted_s04.text
+            ids_csv = f"{ru_source},{dup_source},{en_source}"
+            remaining_rows = {
+                table: int(
+                    db_scalar(
+                        f"SELECT count(*) FROM {table} WHERE source_id = ANY("
+                        f"string_to_array('{ids_csv}', ',')::uuid[])"
+                    )
+                )
+                for table in (
+                    "chunk_slices",
+                    "chunks",
+                    "embeddings",
+                    "index_generations",
+                    "version_index_state",
+                )
+            }
+            remaining_refs = int(
+                db_scalar(
+                    "SELECT count(*) FROM embedding_cache_refs r "
+                    "JOIN ingestion_jobs j ON j.id = r.job_id WHERE j.source_id = ANY("
+                    f"string_to_array('{ids_csv}', ',')::uuid[])"
+                )
+            )
+            if content_hashes:
+                hashes_sql = ",".join(f"'{value}'" for value in content_hashes)
+                cache_left = int(
+                    db_scalar(
+                        f"SELECT count(*) FROM embedding_cache WHERE text_hash IN ({hashes_sql})"
+                    )
+                )
+            else:
+                cache_left = -1
+        s04_details = {
+            "ru_source_id": ru_source_id,
+            "ru_generation": ru_gen,
+            "en_generation": en_gen,
+            "duplicate_generation": dup_gen,
+            "ru_chunk_count": ru_chunk_count,
+            "ru_embedding_count": ru_embedding_count,
+            "ru_dimension": ru_dimension,
+            "ru_dimension_count": ru_dimension_count,
+            "ru_model_input_count": ru_model_count,
+            "ru_model_input_count_after_replay": ru_model_count_after_replay,
+            "duplicate_chunk_count": dup_chunk_count,
+            "duplicate_embedding_count": dup_embedding_count,
+            "duplicate_model_input_count": dup_model_count,
+            "en_embedding_count": en_embedding_count,
+            "en_dimension": en_dimension,
+            "active_pointer_before": active_pointer_before,
+            "same_reindex_id": same.json().get("generation_id"),
+            "same_reindex_replay_id": same_again.json().get("generation_id"),
+            "dim16": {
+                "generation": dim16_out,
+                "dimension": dim16_dimension,
+                "dimension_count": dim16_dimension_count,
+                "embedding_count": dim16_embedding_count,
+            },
+            "active_after_activate": active_after_activate,
+            "active_after_rollback": active_after_rollback,
+            "sql_order": sql_order,
+            "sql_scores": sql_scores,
+            "python_order": python_order,
+            "python_scores": python_scores,
+            "zero_flag": zero_flag,
+            "python_cosine_zero": python_zero,
+            "remaining_rows": remaining_rows,
+            "remaining_refs": remaining_refs,
+            "cache_left": cache_left,
+        }
+        results["steps"]["s04_vectors"] = s04_details
+        check(
+            "container_s04_chunks_vectors",
+            ru_job.get("stage") == "ready"
+            and dup_done.get("stage") == "ready"
+            and en_done.get("stage") == "ready"
+            and ru_gen.get("stage") == "ready"
+            and ru_gen.get("dimension") == 384
+            and ru_chunk_count > 0
+            and ru_embedding_count == ru_chunk_count
+            and ru_dimension == 384
+            and ru_dimension_count == 1
+            and ru_model_count > 0
+            and dup_chunk_count > 0
+            and dup_embedding_count == dup_chunk_count
+            and dup_model_count == 0
+            and en_embedding_count > 0
+            and en_dimension == 384
+            and active_pointer_before == ru_gen_id
+            and same.json().get("generation_id") == ru_gen["generation_id"]
+            and same_again.json().get("generation_id") == ru_gen["generation_id"]
+            and ru_model_count_after_replay == ru_model_count
+            and dim16_out.get("stage") == "ready"
+            and dim16_out.get("dimension") == 16
+            and dim16_dimension == 16
+            and dim16_dimension_count == 1
+            and dim16_embedding_count == ru_chunk_count
+            and active_after_activate == [dim16_id]
+            and active_after_rollback == [ru_gen["generation_id"]]
+            and sql_order == python_order == ["a", "b", "c"]
+            and abs(sql_scores[0] - 1.0) < 1e-9
+            and float(python_scores["b"]) > float(python_scores["c"])
+            and abs(float(python_scores["b"]) - sql_scores[1]) < 1e-5
+            and zero_flag == "zero"
+            and python_zero is None
+            and all(count == 0 for count in remaining_rows.values())
+            and remaining_refs == 0
+            and cache_left == 0,
+            {
+                "ru_embedding_count": ru_embedding_count,
+                "duplicate_model_input_count": dup_model_count,
+                "dim16": s04_details["dim16"],
+                "remaining_rows": remaining_rows,
+                "cache_left": cache_left,
+            },
+        )
+
         delay_env = dict(env)
         delay_env["SCOUT_DEMO_SOURCE_DELAY_MS"] = "2000"
         delay_env["SCOUT_MODE"] = "demo"
@@ -565,8 +975,13 @@ def main(argv: list[str] | None = None) -> int:
             "has_sentinel": "SENTINEL_CONTAINER_LOG" in log_text,
             "log_bytes": len(log_text.encode("utf-8")),
             "worker_has_job_events": "worker_job" in worker_log_text,
+            "worker_has_embedding_events": "embedding_model_call" in worker_log_text,
             "worker_has_s03_content": container_sentinel in worker_log_text,
             "worker_has_s03_filename": container_filename in worker_log_text,
+            "worker_has_s04_content": container_s04_sentinel in worker_log_text,
+            "worker_has_s04_filename": container_s04_filename in worker_log_text,
+            "api_has_s04_content": container_s04_sentinel in log_text,
+            "api_has_s04_filename": container_s04_filename in log_text,
         }
         check(
             "container_logs_content_free",
@@ -576,9 +991,14 @@ def main(argv: list[str] | None = None) -> int:
             and "Northwind Analytics" not in log_text
             and "SENTINEL_CONTAINER_LOG" not in log_text
             and container_sentinel not in log_text
+            and container_s04_sentinel not in log_text
+            and container_s04_filename not in log_text
             and "worker_job" in worker_log_text
+            and "embedding_model_call" in worker_log_text
             and container_sentinel not in worker_log_text
-            and container_filename not in worker_log_text,
+            and container_filename not in worker_log_text
+            and container_s04_sentinel not in worker_log_text
+            and container_s04_filename not in worker_log_text,
             results["steps"]["log_privacy"],
         )
 

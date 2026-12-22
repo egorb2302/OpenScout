@@ -16,6 +16,11 @@ def app_for(
     job_lease_seconds: int | None = None,
     job_max_attempts: int | None = None,
     parse_timeout_seconds: float | None = None,
+    embedding_dimension: int | None = None,
+    embedding_model: str | None = None,
+    chunk_max_tokens: int | None = None,
+    chunk_overlap_tokens: int | None = None,
+    embedding_cache_batch_size: int | None = None,
 ) -> FastAPI:
     return create_app(
         settings=make_settings(
@@ -25,6 +30,11 @@ def app_for(
             job_lease_seconds=job_lease_seconds,
             job_max_attempts=job_max_attempts,
             parse_timeout_seconds=parse_timeout_seconds,
+            embedding_dimension=embedding_dimension,
+            embedding_model=embedding_model,
+            chunk_max_tokens=chunk_max_tokens,
+            chunk_overlap_tokens=chunk_overlap_tokens,
+            embedding_cache_batch_size=embedding_cache_batch_size,
         ),
         alembic_script_location=ALEMBIC_SCRIPT_LOCATION,
     )

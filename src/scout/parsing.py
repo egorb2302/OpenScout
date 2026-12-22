@@ -46,6 +46,7 @@ ERROR_REASONS: dict[str, str] = {
     "internal_error": "Internal processing error",
     "attempts_exhausted": "Processing attempts were exhausted",
     "file_too_large": "File exceeds the size limit",
+    "index_limit_exceeded": "Index exceeds chunk or vector limits",
 }
 
 RETRYABLE_ERROR_CODES = frozenset({"source_archived", "internal_error"})

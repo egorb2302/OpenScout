@@ -75,7 +75,7 @@ async def import_text_source_route(
     settings: SettingsDep,
     session: SessionDep,
 ) -> SourceDetailOut:
-    return await import_text_source(session, space_id, settings.owner_id, payload)
+    return await import_text_source(session, space_id, settings.owner_id, payload, settings)
 
 
 @router.get("/spaces/{space_id}/sources", response_model=SourceListOut)
