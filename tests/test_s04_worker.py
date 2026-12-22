@@ -2,11 +2,14 @@ import asyncio
 import threading
 import time
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select, text
 
+from scout.corpus.text import normalize_text
 from scout.embedding import EmbeddingModel, LocalHashEmbeddingModel
+from scout.indexing import build_chunks, embed_chunks_fenced, resolve_index_config
 from scout.models import (
     Chunk,
     ChunkSlice,
@@ -1145,4 +1148,285 @@ async def test_s04_vanished_cache_hit_is_rechecked_and_recomputed_before_refs(
                 ).scalar_one()
             )
             assert chunks == 2 and embeddings == 2
+    await app.state.engine.dispose()
+
+
+async def test_worker_cache_write_serializes_workspace_lock_with_delete(
+    test_url: str,
+    tmp_path,
+) -> None:
+    app = app_for(
+        test_url,
+        OWNER_A,
+        storage_dir=tmp_path / "storage",
+        embedding_dimension=8,
+    )
+
+    class BlockingModel(CountingModel):
+        def __init__(self, dimension: int) -> None:
+            super().__init__(dimension)
+            self.entered = threading.Event()
+            self.release = threading.Event()
+
+        def embed(self, texts: Sequence[str]) -> list[list[float]]:
+            self.entered.set()
+            assert self.release.wait(timeout=10)
+            return super().embed(texts)
+
+    model = BlockingModel(8)
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S04 workspace lock order")
+        uploaded = await upload_source_file(
+            client,
+            space["id"],
+            filename="workspace-lock.txt",
+            data=b"Workspace lock order text",
+            title="Workspace lock order",
+            idempotency_key="s04-workspace-lock-order",
+        )
+        assert uploaded.status_code == 202
+        job_id = UUID(uploaded.json()["job_id"])
+        async with app.state.sessionmaker() as deleter:
+            await deleter.execute(
+                text("SELECT id FROM workspaces WHERE id = :w FOR UPDATE"),
+                {"w": UUID(space["id"])},
+            )
+            task = asyncio.create_task(_process_one_job(app, model))
+            assert await asyncio.to_thread(model.entered.wait, 10)
+            model.release.set()
+            await asyncio.sleep(0.3)
+            cancelled = await asyncio.wait_for(
+                deleter.execute(
+                    text(
+                        "UPDATE ingestion_jobs SET stage = 'cancelled', "
+                        "error_code = 'source_deleted', lease_until = NULL, "
+                        "lease_renewed_at = NULL, completed_at = clock_timestamp(), "
+                        "updated_at = clock_timestamp() WHERE id = :id RETURNING id"
+                    ),
+                    {"id": job_id},
+                ),
+                timeout=3,
+            )
+            assert cancelled.scalar_one_or_none() == job_id
+            await deleter.commit()
+        outcome = await asyncio.wait_for(task, timeout=10)
+        assert outcome == "stale"
+        async with app.state.sessionmaker() as session:
+            job = await session.get(IngestionJob, job_id)
+            assert job is not None and job.stage == "cancelled"
+            for model_cls in (Chunk, ChunkSlice, Embedding, EmbeddingCache, EmbeddingCacheRef):
+                count = int(
+                    (
+                        await session.execute(select(func.count()).select_from(model_cls))
+                    ).scalar_one()
+                )
+                assert count == 0, model_cls.__name__
+    await app.state.engine.dispose()
+
+
+async def test_cleanup_recheck_recomputes_vanished_hit_while_worker_embeds(
+    test_url: str,
+    tmp_path,
+) -> None:
+    app = app_for(
+        test_url,
+        OWNER_A,
+        storage_dir=tmp_path / "storage",
+        embedding_dimension=8,
+    )
+    content = "# One\n\nShared cleanup text\n\n# Two\n\nNew cleanup text."
+    normalized = normalize_text(content)
+    config = resolve_index_config(app.state.settings, {})
+    drafts = build_chunks(normalized, None, "plain-v1", config)
+    assert len(drafts) == 2
+    shared_hash = drafts[0].content_hash
+    seed_model = LocalHashEmbeddingModel(8)
+    shared_vector = seed_model.embed_one(drafts[0].normalized_text)
+
+    class BlockingModel(CountingModel):
+        def __init__(self, dimension: int) -> None:
+            super().__init__(dimension)
+            self.entered = threading.Event()
+            self.release = threading.Event()
+
+        def embed(self, texts: Sequence[str]) -> list[list[float]]:
+            self.entered.set()
+            assert self.release.wait(timeout=10)
+            return super().embed(texts)
+
+    model = BlockingModel(8)
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S04 cleanup worker race")
+        upload_a = await upload_source_file(
+            client,
+            space["id"],
+            filename="cleanup-a.txt",
+            data=b"Unrelated cleanup source",
+            title="Cleanup A",
+            idempotency_key="s04-cleanup-worker-a",
+        )
+        upload_b = await upload_source_file(
+            client,
+            space["id"],
+            filename="cleanup-b.txt",
+            data=content.encode("utf-8"),
+            title="Cleanup B",
+            idempotency_key="s04-cleanup-worker-b",
+        )
+        assert upload_a.status_code == 202 and upload_b.status_code == 202
+        job_a = UUID(upload_a.json()["job_id"])
+        job_b = UUID(upload_b.json()["job_id"])
+        workspace_id = UUID(space["id"])
+    async with app.state.sessionmaker() as session, session.begin():
+        cache_id = uuid4()
+        await session.execute(
+            text(
+                "INSERT INTO embedding_cache (id, workspace_id, embedding_model, dimension, "
+                "normalization, text_hash, vector, created_by_job_id, created_by_generation_id, "
+                "created_at, last_used_at) VALUES (:id, :w, 'local-hash-v1', 8, "
+                "'scout-lower-v1', :h, CAST(:v AS vector), NULL, NULL, clock_timestamp(), "
+                "clock_timestamp())"
+            ),
+            {
+                "id": cache_id,
+                "w": workspace_id,
+                "h": shared_hash,
+                "v": vector_literal(shared_vector),
+            },
+        )
+        await session.execute(
+            text(
+                "INSERT INTO embedding_cache_refs (id, cache_id, job_id, generation_id, "
+                "created_at) VALUES (:id, :cache, :job, NULL, clock_timestamp())"
+            ),
+            {"id": uuid4(), "cache": cache_id, "job": job_a},
+        )
+        await session.execute(
+            text(
+                "UPDATE ingestion_jobs SET stage = 'embedding', attempt = 1, claim_epoch = 1, "
+                "lease_until = clock_timestamp() + interval '1 minute', "
+                "lease_renewed_at = clock_timestamp(), updated_at = clock_timestamp() "
+                "WHERE id = :id"
+            ),
+            {"id": job_b},
+        )
+    task = asyncio.create_task(
+        embed_chunks_fenced(
+            app.state.sessionmaker,
+            workspace_id=workspace_id,
+            config=config,
+            chunks=drafts,
+            model=model,
+            owner_kind="job",
+            owner_id=job_b,
+            claim_epoch=1,
+            created_at=datetime.now(UTC),
+            batch_size=64,
+        )
+    )
+    assert await asyncio.to_thread(model.entered.wait, 10)
+    async with app.state.sessionmaker() as session, session.begin():
+        await _remove_job_refs_and_cache(session, job_a)
+    async with app.state.sessionmaker() as session:
+        assert int((await session.execute(select(func.count(EmbeddingCache.id)))).scalar_one()) == 0
+        assert (
+            int((await session.execute(select(func.count(EmbeddingCacheRef.id)))).scalar_one()) == 0
+        )
+    model.release.set()
+    fenced, vectors, computed = await asyncio.wait_for(task, timeout=10)
+    assert fenced is True
+    assert computed == 2
+    assert set(vectors) == {draft.content_hash for draft in drafts}
+    assert model.calls == 2 and model.texts == 2
+    async with app.state.sessionmaker() as session:
+        job = await session.get(IngestionJob, job_b)
+        assert job is not None and job.stage == "embedding"
+        assert job.embedding_input_count == 2
+        assert int((await session.execute(select(func.count(EmbeddingCache.id)))).scalar_one()) == 2
+        refs = list((await session.execute(select(EmbeddingCacheRef.job_id))).scalars().all())
+        assert len(refs) == 2 and set(refs) == {job_b}
+    await app.state.engine.dispose()
+
+
+async def test_concurrent_terminal_cache_cleanup_deletes_orphan_once(
+    test_url: str,
+    tmp_path,
+) -> None:
+    app = app_for(
+        test_url,
+        OWNER_A,
+        storage_dir=tmp_path / "storage",
+        embedding_dimension=8,
+    )
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S04 concurrent cleanup")
+        upload_a = await upload_source_file(
+            client,
+            space["id"],
+            filename="terminal-a.txt",
+            data=b"First terminal consumer",
+            title="Terminal A",
+            idempotency_key="s04-concurrent-terminal-a",
+        )
+        upload_b = await upload_source_file(
+            client,
+            space["id"],
+            filename="terminal-b.txt",
+            data=b"Second terminal consumer",
+            title="Terminal B",
+            idempotency_key="s04-concurrent-terminal-b",
+        )
+        assert upload_a.status_code == 202 and upload_b.status_code == 202
+        job_a = UUID(upload_a.json()["job_id"])
+        job_b = UUID(upload_b.json()["job_id"])
+        workspace_id = UUID(space["id"])
+    cache_vector = vector_literal([0.1] * 8)
+    cache_id = uuid4()
+    async with app.state.sessionmaker() as session, session.begin():
+        await session.execute(
+            text(
+                "INSERT INTO embedding_cache (id, workspace_id, embedding_model, dimension, "
+                "normalization, text_hash, vector, created_by_job_id, created_by_generation_id, "
+                "created_at, last_used_at) VALUES (:id, :w, 'local-hash-v1', 8, "
+                "'scout-lower-v1', :h, CAST(:v AS vector), NULL, NULL, clock_timestamp(), "
+                "clock_timestamp())"
+            ),
+            {
+                "id": cache_id,
+                "w": workspace_id,
+                "h": "b" * 64,
+                "v": cache_vector,
+            },
+        )
+        for job_id in (job_a, job_b):
+            await session.execute(
+                text(
+                    "INSERT INTO embedding_cache_refs (id, cache_id, job_id, generation_id, "
+                    "created_at) VALUES (:id, :cache, :job, NULL, clock_timestamp())"
+                ),
+                {"id": uuid4(), "cache": cache_id, "job": job_id},
+            )
+
+    async def remove_job(job_id: UUID) -> None:
+        async with app.state.sessionmaker() as session, session.begin():
+            await _remove_job_refs_and_cache(session, job_id)
+
+    async with app.state.sessionmaker() as blocker:
+        await blocker.execute(
+            text("SELECT id FROM embedding_cache WHERE id = :id FOR UPDATE"),
+            {"id": cache_id},
+        )
+        task_a = asyncio.create_task(remove_job(job_a))
+        await asyncio.sleep(0.2)
+        assert not task_a.done()
+        task_b = asyncio.create_task(remove_job(job_b))
+        await asyncio.sleep(0.2)
+        assert not task_b.done()
+        await blocker.rollback()
+    await asyncio.wait_for(asyncio.gather(task_a, task_b), timeout=10)
+    async with app.state.sessionmaker() as session:
+        assert int((await session.execute(select(func.count(EmbeddingCache.id)))).scalar_one()) == 0
+        assert (
+            int((await session.execute(select(func.count(EmbeddingCacheRef.id)))).scalar_one()) == 0
+        )
     await app.state.engine.dispose()

@@ -46,6 +46,7 @@ from scout.errors import ApiError
 from scout.indexing import (
     IndexConfigError,
     build_chunks,
+    cleanup_unreferenced_embedding_cache,
     default_index_config,
     precompute_embeddings_with_session,
     publish_generation_rows,
@@ -53,6 +54,7 @@ from scout.indexing import (
 from scout.limits import DEDUP_PREVIEW_LIMIT
 from scout.models import (
     Content,
+    EmbeddingCache,
     EmbeddingCacheRef,
     IndexGeneration,
     IngestionJob,
@@ -873,17 +875,16 @@ async def _purge_source(
         )
     )
     purged_versions = int(getattr(version_delete, "rowcount", 0) or 0)
-    await session.execute(
-        text(
-            "DELETE FROM embedding_cache c WHERE c.workspace_id = :workspace_id "
-            "AND NOT EXISTS (SELECT 1 FROM chunks ch JOIN chunk_slices cs "
-            "ON cs.id = ch.chunk_slice_id WHERE cs.workspace_id = c.workspace_id "
-            "AND ch.content_hash = c.text_hash) "
-            "AND NOT EXISTS (SELECT 1 FROM embedding_cache_refs r "
-            "WHERE r.cache_id = c.id)"
-        ),
-        {"workspace_id": source.workspace_id},
+    workspace_cache_ids = list(
+        (
+            await session.execute(
+                select(EmbeddingCache.id).where(EmbeddingCache.workspace_id == source.workspace_id)
+            )
+        )
+        .scalars()
+        .all()
     )
+    await cleanup_unreferenced_embedding_cache(session, workspace_cache_ids)
     await session.execute(text("SELECT set_config('scout.allow_version_delete', 'off', true)"))
     await session.execute(text("SELECT set_config('scout.cleanup_source_id', '', true)"))
 

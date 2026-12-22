@@ -27,6 +27,7 @@ from scout.indexing import (
     IndexConfig,
     IndexConfigError,
     build_chunks,
+    cleanup_unreferenced_embedding_cache,
     config_from_job_snapshot,
     default_index_config,
     embed_chunks_fenced,
@@ -37,11 +38,8 @@ from scout.indexing import (
 )
 from scout.limits import MAX_PARSE_OUTPUT_BYTES
 from scout.models import (
-    Chunk,
-    ChunkSlice,
     Content,
     Embedding,
-    EmbeddingCache,
     EmbeddingCacheRef,
     IndexGeneration,
     IngestionJob,
@@ -283,33 +281,7 @@ async def _cleanup_cache_after_refs(
     session: AsyncSession,
     cache_ids: list[UUID],
 ) -> None:
-    if not cache_ids:
-        return
-    chunk_reference = (
-        select(Chunk.id)
-        .join(ChunkSlice, ChunkSlice.id == Chunk.chunk_slice_id)
-        .where(
-            ChunkSlice.workspace_id == EmbeddingCache.workspace_id,
-            Chunk.content_hash == EmbeddingCache.text_hash,
-        )
-        .correlate(EmbeddingCache)
-        .exists()
-    )
-    ref_reference = (
-        select(EmbeddingCacheRef.id)
-        .where(EmbeddingCacheRef.cache_id == EmbeddingCache.id)
-        .correlate(EmbeddingCache)
-        .exists()
-    )
-    for start in range(0, len(cache_ids), 500):
-        batch = cache_ids[start : start + 500]
-        await session.execute(
-            delete(EmbeddingCache).where(
-                EmbeddingCache.id.in_(batch),
-                ~chunk_reference,
-                ~ref_reference,
-            )
-        )
+    await cleanup_unreferenced_embedding_cache(session, cache_ids)
 
 
 async def _remove_job_refs_and_cache(session: AsyncSession, job_id: UUID) -> None:

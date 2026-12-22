@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -52,6 +52,7 @@ from scout.models import (
     IndexRequest,
     Source,
     VersionIndexState,
+    Workspace,
 )
 from scout.parsing import ERROR_REASONS, RETRYABLE_ERROR_CODES
 
@@ -418,6 +419,64 @@ async def _embed_texts(
     return [validate_embedding_vector(vector, config.dimension) for vector in raw]
 
 
+async def cleanup_unreferenced_embedding_cache(
+    session: AsyncSession,
+    cache_ids: list[UUID],
+) -> None:
+    unique_ids = sorted(set(cache_ids), key=str)
+    if not unique_ids:
+        return
+    rows = list(
+        (
+            await session.execute(
+                select(EmbeddingCache.id, EmbeddingCache.text_hash).where(
+                    EmbeddingCache.id.in_(unique_ids)
+                )
+            )
+        ).all()
+    )
+    rows.sort(key=lambda row: (row.text_hash, str(row.id)))
+    chunk_reference = (
+        select(Chunk.id)
+        .join(ChunkSlice, ChunkSlice.id == Chunk.chunk_slice_id)
+        .where(
+            ChunkSlice.workspace_id == EmbeddingCache.workspace_id,
+            Chunk.content_hash == EmbeddingCache.text_hash,
+        )
+        .correlate(EmbeddingCache)
+        .exists()
+    )
+    ref_reference = (
+        select(EmbeddingCacheRef.id)
+        .where(EmbeddingCacheRef.cache_id == EmbeddingCache.id)
+        .correlate(EmbeddingCache)
+        .exists()
+    )
+    for start in range(0, len(rows), 500):
+        batch_ids = [row.id for row in rows[start : start + 500]]
+        locked_ids = list(
+            (
+                await session.execute(
+                    select(EmbeddingCache.id)
+                    .where(EmbeddingCache.id.in_(batch_ids))
+                    .order_by(EmbeddingCache.text_hash.asc(), EmbeddingCache.id.asc())
+                    .with_for_update()
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if not locked_ids:
+            continue
+        await session.execute(
+            delete(EmbeddingCache).where(
+                EmbeddingCache.id.in_(locked_ids),
+                ~chunk_reference,
+                ~ref_reference,
+            )
+        )
+
+
 async def embed_chunks_fenced(
     sessionmaker: async_sessionmaker[AsyncSession],
     *,
@@ -465,6 +524,16 @@ async def embed_chunks_fenced(
                     for text_hash, vector in zip(missing, new_vectors, strict=True):
                         computed_vectors[text_hash] = vector
                         vectors[text_hash] = vector
+                workspace_id_present = (
+                    await session.execute(
+                        select(Workspace.id)
+                        .where(Workspace.id == workspace_id)
+                        .with_for_update(key_share=True)
+                    )
+                ).scalar_one_or_none()
+                if workspace_id_present is None:
+                    await transaction.rollback()
+                    return (False, {}, computed_total)
                 fresh = (
                     await session.execute(
                         text(
@@ -1296,6 +1365,7 @@ __all__ = [
     "REINDEX_OPERATION",
     "activate_generation",
     "build_chunks",
+    "cleanup_unreferenced_embedding_cache",
     "compute_reindex_key",
     "compute_reindex_request_hash",
     "config_from_job_snapshot",

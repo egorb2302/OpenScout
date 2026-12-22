@@ -3,7 +3,7 @@
     "body": {
       "code": "live_unavailable",
       "message": "Live model integration is not available in Scout S01.",
-      "request_id": "3a0ed8a0a394020a7b54b31c97327096",
+      "request_id": "aa230cca9914d572a4c70902bdefb14d",
       "retryable": false
     },
     "status": 503
@@ -12,7 +12,7 @@
     "body": {
       "code": "live_unavailable",
       "message": "Live model integration is not available in Scout S01.",
-      "request_id": "6e1c9c70f85a095895fdc47cf4204e36",
+      "request_id": "520a9bc346085a18185b597ac47d5d7b",
       "retryable": false
     },
     "status": 503
@@ -22,7 +22,7 @@
       "body": {
         "code": "demo_mode_required",
         "message": "This endpoint is available only in demo mode.",
-        "request_id": "15cd3799644da16dbea7055f2ef172be",
+        "request_id": "bc4511add710379f4965af95bb85a247",
         "retryable": false
       },
       "status": 409
@@ -31,7 +31,7 @@
       "body": {
         "code": "demo_mode_required",
         "message": "This endpoint is available only in demo mode.",
-        "request_id": "0636f616cb3f9f4d472ffe6dcca740e3",
+        "request_id": "68412c2706432cbf6e3ea13e3e9ceabe",
         "retryable": false
       },
       "status": 409
@@ -40,7 +40,7 @@
       "body": {
         "code": "demo_mode_required",
         "message": "This endpoint is available only in demo mode.",
-        "request_id": "f6a5613c25f15a5519da274f1f2d9f8d",
+        "request_id": "852330ba38893a5195e3bd18fc09a91a",
         "retryable": false
       },
       "status": 409

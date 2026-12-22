@@ -7,6 +7,7 @@ from typing import Any
 from scout.limits import (
     DEFAULT_CHUNK_MAX_TOKENS,
     DEFAULT_CHUNK_OVERLAP_TOKENS,
+    MAX_CHUNK_HEADING_TOTAL_CHARS,
     MAX_CHUNK_MAX_TOKENS,
     MAX_CHUNK_OVERLAP_TOKENS,
     MAX_CHUNKS_PER_GENERATION,
@@ -175,10 +176,12 @@ def chunk_text(
     ranges = _page_ranges(page_map)
     page_starts = {start for start, _, _ in ranges if start > 0}
     chunks: list[ChunkDraft] = []
+    heading_total_chars = 0
     for section in _sections(text):
         tokens = _tokens(text, section.start, section.end)
         if not tokens:
             continue
+        heading_chars = len(section.heading) if section.heading is not None else 0
         boundaries = _paragraph_boundaries(text, section, tokens, page_starts)
         boundary_set = set(boundaries)
         block_boundaries = sorted(set(boundaries) | {len(tokens)})
@@ -225,6 +228,9 @@ def chunk_text(
                 start = end
                 previous_end = max(previous_end, end)
                 continue
+            if heading_total_chars + heading_chars > MAX_CHUNK_HEADING_TOTAL_CHARS:
+                raise ChunkingError("index_limit_exceeded")
+            heading_total_chars += heading_chars
             chunks.append(
                 ChunkDraft(
                     position=len(chunks),
@@ -267,6 +273,8 @@ def validate_chunk_slice(
         raise ValueError("Chunk limit exceeded")
     if len(chunks) * dimension > MAX_EMBEDDING_VALUES_PER_GENERATION:
         raise ValueError("Embedding value limit exceeded")
+    if sum(len(chunk.heading or "") for chunk in chunks) > MAX_CHUNK_HEADING_TOTAL_CHARS:
+        raise ValueError("Chunk heading metadata limit exceeded")
     tokens = [(match.start(), match.end()) for match in TOKEN_RE.finditer(text)]
     start_index = {start: index for index, (start, _) in enumerate(tokens)}
     end_index = {end: index + 1 for index, (_, end) in enumerate(tokens)}
