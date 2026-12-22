@@ -2,7 +2,7 @@
 All checks passed!
 exit=0
 === ruff format --check ===
-150 files already formatted
+152 files already formatted
 exit=0
 === mypy ===
 Success: no issues found in 37 source files

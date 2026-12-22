@@ -550,6 +550,42 @@ async def test_s04_demo_rejected_and_delete_cleans_shared_cache(
     await app.state.engine.dispose()
 
 
+async def test_cleanup_embedding_cache_accepts_more_than_32767_ids(
+    test_url: str,
+    tmp_path,
+) -> None:
+    from scout.indexing import cleanup_unreferenced_embedding_cache
+
+    app = app_for(
+        test_url,
+        OWNER_A,
+        storage_dir=tmp_path / "storage",
+        embedding_dimension=8,
+    )
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S04 cache id limit")
+    real_ids = [uuid4(), uuid4(), uuid4()]
+    async with app.state.sessionmaker() as session, session.begin():
+        for index, letter in enumerate(("a", "b", "c")):
+            await session.execute(
+                text(
+                    "INSERT INTO embedding_cache (id, workspace_id, embedding_model, dimension, "
+                    "normalization, text_hash, vector, created_by_job_id, "
+                    "created_by_generation_id, created_at, last_used_at) VALUES "
+                    "(:id, :w, 'local-hash-v1', 8, 'scout-lower-v1', :h, "
+                    "CAST('[1,0,0,0,0,0,0,0]' AS vector), NULL, NULL, clock_timestamp(), "
+                    "clock_timestamp())"
+                ),
+                {"id": real_ids[index], "w": UUID(space["id"]), "h": letter * 64},
+            )
+    cache_ids = real_ids + [uuid4() for _ in range(32_768 - len(real_ids))]
+    async with app.state.sessionmaker() as session, session.begin():
+        await cleanup_unreferenced_embedding_cache(session, cache_ids)
+    async with app.state.sessionmaker() as session:
+        assert int((await session.execute(select(func.count(EmbeddingCache.id)))).scalar_one()) == 0
+    await app.state.engine.dispose()
+
+
 async def test_s04_sql_cosine_zero_and_database_triggers(
     test_url: str,
     tmp_path,

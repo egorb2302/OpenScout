@@ -1,6 +1,6 @@
 # S04 — Chunking and vectors: learning packet
 
-- **Engineering status S04:** `verified` (implementation review on `69ba7fc` fix-first fixed in D-073; fix recheck-01 on `6a8ba70` fix-first fixed in D-074; final commit marker is tracked in `docs/progress.md` and `.local/opencode/review-<sha12>.md`). Evidence: **258 tests** (128.70 s), **16/16** local acceptance checks, **10/10** isolated container acceptance checks in `scout_s04_acceptance_<suffix>` with API + worker + pgvector, in `reviews/S04/evidence/` (`summary.json`, `s04-vectors.json`, `container-acceptance.json`, `pytest.txt/xml`, `quality-gates.txt`).
+- **Engineering status S04:** `verified` (implementation review on `69ba7fc` fix-first fixed in D-073; fix recheck-01 on `6a8ba70` fix-first fixed in D-074; fix recheck-02 on `e94b667` fix-first fixed in D-075; final commit marker is tracked in `docs/progress.md` and `.local/opencode/review-<sha12>.md`). Evidence: **260 tests** (132.80 s), **16/16** local acceptance checks, **10/10** isolated container acceptance checks in `scout_s04_acceptance_<suffix>` with API + worker + pgvector, in `reviews/S04/evidence/` (`summary.json`, `s04-vectors.json`, `container-acceptance.json`, `pytest.txt/xml`, `quality-gates.txt`).
 - **Learning status:** `pending` → `walkthrough` → `practice` → `understood`. Stays `pending`; only Egor changes it after walkthrough and practice, and records the date in `docs/progress.md`.
 - **Where to look:** design contract `reviews/S04/plan.md` (rev 4 + implementation note 5), decisions D-063…D-072 in `docs/decisions.md`, independent reviews in `reviews/S04/`. Learning review and history: `learning/S04/review.md`.
 - **Key files:** `src/scout/chunking.py`, `embedding.py`, `vector.py`, `indexing.py`, `reindex.py`, `worker.py`, `models.py`, `api/index_routes.py`, `workspaces_service.py`, `alembic/versions/0005_s04_chunks_vectors.py`, `tests/test_s04_*.py`, `scripts/acceptance_local.py`, `scripts/acceptance_container.py`.
@@ -253,8 +253,8 @@ SELECT vector_norm(CAST('[0,0,0]' AS vector)) AS zero_norm,
 
 Проверено (evidence):
 
-- `reviews/S04/evidence/pytest.txt` и `pytest.xml` — **258 тестов**, 0 ошибок/пропусков;
-- `reviews/S04/evidence/quality-gates.txt` — `ruff check .`, `ruff format --check .` (150 файлов), `mypy` (37 файлов) exit 0;
+- `reviews/S04/evidence/pytest.txt` и `pytest.xml` — **260 тестов**, 0 ошибок/пропусков;
+- `reviews/S04/evidence/quality-gates.txt` — `ruff check .`, `ruff format --check .` (152 файла), `mypy` (37 файлов) exit 0;
 - `reviews/S04/evidence/summary.json` и `s04-vectors.json` — **16/16** локальных проверок: RU/EN/duplicate uploads, offsets/чанки/384-dim векторы, duplicate модель 0 входов и cache hit, replay reindex без новых входов модели, dimension 16 → ready → activate → rollback, 3D SQL/Python cosine и zero, удаление чистит S04/кэш, логи без contents/filename;
 - `reviews/S04/evidence/container-acceptance.json` — **10/10** проверок в изолированном проекте `scout_s04_acceptance_<suffix>` (API+worker+pgvector, порты 8098/55533, свои тома, `down -v` только своего проекта).
 

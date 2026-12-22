@@ -1430,3 +1430,97 @@ async def test_concurrent_terminal_cache_cleanup_deletes_orphan_once(
             int((await session.execute(select(func.count(EmbeddingCacheRef.id)))).scalar_one()) == 0
         )
     await app.state.engine.dispose()
+
+
+async def test_workspace_key_share_allows_independent_cache_writes(
+    test_url: str,
+    tmp_path,
+) -> None:
+    app = app_for(
+        test_url,
+        OWNER_A,
+        storage_dir=tmp_path / "storage",
+        embedding_dimension=8,
+    )
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S04 workspace key share")
+        upload_a = await upload_source_file(
+            client,
+            space["id"],
+            filename="alpha.txt",
+            data=b"Independent alpha text",
+            title="Independent alpha",
+            idempotency_key="s04-independent-alpha",
+        )
+        upload_b = await upload_source_file(
+            client,
+            space["id"],
+            filename="beta.txt",
+            data=b"Independent beta text",
+            title="Independent beta",
+            idempotency_key="s04-independent-beta",
+        )
+        assert upload_a.status_code == 202 and upload_b.status_code == 202
+        job_a = UUID(upload_a.json()["job_id"])
+        job_b = UUID(upload_b.json()["job_id"])
+        workspace_id = UUID(space["id"])
+    config = resolve_index_config(app.state.settings, {})
+    chunks_a = build_chunks(normalize_text("Independent alpha text"), None, "plain-v1", config)
+    chunks_b = build_chunks(normalize_text("Independent beta text"), None, "plain-v1", config)
+    async with app.state.sessionmaker() as session, session.begin():
+        for job_id in (job_a, job_b):
+            await session.execute(
+                text(
+                    "UPDATE ingestion_jobs SET stage = 'embedding', attempt = 1, claim_epoch = 1, "
+                    "lease_until = clock_timestamp() + interval '1 minute', "
+                    "lease_renewed_at = clock_timestamp(), updated_at = clock_timestamp() "
+                    "WHERE id = :id"
+                ),
+                {"id": job_id},
+            )
+    async with app.state.sessionmaker() as lock_session:
+        await lock_session.execute(
+            text("SELECT id FROM ingestion_jobs WHERE id = :id FOR UPDATE"),
+            {"id": job_a},
+        )
+        task_a = asyncio.create_task(
+            embed_chunks_fenced(
+                app.state.sessionmaker,
+                workspace_id=workspace_id,
+                config=config,
+                chunks=chunks_a,
+                model=CountingModel(8),
+                owner_kind="job",
+                owner_id=job_a,
+                claim_epoch=1,
+                created_at=datetime.now(UTC),
+                batch_size=64,
+            )
+        )
+        await asyncio.sleep(0.2)
+        assert not task_a.done()
+        task_b = asyncio.create_task(
+            embed_chunks_fenced(
+                app.state.sessionmaker,
+                workspace_id=workspace_id,
+                config=config,
+                chunks=chunks_b,
+                model=CountingModel(8),
+                owner_kind="job",
+                owner_id=job_b,
+                claim_epoch=1,
+                created_at=datetime.now(UTC),
+                batch_size=64,
+            )
+        )
+        try:
+            result_b = await asyncio.wait_for(task_b, timeout=3)
+        finally:
+            await lock_session.rollback()
+        result_a = await asyncio.wait_for(task_a, timeout=10)
+    assert result_a[0] is True and result_b[0] is True
+    async with app.state.sessionmaker() as session:
+        assert int((await session.execute(select(func.count(EmbeddingCache.id)))).scalar_one()) == 2
+        refs = list((await session.execute(select(EmbeddingCacheRef.job_id))).scalars().all())
+        assert len(refs) == 2 and set(refs) == {job_a, job_b}
+    await app.state.engine.dispose()

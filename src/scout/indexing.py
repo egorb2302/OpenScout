@@ -426,15 +426,18 @@ async def cleanup_unreferenced_embedding_cache(
     unique_ids = sorted(set(cache_ids), key=str)
     if not unique_ids:
         return
-    rows = list(
-        (
-            await session.execute(
-                select(EmbeddingCache.id, EmbeddingCache.text_hash).where(
-                    EmbeddingCache.id.in_(unique_ids)
+    rows: list[Any] = []
+    for start in range(0, len(unique_ids), 500):
+        batch_ids = unique_ids[start : start + 500]
+        rows.extend(
+            (
+                await session.execute(
+                    select(EmbeddingCache.id, EmbeddingCache.text_hash).where(
+                        EmbeddingCache.id.in_(batch_ids)
+                    )
                 )
-            )
-        ).all()
-    )
+            ).all()
+        )
     rows.sort(key=lambda row: (row.text_hash, str(row.id)))
     chunk_reference = (
         select(Chunk.id)
@@ -528,7 +531,7 @@ async def embed_chunks_fenced(
                     await session.execute(
                         select(Workspace.id)
                         .where(Workspace.id == workspace_id)
-                        .with_for_update(key_share=True)
+                        .with_for_update(read=True, key_share=True)
                     )
                 ).scalar_one_or_none()
                 if workspace_id_present is None:
