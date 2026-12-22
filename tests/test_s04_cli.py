@@ -2,11 +2,12 @@ import json
 from uuid import UUID
 
 import pytest
+from sqlalchemy import text
 
 from scout import reindex as reindex_module
 from scout.indexing import resolve_index_config
 from scout.models import Source
-from scout.reindex import _queue_one
+from scout.reindex import _queue_one, run_reindex
 from tests.s02_support import OWNER_A, TEXT_A, TEXT_B, app_for, create_workspace, import_source
 from tests.support import asgi_client, make_settings
 
@@ -89,4 +90,33 @@ async def test_reindex_queue_uses_fresh_locked_source_state(
             assert queued["source_version_id"] == new_version_id
             assert stale_version.current_version_id == UUID(new_version_id)
             await stale_session.rollback()
+    await app.state.engine.dispose()
+
+
+async def test_reindex_all_handles_more_than_32767_workspaces(
+    test_url: str,
+    tmp_path,
+) -> None:
+    app = app_for(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with app.state.sessionmaker() as session, session.begin():
+        await session.execute(
+            text(
+                "INSERT INTO workspaces (id, owner_id, title, template, created_at, updated_at) "
+                "SELECT gen_random_uuid(), :owner, 'Bulk workspace ' || g, 'custom', "
+                "clock_timestamp(), clock_timestamp() FROM generate_series(1, 32768) AS g"
+            ),
+            {"owner": OWNER_A},
+        )
+    settings = make_settings(test_url, storage_dir=tmp_path / "storage")
+    result = await run_reindex(
+        settings,
+        all_workspaces=True,
+        workspace_id=None,
+        source_id=None,
+        dimension=16,
+        activate=False,
+        dry_run=True,
+    )
+    assert result["counts"] == {}
+    assert result["items"] == []
     await app.state.engine.dispose()

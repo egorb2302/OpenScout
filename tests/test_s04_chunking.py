@@ -259,3 +259,74 @@ def test_chunk_text_heading_metadata_total_cap() -> None:
             overlap_tokens=0,
         )
     assert exc.value.code == "index_limit_exceeded"
+
+
+def test_chunk_text_long_heading_spaces_is_linear() -> None:
+    heading = "a" + " " * 290_000 + "b"
+    text = f"# {heading}\n\nBody."
+    assert len(text) < 300_000
+    started = time.perf_counter()
+    chunks = chunk_text(
+        text,
+        None,
+        parser_rev="md-v1",
+        max_tokens=250,
+        overlap_tokens=0,
+    )
+    elapsed = time.perf_counter() - started
+    assert len(chunks) == 1
+    assert chunks[0].heading == heading
+    assert elapsed < 5.0
+
+
+def test_validate_chunk_slice_rejects_heading_and_section_merge() -> None:
+    text = "# One\n\nAlpha.\n\n# Two\n\nBeta."
+    chunks = chunk_text(text, None, parser_rev="md-v1", max_tokens=250, overlap_tokens=0)
+    assert [chunk.heading for chunk in chunks] == ["One", "Two"]
+    validate_chunk_slice(
+        text,
+        chunks,
+        max_tokens=250,
+        overlap_tokens=0,
+        parser_rev="md-v1",
+    )
+    first = chunks[0]
+    wrong_heading = ChunkDraft(
+        position=first.position,
+        heading="Wrong",
+        page=first.page,
+        char_start=first.char_start,
+        char_end=first.char_end,
+        token_count=first.token_count,
+        normalized_text=first.normalized_text,
+        content_hash=first.content_hash,
+        parser_rev=first.parser_rev,
+    )
+    with pytest.raises(ValueError, match="heading"):
+        validate_chunk_slice(
+            text,
+            [wrong_heading, chunks[1]],
+            max_tokens=250,
+            overlap_tokens=0,
+            parser_rev="md-v1",
+        )
+    merged_text = text[chunks[0].char_start : chunks[-1].char_end]
+    merged = ChunkDraft(
+        position=0,
+        heading=chunks[0].heading,
+        page=chunks[0].page,
+        char_start=chunks[0].char_start,
+        char_end=chunks[-1].char_end,
+        token_count=sum(chunk.token_count for chunk in chunks),
+        normalized_text=merged_text,
+        content_hash=hashlib.sha256(merged_text.encode("utf-8")).hexdigest(),
+        parser_rev="md-v1",
+    )
+    with pytest.raises(ValueError, match="sections"):
+        validate_chunk_slice(
+            text,
+            [merged],
+            max_tokens=250,
+            overlap_tokens=0,
+            parser_rev="md-v1",
+        )

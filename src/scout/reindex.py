@@ -250,32 +250,37 @@ async def run_reindex(
     items: list[dict[str, Any]] = []
     try:
         async with sessionmaker() as session:
-            workspace_query = select(Workspace).order_by(Workspace.created_at, Workspace.id)
             if workspace_id is not None:
-                workspace_query = workspace_query.where(Workspace.id == workspace_id)
+                workspace_exists = (
+                    await session.execute(select(Workspace.id).where(Workspace.id == workspace_id))
+                ).scalar_one_or_none()
+                if workspace_exists is None:
+                    raise SystemExit(
+                        json.dumps({"error": "workspace_not_found"}, ensure_ascii=False)
+                    )
             elif not all_workspaces:
                 raise SystemExit("Specify --all, --workspace UUID, or --source UUID")
             if source_id is not None and workspace_id is None:
                 raise SystemExit("--source requires --workspace")
-            source_rows_before = list((await session.execute(workspace_query)).scalars().all())
-            if workspace_id is not None and not source_rows_before:
-                raise SystemExit(json.dumps({"error": "workspace_not_found"}, ensure_ascii=False))
-            targets: list[Source] = []
-            workspace_ids = [workspace.id for workspace in source_rows_before]
-            if workspace_ids:
-                source_query = (
-                    select(Source)
-                    .where(
-                        Source.workspace_id.in_(workspace_ids),
-                        Source.current_version_id.is_not(None),
-                    )
-                    .order_by(Source.workspace_id, Source.created_at, Source.id)
+            source_query = select(Source).where(Source.current_version_id.is_not(None))
+            if workspace_id is not None:
+                source_query = source_query.where(Source.workspace_id == workspace_id).order_by(
+                    Source.created_at, Source.id
                 )
-                if source_id is not None:
-                    source_query = source_query.where(Source.id == source_id)
-                targets = list((await session.execute(source_query)).scalars().all())
-                if source_id is not None and not targets:
-                    raise SystemExit(json.dumps({"error": "source_not_found"}, ensure_ascii=False))
+            else:
+                source_query = source_query.join(
+                    Workspace, Workspace.id == Source.workspace_id
+                ).order_by(
+                    Workspace.created_at,
+                    Workspace.id,
+                    Source.created_at,
+                    Source.id,
+                )
+            if source_id is not None:
+                source_query = source_query.where(Source.id == source_id)
+            targets = list((await session.execute(source_query)).scalars().all())
+            if source_id is not None and not targets:
+                raise SystemExit(json.dumps({"error": "source_not_found"}, ensure_ascii=False))
             if dry_run:
                 for source in targets:
                     items.append(

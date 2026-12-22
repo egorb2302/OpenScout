@@ -23,7 +23,7 @@ DEFAULT_OVERLAP_TOKENS = DEFAULT_CHUNK_OVERLAP_TOKENS
 MIN_MAX_TOKENS = MIN_CHUNK_MAX_TOKENS
 MAX_MAX_TOKENS = MAX_CHUNK_MAX_TOKENS
 MAX_OVERLAP_TOKENS = MAX_CHUNK_OVERLAP_TOKENS
-HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*$", re.MULTILINE)
+HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+)$", re.MULTILINE)
 TOKEN_RE = re.compile(r"\w+|[^\w\s]", re.UNICODE)
 BLANK_LINE_RE = re.compile(r"\n[ \t]*\n+")
 
@@ -276,6 +276,7 @@ def validate_chunk_slice(
     if sum(len(chunk.heading or "") for chunk in chunks) > MAX_CHUNK_HEADING_TOTAL_CHARS:
         raise ValueError("Chunk heading metadata limit exceeded")
     tokens = [(match.start(), match.end()) for match in TOKEN_RE.finditer(text)]
+    sections = _sections(text)
     start_index = {start: index for index, (start, _) in enumerate(tokens)}
     end_index = {end: index + 1 for index, (_, end) in enumerate(tokens)}
     ranges = _page_ranges(page_map)
@@ -302,6 +303,20 @@ def validate_chunk_slice(
             raise ValueError("Chunk offsets must align to token boundaries")
         if chunk_end_token - chunk_start_token != chunk.token_count:
             raise ValueError("Chunk token count does not match text")
+        first_token_start = tokens[chunk_start_token][0]
+        last_token_start = tokens[chunk_end_token - 1][0]
+        first_section = next(
+            (section for section in sections if section.start <= first_token_start < section.end),
+            None,
+        )
+        last_section = next(
+            (section for section in sections if section.start <= last_token_start < section.end),
+            None,
+        )
+        if first_section is None or last_section is None or first_section is not last_section:
+            raise ValueError("Chunk spans sections")
+        if chunk.heading != first_section.heading:
+            raise ValueError("Chunk heading mismatch")
         if index == 0:
             if chunk_start_token != 0:
                 raise ValueError("Chunk slice must start at first token")

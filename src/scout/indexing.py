@@ -745,10 +745,14 @@ async def ensure_chunk_slice(
         for row, draft in zip(rows, chunks, strict=True):
             if (
                 row.position != draft.position
+                or row.heading != draft.heading
+                or row.page != draft.page
                 or row.char_start != draft.char_start
                 or row.char_end != draft.char_end
+                or row.token_count != draft.token_count
                 or row.content_hash != draft.content_hash
                 or row.normalized_text != draft.normalized_text
+                or row.parser_rev != draft.parser_rev
             ):
                 raise EmbeddingError("Existing chunk slice does not match deterministic chunks")
         return existing, rows

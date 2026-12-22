@@ -5,11 +5,17 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
+import pytest
 from sqlalchemy import func, select, text
 
 from scout.corpus.text import normalize_text
-from scout.embedding import EmbeddingModel, LocalHashEmbeddingModel
-from scout.indexing import build_chunks, embed_chunks_fenced, resolve_index_config
+from scout.embedding import EmbeddingError, EmbeddingModel, LocalHashEmbeddingModel
+from scout.indexing import (
+    build_chunks,
+    embed_chunks_fenced,
+    ensure_chunk_slice,
+    resolve_index_config,
+)
 from scout.models import (
     Chunk,
     ChunkSlice,
@@ -113,7 +119,6 @@ async def test_s04_activation_expected_revision_aba_and_late_build(
         )
         assert request_b.status_code == 202
         gen_b_id = request_b.json()["generation_id"]
-        # Explicit activation of the same active generation still advances revision.
         reactivate_a = await client.post(
             f"/api/v1/spaces/{space['id']}/sources/{source_id}/index-generations/"
             f"{active_a_id}/activate"
@@ -312,7 +317,6 @@ async def test_s04_generation_retryable_failure_activation_and_refs_kept(
             json={"dimension": 16},
             headers={"Idempotency-Key": "s04-gen-dim16"},
         )
-        # API rejects reindex on archived source; use direct insert instead.
         assert request.status_code == 409
         assert request.json()["code"] == "source_archived"
         async with app.state.sessionmaker() as session, session.begin():
@@ -1523,4 +1527,100 @@ async def test_workspace_key_share_allows_independent_cache_writes(
         assert int((await session.execute(select(func.count(EmbeddingCache.id)))).scalar_one()) == 2
         refs = list((await session.execute(select(EmbeddingCacheRef.job_id))).scalars().all())
         assert len(refs) == 2 and set(refs) == {job_a, job_b}
+    await app.state.engine.dispose()
+
+
+async def test_existing_chunk_slice_rejects_mismatched_metadata(
+    test_url: str,
+    tmp_path,
+) -> None:
+    app = app_for(
+        test_url,
+        OWNER_A,
+        storage_dir=tmp_path / "storage",
+        embedding_dimension=8,
+    )
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S04 slice metadata")
+        source = await import_source(client, space["id"], title="Slice metadata", content=TEXT_A)
+        detail = (await client.get(f"/api/v1/spaces/{space['id']}/sources/{source['id']}")).json()
+        version_id = UUID(detail["current_version_id"])
+        version = detail["current_version"]
+        normalized = detail["current_content"]
+        parser_rev = version["parser_rev"]
+        page_map = version["page_map"]
+    workspace_id = UUID(space["id"])
+    source_id = UUID(source["id"])
+    now = datetime.now(UTC)
+    for index, tamper in enumerate(("heading", "page", "token_count", "parser_rev")):
+        config = resolve_index_config(app.state.settings, {"max_tokens": 250 + index})
+        drafts = build_chunks(normalized, page_map, parser_rev, config)
+        assert len(drafts) == 1
+        draft = drafts[0]
+        async with app.state.sessionmaker() as session, session.begin():
+            slice_id = uuid4()
+            await session.execute(
+                text(
+                    "INSERT INTO chunk_slices (id, workspace_id, source_id, source_version_id, "
+                    "chunker_revision, tokenizer_id, max_tokens, overlap_tokens, normalization, "
+                    "created_at) VALUES (:id, :w, :s, :v, :cr, :tok, :max_tokens, :overlap, "
+                    ":normalization, :now)"
+                ),
+                {
+                    "id": slice_id,
+                    "w": workspace_id,
+                    "s": source_id,
+                    "v": version_id,
+                    "cr": config.chunker_revision,
+                    "tok": config.tokenizer_id,
+                    "max_tokens": config.max_tokens,
+                    "overlap": config.overlap_tokens,
+                    "normalization": config.chunk_normalization,
+                    "now": now,
+                },
+            )
+            await session.execute(
+                text(
+                    "INSERT INTO chunks (id, workspace_id, source_id, source_version_id, "
+                    "chunk_slice_id, position, heading, page, char_start, char_end, token_count, "
+                    "normalized_text, content_hash, parser_rev, created_at) VALUES "
+                    "(gen_random_uuid(), :w, :s, :v, :slice, :position, :heading, :page, "
+                    ":char_start, :char_end, :token_count, :normalized_text, :content_hash, "
+                    ":row_parser_rev, :now)"
+                ),
+                {
+                    "w": workspace_id,
+                    "s": source_id,
+                    "v": version_id,
+                    "slice": slice_id,
+                    "position": draft.position,
+                    "heading": "tampered" if tamper == "heading" else draft.heading,
+                    "page": 7 if tamper == "page" else draft.page,
+                    "char_start": draft.char_start,
+                    "char_end": draft.char_end,
+                    "token_count": (
+                        draft.token_count + 1 if tamper == "token_count" else draft.token_count
+                    ),
+                    "normalized_text": draft.normalized_text,
+                    "content_hash": draft.content_hash,
+                    "row_parser_rev": (
+                        "tampered-v1" if tamper == "parser_rev" else draft.parser_rev
+                    ),
+                    "now": now,
+                },
+            )
+        with pytest.raises(EmbeddingError):
+            async with app.state.sessionmaker() as session, session.begin():
+                await ensure_chunk_slice(
+                    session,
+                    workspace_id=workspace_id,
+                    source_id=source_id,
+                    source_version_id=version_id,
+                    text=normalized,
+                    page_map=page_map,
+                    chunks=drafts,
+                    config=config,
+                    parser_rev=parser_rev,
+                    now=now,
+                )
     await app.state.engine.dispose()
