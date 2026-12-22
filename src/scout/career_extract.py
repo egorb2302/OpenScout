@@ -14,6 +14,7 @@ from scout.skills import SKILL_BY_ID, match_skills
 
 MAX_EXTRACTION_MENTIONS = 500
 MAX_EVIDENCE_QUOTE_CHARS = 1000
+MAX_EXPRESSION_DEPTH = 32
 MAX_ATTRIBUTE_CHARS = 200
 MAX_SKILL_LABEL_CHARS = 100
 MAX_SALARY_AMOUNT = 1_000_000_000_000
@@ -492,6 +493,24 @@ def _extract_level(line: str) -> Level:
     return "unspecified"
 
 
+LEVEL_BOUNDARY_RE = re.compile(
+    r"[;:,.!?\n]|(?<![\w])(?:and|or|but|и|или|но|а)(?![\w])",
+    re.IGNORECASE,
+)
+
+
+def _extract_mention_level(line: str, match_start: int, match_end: int) -> Level:
+    left = 0
+    right = len(line)
+    for boundary in LEVEL_BOUNDARY_RE.finditer(line):
+        if boundary.end() <= match_start:
+            left = max(left, boundary.end())
+        elif boundary.start() >= match_end:
+            right = min(right, boundary.start())
+            break
+    return _extract_level(line[left:right])
+
+
 def _quote_span(
     line_content: str,
     line_start: int,
@@ -628,6 +647,7 @@ def _parse_expression(tokens: list[_Token], atoms: list[_Atom]) -> _Node:
     if not normalized:
         raise ExtractionValidationError("Empty expression")
     position = 0
+    depth = 0
 
     def peek() -> _Token | None:
         return normalized[position] if position < len(normalized) else None
@@ -665,7 +685,7 @@ def _parse_expression(tokens: list[_Token], atoms: list[_Atom]) -> _Node:
         return _Node(kind="AND", children=children)
 
     def parse_primary() -> _Node:
-        nonlocal position
+        nonlocal position, depth
         token = peek()
         if token is None:
             raise ExtractionValidationError("Missing operand")
@@ -675,8 +695,14 @@ def _parse_expression(tokens: list[_Token], atoms: list[_Atom]) -> _Node:
             position += 1
             return _Node(kind="ATOM", atom=atoms[token.atom_index])
         if token.kind == "LPAREN":
+            depth += 1
+            if depth > MAX_EXPRESSION_DEPTH:
+                raise ExtractionValidationError("Expression nesting is too deep")
             position += 1
-            node = parse_or()
+            try:
+                node = parse_or()
+            finally:
+                depth -= 1
             closing = peek()
             if closing is None or closing.kind != "RPAREN":
                 raise ExtractionValidationError("Unclosed parentheses")
@@ -704,9 +730,9 @@ def _build_mentions(line_content: str, line_start: int) -> list[dict[str, Any]]:
     if not atoms:
         return []
     _parse_and_mark_expression(line_content, atoms)
-    level = _extract_level(line_content)
     mentions: list[dict[str, Any]] = []
     for atom in atoms:
+        level = _extract_mention_level(line_content, atom.start, atom.end)
         quote_start, quote_end = _quote_span(line_content, line_start, atom.start, atom.end)
         quote = line_content[quote_start - line_start : quote_end - line_start]
         mentions.append(
@@ -978,6 +1004,7 @@ __all__ = [
     "Language",
     "Level",
     "MAX_EXTRACTION_MENTIONS",
+    "MAX_EXPRESSION_DEPTH",
     "Priority",
     "RequirementMention",
     "SalaryRange",

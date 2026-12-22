@@ -212,6 +212,14 @@ async def test_migration_0008_triggers_downgrade_refusal_and_clean_downgrade(
             execute_test_sql(
                 test_url,
                 main_url,
+                "UPDATE career_report_documents SET "
+                f"representative_revision = representative_revision + 1, role = 'Tampered' "
+                f"WHERE id = '{document_id}'",
+            )
+        with pytest.raises(SQLAlchemyError):
+            execute_test_sql(
+                test_url,
+                main_url,
                 "UPDATE career_report_requirements SET skill_id = 'go' "
                 f"WHERE id = '{requirement_id}'",
             )

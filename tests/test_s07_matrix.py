@@ -285,3 +285,26 @@ async def test_levels_and_priority_strictness(test_url: str, tmp_path) -> None:
         assert _skill(report, "java")["required_count"] == 1
         assert _skill(report, "java")["ambiguous_count"] == 0
     await app.state.engine.dispose()
+
+
+async def test_level_is_extracted_per_operand_in_mixed_line(test_url: str, tmp_path) -> None:
+    app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S07 mixed levels")
+        await _vacancy(
+            client,
+            space["id"],
+            "Mixed levels",
+            (
+                "Mixed Co is hiring a Platform Engineer for services.\n\n"
+                "Work mode: remote. Posted: 2026-11-01.\n\n"
+                "Requirements (required):\n"
+                "- Strong Python and basic SQL.\n"
+            ),
+        )
+        report = await create_report(client, space["id"], "mixed-levels-1")
+        for skill_id, expected_level in (("python", "strong"), ("sql", "basic")):
+            response = await client.get(f"/api/v1/reports/{report['report_id']}/skills/{skill_id}")
+            assert response.status_code == 200
+            assert response.json()["vacancies"][0]["extracted_level"] == expected_level
+    await app.state.engine.dispose()

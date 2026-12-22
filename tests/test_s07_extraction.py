@@ -130,6 +130,21 @@ def test_alternatives_priority_conflict_and_review_required() -> None:
     assert extraction.work_mode == "remote"
 
 
+def test_deep_nested_parentheses_become_review_required_not_recursion_error() -> None:
+    line = "(" * 500 + "Python" + ")" * 500
+    text = (
+        "Deep Co is hiring a Backend Engineer for services.\n\n"
+        "Requirements (required):\n"
+        f"- {line}.\n"
+    )
+    outcome = extract_vacancy(text, title="Deep Engineer — Deep Co", metadata={})
+    mentions = outcome.extraction.requirements
+    assert mentions
+    assert all(item.skill_id == "python" for item in mentions)
+    assert all(item.review_required for item in mentions)
+    assert all(item.evidence.quote for item in mentions)
+
+
 def test_profile_classification_clause_action_and_guards() -> None:
     def cls(sentence: str, kind: str, skill: str = "rag") -> str:
         matches = [item for item in match_skills(sentence) if item.skill_id == skill]

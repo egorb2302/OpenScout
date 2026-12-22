@@ -74,3 +74,39 @@ async def test_profile_course_intent_future_and_shared_verb_not_confirming(
             for item in python["profile_evidence"]
         )
     await app.state.engine.dispose()
+
+
+async def test_profile_merges_positive_and_unclassified_mentions_in_same_quote(
+    test_url: str, tmp_path
+) -> None:
+    app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S07 profile merge")
+        await import_source(
+            client,
+            space["id"],
+            kind="vacancy",
+            title="Merge profile vacancy",
+            content=(
+                "Merge Co is hiring an AI Engineer for search.\n\n"
+                "Work mode: remote. Posted: 2026-11-01.\n\n"
+                "Requirements (required):\n"
+                "- RAG evaluation experience.\n"
+            ),
+            metadata={"language": "en"},
+        )
+        await import_source(
+            client,
+            space["id"],
+            kind="resume",
+            title="Resume merge",
+            content="Summary\nRAG skills; built a RAG pipeline.\n",
+            metadata={"language": "en"},
+        )
+        report = await create_report(client, space["id"], "profile-merge-1")
+        rag = next(item for item in report["skills"] if item["skill_id"] == "rag")
+        assert rag["profile_status"] == "confirmed"
+        assert any(
+            item["classification"] == "resume_experience" for item in rag["profile_evidence"]
+        )
+    await app.state.engine.dispose()

@@ -80,6 +80,14 @@ PROFILE_LEARNING = "learning_only"
 PROFILE_NEGATIVE = "negative"
 PROFILE_INTENTION = "intention"
 PROFILE_UNCLASSIFIED = "unclassified"
+PROFILE_CLASSIFICATION_RANK = {
+    "resume_experience": 5,
+    "project_practice": 5,
+    "learning_only": 4,
+    "negative": 3,
+    "intention": 2,
+    "unclassified": 1,
+}
 
 LEARNING_WORD_RE = re.compile(
     r"(?<![\w])(course|coursework|training|tutorial|lesson|lecture|learning|learned|"
@@ -169,6 +177,13 @@ CONTRAST_RE = re.compile(
 TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9_+#.]+")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+")
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
+CONTACT_URL_RE = re.compile(
+    r"(?:https?://)?(?:t\.me|telegram\.me|wa\.me|wa\.link|api\.whatsapp\.com|"
+    r"vk\.com|instagram\.com|facebook\.com|fb\.com|linkedin\.com/(?:in|pub)|"
+    r"discord\.gg|discord\.com/invite)/[^\s<>()\[\]\"']+",
+    re.IGNORECASE,
+)
+HANDLE_RE = re.compile(r"(?<![\w.])@[A-Za-z0-9_]{2,}(?:\.[A-Za-z0-9_]+)*")
 PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{7,}\d)(?!\d)")
 
 
@@ -523,8 +538,7 @@ async def _build_profile_evidence(
             reranker="none",
             include_query_terms=False,
         )
-        candidates: list[dict[str, Any]] = []
-        seen: set[tuple[UUID, int, int]] = set()
+        candidate_map: dict[tuple[UUID, int, int], dict[str, Any]] = {}
         for passage in result.candidates:
             local_matches = [
                 item for item in match_skills(passage.quote) if item.skill_id == skill_id
@@ -565,9 +579,16 @@ async def _build_profile_evidence(
                     base_end,
                 )
                 dedupe_key = (passage.version_id, quote_start, quote_end)
-                if dedupe_key in seen:
+                existing = candidate_map.get(dedupe_key)
+                if existing is not None:
+                    if (
+                        PROFILE_CLASSIFICATION_RANK[classification]
+                        > PROFILE_CLASSIFICATION_RANK[existing["classification"]]
+                    ):
+                        existing["classification"] = classification
+                        existing["_positive"] = classification in PROFILE_POSITIVE
+                    existing["_rank"] = min(int(existing["_rank"]), passage.rank)
                     continue
-                seen.add(dedupe_key)
                 quote = version_text[quote_start:quote_end]
                 page = _resolve_page(passage.page_map, quote_start)
                 heading = (
@@ -575,30 +596,29 @@ async def _build_profile_evidence(
                     if passage.heading is not None and len(passage.heading) <= MAX_HEADING_CHARS
                     else None
                 )
-                candidates.append(
-                    {
-                        "id": uuid4(),
-                        "report_id": report_id,
-                        "workspace_id": workspace_id,
-                        "skill_id": skill_id,
-                        "skill_label": SKILL_BY_ID[skill_id].label,
-                        "source_id": passage.source_id,
-                        "source_version_id": passage.version_id,
-                        "source_kind": passage.kind,
-                        "classification": classification,
-                        "char_start": quote_start,
-                        "char_end": quote_end,
-                        "quote": quote,
-                        "page": page,
-                        "heading": heading,
-                        "content_hash": version_hash,
-                        "evidence_lost": False,
-                        "evidence_lost_at": None,
-                        "created_at": now,
-                        "_rank": passage.rank,
-                        "_positive": classification in PROFILE_POSITIVE,
-                    }
-                )
+                candidate_map[dedupe_key] = {
+                    "id": uuid4(),
+                    "report_id": report_id,
+                    "workspace_id": workspace_id,
+                    "skill_id": skill_id,
+                    "skill_label": SKILL_BY_ID[skill_id].label,
+                    "source_id": passage.source_id,
+                    "source_version_id": passage.version_id,
+                    "source_kind": passage.kind,
+                    "classification": classification,
+                    "char_start": quote_start,
+                    "char_end": quote_end,
+                    "quote": quote,
+                    "page": page,
+                    "heading": heading,
+                    "content_hash": version_hash,
+                    "evidence_lost": False,
+                    "evidence_lost_at": None,
+                    "created_at": now,
+                    "_rank": passage.rank,
+                    "_positive": classification in PROFILE_POSITIVE,
+                }
+        candidates = list(candidate_map.values())
         candidates.sort(
             key=lambda item: (
                 0 if item["_positive"] else 1,
@@ -650,7 +670,7 @@ async def _profile_version_info(
 
 def _protected_spans(text: str) -> list[tuple[int, int]]:
     spans = [(item.start, item.end) for item in match_skills(text)]
-    for pattern in (EMAIL_RE, URL_RE):
+    for pattern in (EMAIL_RE, CONTACT_URL_RE, URL_RE):
         spans.extend((match.start(), match.end()) for match in pattern.finditer(text))
     return spans
 
@@ -951,7 +971,6 @@ async def _build_report(
             SourceVersion.doc_metadata.label("metadata"),
             SourceVersion.page_map.label("page_map"),
             SourceVersion.content_hash.label("content_hash"),
-            Content.normalized_text.label("normalized_text"),
         )
         .select_from(Source)
         .join(
@@ -960,13 +979,6 @@ async def _build_report(
                 SourceVersion.workspace_id == Source.workspace_id,
                 SourceVersion.source_id == Source.id,
                 SourceVersion.id == Source.current_version_id,
-            ),
-        )
-        .join(
-            Content,
-            and_(
-                Content.workspace_id == SourceVersion.workspace_id,
-                Content.content_hash == SourceVersion.content_hash,
             ),
         )
         .where(*scope_conditions)
@@ -981,10 +993,30 @@ async def _build_report(
             "Scanned vacancy corpus exceeds the report scan limit.",
             retryable=False,
         )
+    hash_values = sorted({str(item.content_hash) for item in raw_rows})
+    text_by_hash: dict[str, str] = {}
+    if hash_values:
+        text_rows = (
+            await session.execute(
+                select(Content.content_hash, Content.normalized_text).where(
+                    Content.workspace_id == workspace.id,
+                    Content.content_hash.in_(hash_values),
+                )
+            )
+        ).all()
+        text_by_hash = {str(row.content_hash): str(row.normalized_text) for row in text_rows}
     rows: list[_SourceRow] = []
     for raw_row in raw_rows:
         metadata: Any = raw_row.metadata
         page_map: Any = raw_row.page_map
+        text_value = text_by_hash.get(str(raw_row.content_hash))
+        if text_value is None:
+            raise ApiError(
+                500,
+                "internal_error",
+                "Stored source content is unavailable.",
+                retryable=True,
+            )
         rows.append(
             _SourceRow(
                 source_id=raw_row.source_id,
@@ -996,7 +1028,7 @@ async def _build_report(
                 metadata=dict(metadata) if isinstance(metadata, dict) else {},
                 page_map=dict(page_map) if isinstance(page_map, dict) else {},
                 content_hash=str(raw_row.content_hash),
-                normalized_text=str(raw_row.normalized_text),
+                normalized_text=text_value,
             )
         )
     grouped_rows: dict[str, list[_SourceRow]] = {}
@@ -2835,7 +2867,9 @@ def redact_contacts(value: str) -> str:
         return match.group(0)
 
     result = EMAIL_RE.sub("[contact omitted]", value)
-    return PHONE_RE.sub(phone_replacement, result)
+    result = CONTACT_URL_RE.sub("[contact omitted]", result)
+    result = PHONE_RE.sub(phone_replacement, result)
+    return HANDLE_RE.sub("[contact omitted]", result)
 
 
 def escape_export_text(value: str) -> str:
