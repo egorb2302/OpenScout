@@ -166,9 +166,11 @@ def truncate_corpus(test_url: str, main_url: str) -> None:
     execute_test_sql(
         test_url,
         main_url,
-        "TRUNCATE TABLE embedding_cache_refs, index_requests, embedding_cache, embeddings, "
-        "version_index_state, index_generations, chunks, chunk_slices, storage_cleanup, "
-        "ingestion_jobs, source_versions, sources, contents, workspaces CASCADE",
+        "TRUNCATE TABLE run_claim_citations, run_claims, run_citations, run_context_passages, "
+        "question_run_calls, question_runs, embedding_cache_refs, index_requests, "
+        "embedding_cache, embeddings, version_index_state, index_generations, chunks, "
+        "chunk_slices, storage_cleanup, ingestion_jobs, source_versions, sources, contents, "
+        "workspaces CASCADE",
     )
 
 
@@ -192,6 +194,19 @@ def make_settings(
     chunk_max_tokens: int | None = None,
     chunk_overlap_tokens: int | None = None,
     embedding_cache_batch_size: int | None = None,
+    question_max_attempts: int | None = None,
+    answer_model_timeout_seconds: float | None = None,
+    question_run_timeout_seconds: int | None = None,
+    rag_context_max_tokens: int | None = None,
+    live_model_base_url: str | None = None,
+    live_model_api_key: str | None = None,
+    live_model_id: str | None = None,
+    live_model_max_input_tokens: int | None = None,
+    live_model_max_output_tokens: int | None = None,
+    live_model_max_cost_usd: float | None = None,
+    live_model_chat_overhead_tokens: int | None = None,
+    live_model_input_cost_per_mtok: float | None = None,
+    live_model_output_cost_per_mtok: float | None = None,
 ) -> Settings:
     kwargs: dict[str, Any] = {
         "mode": mode,
@@ -228,6 +243,24 @@ def make_settings(
         kwargs["chunk_overlap_tokens"] = chunk_overlap_tokens
     if embedding_cache_batch_size is not None:
         kwargs["embedding_cache_batch_size"] = embedding_cache_batch_size
+    extra = {
+        "question_max_attempts": question_max_attempts,
+        "answer_model_timeout_seconds": answer_model_timeout_seconds,
+        "question_run_timeout_seconds": question_run_timeout_seconds,
+        "rag_context_max_tokens": rag_context_max_tokens,
+        "live_model_base_url": live_model_base_url,
+        "live_model_api_key": live_model_api_key,
+        "live_model_id": live_model_id,
+        "live_model_max_input_tokens": live_model_max_input_tokens,
+        "live_model_max_output_tokens": live_model_max_output_tokens,
+        "live_model_max_cost_usd": live_model_max_cost_usd,
+        "live_model_chat_overhead_tokens": live_model_chat_overhead_tokens,
+        "live_model_input_cost_per_mtok": live_model_input_cost_per_mtok,
+        "live_model_output_cost_per_mtok": live_model_output_cost_per_mtok,
+    }
+    for key, value in extra.items():
+        if value is not None:
+            kwargs[key] = value
     return Settings(**kwargs)
 
 

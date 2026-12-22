@@ -21,7 +21,7 @@ from tests.support import (
     run_alembic,
 )
 
-HEAD = "0005_s04_chunks_vectors"
+HEAD = "0006_s05_search_rag"
 S03 = "0004_s03_ingestion_jobs"
 PREVIOUS = "0003_s02_workspaces_versions"
 

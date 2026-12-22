@@ -7,10 +7,12 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
     Integer,
+    PrimaryKeyConstraint,
     Text,
     UniqueConstraint,
     text,
@@ -814,6 +816,414 @@ class IndexRequest(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class QuestionRun(Base):
+    __tablename__ = "question_runs"
+    __table_args__ = (
+        UniqueConstraint(
+            "owner_id",
+            "workspace_id",
+            "operation",
+            "dedup_key",
+            name="uq_question_runs_idempotency",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["workspaces.id", "workspaces.owner_id"],
+            name="fk_question_runs_workspace_owner",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            f"workspace_id <> '{DEMO_WORKSPACE_ID_SQL}'",
+            name="ck_question_runs_personal_only",
+        ),
+        CheckConstraint("operation = 'question'", name="ck_question_runs_operation"),
+        CheckConstraint("length(dedup_key) = 64", name="ck_question_runs_dedup_len"),
+        CheckConstraint("length(request_hash) = 64", name="ck_question_runs_hash_len"),
+        CheckConstraint(
+            "live_config_hash IS NULL OR live_config_hash ~ '^[0-9a-f]{64}$'",
+            name="ck_question_runs_live_config_hash",
+        ),
+        CheckConstraint(
+            "length(question) BETWEEN 1 AND 2000 AND length(btrim(question)) > 0",
+            name="ck_question_runs_question_len",
+        ),
+        CheckConstraint("jsonb_typeof(filters) = 'object'", name="ck_question_runs_filters_obj"),
+        CheckConstraint(
+            "jsonb_typeof(retrieval_config) = 'object'",
+            name="ck_question_runs_retrieval_obj",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(candidate_ids) = 'array'",
+            name="ck_question_runs_candidates_array",
+        ),
+        CheckConstraint("jsonb_typeof(coverage) = 'object'", name="ck_question_runs_coverage_obj"),
+        CheckConstraint(
+            "usage IS NULL OR jsonb_typeof(usage) = 'object'",
+            name="ck_question_runs_usage_obj",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(missing_evidence) = 'array'",
+            name="ck_question_runs_missing_array",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(error_details) = 'array'",
+            name="ck_question_runs_error_details_array",
+        ),
+        CheckConstraint("top_k BETWEEN 1 AND 5", name="ck_question_runs_top_k"),
+        CheckConstraint("provider IN ('reference', 'live')", name="ck_question_runs_provider"),
+        CheckConstraint(
+            "(provider = 'live') = (live_config_hash IS NOT NULL)",
+            name="ck_question_runs_live_config_presence",
+        ),
+        CheckConstraint(
+            "model_id <> '' AND length(model_id) <= 200",
+            name="ck_question_runs_model_id",
+        ),
+        CheckConstraint(
+            "status IN ('queued','retrieving','answering','ready','failed')",
+            name="ck_question_runs_status",
+        ),
+        CheckConstraint(
+            "outcome IS NULL OR outcome IN ('answered','insufficient_evidence')",
+            name="ck_question_runs_outcome",
+        ),
+        CheckConstraint(
+            "(lease_until IS NOT NULL) = (status IN ('retrieving','answering'))",
+            name="ck_question_runs_lease_rule",
+        ),
+        CheckConstraint(
+            "status NOT IN ('retrieving','answering') OR attempt > 0",
+            name="ck_question_runs_active_attempt",
+        ),
+        CheckConstraint("attempt >= 0", name="ck_question_runs_attempt"),
+        CheckConstraint("max_attempts BETWEEN 1 AND 10", name="ck_question_runs_max_attempts"),
+        CheckConstraint("attempt <= max_attempts", name="ck_question_runs_attempt_limit"),
+        CheckConstraint("claim_epoch >= 0", name="ck_question_runs_claim_epoch"),
+        CheckConstraint(
+            "model_call_count BETWEEN 0 AND 2",
+            name="ck_question_runs_model_call_count",
+        ),
+        CheckConstraint(
+            "validation_attempts BETWEEN 0 AND 2",
+            name="ck_question_runs_validation_attempts",
+        ),
+        CheckConstraint(
+            "status NOT IN ('queued','retrieving','answering') OR "
+            "(outcome IS NULL AND completed_at IS NULL AND error_code IS NULL "
+            "AND evidence_lost = false)",
+            name="ck_question_runs_active_state",
+        ),
+        CheckConstraint(
+            "status <> 'ready' OR (outcome IS NOT NULL AND completed_at IS NOT NULL "
+            "AND error_code IS NULL)",
+            name="ck_question_runs_ready_state",
+        ),
+        CheckConstraint(
+            "status <> 'failed' OR (error_code IS NOT NULL AND completed_at IS NOT NULL "
+            "AND outcome IS NULL AND evidence_lost = false)",
+            name="ck_question_runs_failed_state",
+        ),
+        CheckConstraint(
+            "status <> 'queued' OR deadline_at IS NULL",
+            name="ck_question_runs_queued_deadline",
+        ),
+        Index("ix_question_runs_claim", "status", "lease_until", "created_at", "id"),
+        Index("ix_question_runs_deadline", "status", "deadline_at"),
+        Index("ix_question_runs_workspace", "workspace_id", "created_at"),
+        Index("ix_question_runs_owner", "owner_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    operation: Mapped[str] = mapped_column(Text, nullable=False, default="question")
+    dedup_key: Mapped[str] = mapped_column(Text, nullable=False)
+    request_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    filters: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    top_k: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    model_id: Mapped[str] = mapped_column(Text, nullable=False)
+    live_config_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="queued")
+    outcome: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evidence_lost: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    attempt: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    claim_epoch: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_renewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    retrieval_config: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    corpus_revision: Mapped[str | None] = mapped_column(Text, nullable=True)
+    candidate_ids: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    coverage: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    usage: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    missing_evidence: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error_details: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    model_call_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    validation_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class QuestionRunCall(Base):
+    __tablename__ = "question_run_calls"
+    __table_args__ = (
+        UniqueConstraint("run_id", "call_index", name="uq_question_run_calls_index"),
+        UniqueConstraint("run_id", "id", name="uq_question_run_calls_run_id"),
+        CheckConstraint("call_index BETWEEN 1 AND 2", name="ck_question_run_calls_index"),
+        CheckConstraint(
+            "(kind = 'initial' AND call_index = 1) OR (kind = 'repair' AND call_index = 2)",
+            name="ck_question_run_calls_kind",
+        ),
+        CheckConstraint(
+            "status IN ('reserved','completed','failed','cancelled','ambiguous')",
+            name="ck_question_run_calls_status",
+        ),
+        CheckConstraint(
+            "outcome IS NULL OR outcome IN ('ok','invalid_output','model_timeout',"
+            "'model_unavailable','model_rejected','run_timeout','internal_error',"
+            "'model_call_ambiguous','model_cost_unknown',"
+            "'model_cost_limit_exceeded','not_dispatched')",
+            name="ck_question_run_calls_outcome",
+        ),
+        CheckConstraint(
+            "status <> 'reserved' OR (outcome IS NULL AND completed_at IS NULL "
+            "AND error_code IS NULL)",
+            name="ck_question_run_calls_reserved_state",
+        ),
+        CheckConstraint(
+            "status = 'reserved' OR completed_at IS NOT NULL",
+            name="ck_question_run_calls_completed_at",
+        ),
+        CheckConstraint(
+            "status <> 'cancelled' OR (outcome = 'not_dispatched' AND error_code IS NULL "
+            "AND input_tokens IS NULL AND output_tokens IS NULL AND cost_estimate IS NULL "
+            "AND latency_ms IS NULL)",
+            name="ck_question_run_calls_cancelled_state",
+        ),
+        CheckConstraint(
+            "status <> 'completed' OR (outcome IN ('ok','invalid_output',"
+            "'model_cost_unknown','model_cost_limit_exceeded') AND completed_at IS NOT NULL)",
+            name="ck_question_run_calls_completed_state",
+        ),
+        CheckConstraint(
+            "status <> 'failed' OR (outcome IN ('model_timeout','model_unavailable',"
+            "'model_rejected','run_timeout','internal_error') AND error_code IS NOT NULL "
+            "AND error_code = outcome AND completed_at IS NOT NULL)",
+            name="ck_question_run_calls_failed_state",
+        ),
+        CheckConstraint(
+            "status <> 'ambiguous' OR (outcome = 'model_call_ambiguous' "
+            "AND completed_at IS NOT NULL AND input_tokens IS NULL AND output_tokens IS NULL "
+            "AND cost_estimate IS NULL)",
+            name="ck_question_run_calls_ambiguous_state",
+        ),
+        CheckConstraint(
+            "error_code IS NULL OR length(error_code) <= 64",
+            name="ck_question_run_calls_error_code",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(validation_errors) = 'array'",
+            name="ck_question_run_calls_errors_array",
+        ),
+        CheckConstraint(
+            "claim_epoch >= 1",
+            name="ck_question_run_calls_claim_epoch",
+        ),
+        CheckConstraint(
+            "input_tokens IS NULL OR input_tokens >= 0",
+            name="ck_question_run_calls_input_tokens",
+        ),
+        CheckConstraint(
+            "output_tokens IS NULL OR output_tokens >= 0",
+            name="ck_question_run_calls_output_tokens",
+        ),
+        CheckConstraint(
+            "cost_estimate IS NULL OR cost_estimate >= 0",
+            name="ck_question_run_calls_cost",
+        ),
+        CheckConstraint(
+            "reserved_cost_usd IS NULL OR reserved_cost_usd >= 0",
+            name="ck_question_run_calls_reserved_cost",
+        ),
+        CheckConstraint(
+            "latency_ms IS NULL OR latency_ms >= 0",
+            name="ck_question_run_calls_latency",
+        ),
+        Index("ix_question_run_calls_run", "run_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    run_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("question_runs.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    call_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    claim_epoch: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    outcome: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    validation_errors: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cost_estimate: Mapped[float | None] = mapped_column(Float, nullable=True)
+    reserved_cost_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
+    latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RunContextPassage(Base):
+    __tablename__ = "run_context_passages"
+    __table_args__ = (
+        PrimaryKeyConstraint("run_id", "chunk_id", name="pk_run_context_passages"),
+        UniqueConstraint("run_id", "selected_position", name="uq_run_context_passages_position"),
+        CheckConstraint("selected_position >= 0", name="ck_run_context_passages_position"),
+        CheckConstraint("state IN ('proposed','authorized')", name="ck_run_context_passages_state"),
+        Index("ix_run_context_passages_source", "source_id"),
+        Index("ix_run_context_passages_run", "run_id"),
+    )
+
+    run_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("question_runs.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    chunk_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_version_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    generation_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    selected_position: Mapped[int] = mapped_column(Integer, nullable=False)
+    state: Mapped[str] = mapped_column(Text, nullable=False, default="proposed")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class RunClaim(Base):
+    __tablename__ = "run_claims"
+    __table_args__ = (
+        UniqueConstraint("run_id", "position", name="uq_run_claims_position"),
+        UniqueConstraint("run_id", "id", name="uq_run_claims_run_id"),
+        CheckConstraint("position >= 0", name="ck_run_claims_position"),
+        CheckConstraint(
+            "status IN ('cited','not_confirmed','evidence_lost')",
+            name="ck_run_claims_status",
+        ),
+        CheckConstraint(
+            "(status = 'evidence_lost') = evidence_lost",
+            name="ck_run_claims_lost_flag",
+        ),
+        CheckConstraint(
+            "(evidence_lost AND text IS NULL) OR (NOT evidence_lost AND text IS NOT NULL "
+            "AND length(text) BETWEEN 1 AND 1000 AND btrim(text) <> '')",
+            name="ck_run_claims_text",
+        ),
+        Index("ix_run_claims_run", "run_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    run_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("question_runs.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evidence_lost: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class RunCitation(Base):
+    __tablename__ = "run_citations"
+    __table_args__ = (
+        UniqueConstraint(
+            "run_id",
+            "chunk_id",
+            "char_start",
+            "char_end",
+            name="uq_run_citations_span",
+        ),
+        UniqueConstraint("run_id", "id", name="uq_run_citations_run_id"),
+        CheckConstraint("revision >= 1", name="ck_run_citations_revision"),
+        CheckConstraint(
+            "source_kind IN ('vacancy','resume','project','course','note')",
+            name="ck_run_citations_kind",
+        ),
+        CheckConstraint(
+            "evidence_lost OR (quote IS NOT NULL AND length(quote) BETWEEN 1 AND 1000 "
+            "AND char_start IS NOT NULL AND char_start >= 0 AND char_end IS NOT NULL "
+            "AND char_end > char_start AND content_hash IS NOT NULL "
+            "AND content_hash ~ '^[0-9a-f]{64}$' "
+            "AND (heading IS NULL OR length(heading) <= 500) "
+            "AND (page IS NULL OR page >= 1) AND evidence_lost_at IS NULL)",
+            name="ck_run_citations_live_shape",
+        ),
+        CheckConstraint(
+            "NOT evidence_lost OR (quote IS NULL AND char_start IS NULL AND char_end IS NULL "
+            "AND content_hash IS NULL AND page IS NULL AND heading IS NULL "
+            "AND evidence_lost_at IS NOT NULL)",
+            name="ck_run_citations_lost_shape",
+        ),
+        Index("ix_run_citations_run", "run_id"),
+        Index("ix_run_citations_source", "source_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    run_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("question_runs.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    chunk_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_version_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    source_kind: Mapped[str] = mapped_column(Text, nullable=False)
+    quote: Mapped[str | None] = mapped_column(Text, nullable=True)
+    char_start: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    char_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    heading: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evidence_lost: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    evidence_lost_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class RunClaimCitation(Base):
+    __tablename__ = "run_claim_citations"
+    __table_args__ = (
+        PrimaryKeyConstraint("run_id", "claim_id", "citation_id", name="pk_run_claim_citations"),
+        ForeignKeyConstraint(
+            ["run_id", "claim_id"],
+            ["run_claims.run_id", "run_claims.id"],
+            name="fk_run_claim_citations_claim",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["run_id", "citation_id"],
+            ["run_citations.run_id", "run_citations.id"],
+            name="fk_run_claim_citations_citation",
+            ondelete="CASCADE",
+        ),
+        Index("ix_run_claim_citations_citation", "citation_id"),
+    )
+
+    run_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    claim_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    citation_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+
+
 class StorageCleanup(Base):
     __tablename__ = "storage_cleanup"
     __table_args__ = (
@@ -851,6 +1261,12 @@ __all__ = [
     "IndexRequest",
     "IngestionJob",
     "LOCAL_OWNER_ID",
+    "QuestionRun",
+    "QuestionRunCall",
+    "RunCitation",
+    "RunClaim",
+    "RunClaimCitation",
+    "RunContextPassage",
     "Source",
     "SourceVersion",
     "StorageCleanup",

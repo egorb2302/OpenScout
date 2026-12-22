@@ -1,0 +1,14 @@
+INFO:     Started server process [9304]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8089 (Press CTRL+C to quit)
+{"duration_ms": 20.252, "event": "http_request", "method": "GET", "mode": "live", "request_id": "1b9c922a0e1c365f01d4e49b30176188", "route_template": "/api/v1/health/live", "status": 200}
+{"duration_ms": 34.405, "event": "http_request", "method": "GET", "mode": "live", "request_id": "bf5d6d93c43a23159742330299554248", "route_template": "/api/v1/health/ready", "status": 200}
+{"duration_ms": 115.434, "event": "http_request", "method": "GET", "mode": "live", "request_id": "a4cef4a9e7f51167ddf5ce8d9e630a32", "route_template": "/api/v1/meta", "status": 200}
+{"duration_ms": 1.564, "event": "http_request", "method": "POST", "mode": "live", "request_id": "142704b8a68adbe93ef9af5b71e496dd", "route_template": "/api/v1/ask", "status": 503}
+{"duration_ms": 0.743, "event": "http_request", "method": "POST", "mode": "live", "request_id": "a9fd29a136b78237e81aa6dbb5adf1aa", "route_template": "/api/v1/ask", "status": 503}
+{"duration_ms": 1.449, "event": "http_request", "method": "GET", "mode": "live", "request_id": "37c8f976b48ae09beb2e10c25ba17f84", "route_template": "/api/v1/demo/corpus", "status": 409}
+{"duration_ms": 1.262, "event": "http_request", "method": "GET", "mode": "live", "request_id": "ab9c5578b3463fec4c058aa135af4089", "route_template": "/api/v1/demo/corpus/{version_id}", "status": 409}
+{"duration_ms": 1.18, "event": "http_request", "method": "POST", "mode": "live", "request_id": "b53f9b274c46fc63f3bf6429fb4566fd", "route_template": "/api/v1/demo/sources/{source_id}/pull", "status": 409}
+{"duration_ms": 0.482, "event": "http_request", "method": "GET", "mode": "live", "request_id": "bc426b36dbc05b110807cd3250bb8d4b", "route_template": "/api/v1/health/live", "status": 200}
+{"duration_ms": 10.984, "event": "http_request", "method": "GET", "mode": "live", "request_id": "693f027ea36b0f40bab99b3430b68d44", "route_template": "/api/v1/health/ready", "status": 200}

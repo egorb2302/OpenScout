@@ -14,6 +14,7 @@ from scout.api.index_routes import router as index_router
 from scout.api.jobs_routes import router as jobs_router
 from scout.api.middleware import ScoutRequestMiddleware
 from scout.api.routes import router
+from scout.api.search_routes import router as search_router
 from scout.api.spaces_routes import router as spaces_router
 from scout.config import Settings
 from scout.corpus.fixtures import FixtureBundle, load_fixture_bundle
@@ -166,6 +167,7 @@ def create_app(
     application.include_router(spaces_router)
     application.include_router(jobs_router)
     application.include_router(index_router)
+    application.include_router(search_router)
     return application
 
 

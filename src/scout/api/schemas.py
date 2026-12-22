@@ -7,6 +7,8 @@ from pydantic import (
     ConfigDict,
     Field,
     PlainSerializer,
+    StrictInt,
+    StrictStr,
     field_validator,
     model_validator,
 )
@@ -15,9 +17,14 @@ from scout.corpus.fixtures import FixtureCitation, FixtureClaim
 from scout.corpus.generator import DocumentKind
 from scout.corpus.text import normalize_text
 from scout.limits import (
+    DEFAULT_SEARCH_LIMIT,
     MAX_METADATA_BYTES,
     MAX_NORMALIZED_CONTENT_CHARS,
+    MAX_QUESTION_CHARS,
+    MAX_QUESTION_SOURCE_IDS,
+    MAX_QUESTION_TOP_K,
     MAX_RAW_CONTENT_CHARS,
+    MAX_SEARCH_LIMIT,
     MAX_SOURCE_URI_CHARS,
     MAX_TITLE_CHARS,
     MAX_WORKSPACE_TITLE_CHARS,
@@ -431,7 +438,305 @@ class IndexGenerationListOut(BaseModel):
     pagination: PaginationOut
 
 
+class SearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: StrictStr = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
+    source_ids: list[UUID] | None = None
+    kinds: list[DocumentKind] | None = None
+    limit: StrictInt = Field(default=DEFAULT_SEARCH_LIMIT, ge=1, le=MAX_SEARCH_LIMIT)
+
+    @field_validator("query")
+    @classmethod
+    def validate_query(cls, value: str) -> str:
+        ensure_text_clean(value)
+        if not value.strip():
+            raise ValueError("Query must not be blank")
+        return value
+
+    @field_validator("source_ids")
+    @classmethod
+    def validate_source_ids(cls, value: list[UUID] | None) -> list[UUID] | None:
+        if value is None:
+            return None
+        if not 1 <= len(value) <= MAX_QUESTION_SOURCE_IDS:
+            raise ValueError("Invalid source_ids length")
+        if len(set(value)) != len(value):
+            raise ValueError("Duplicate source_ids")
+        return value
+
+    @field_validator("kinds")
+    @classmethod
+    def validate_kinds(cls, value: list[DocumentKind] | None) -> list[DocumentKind] | None:
+        if value is None:
+            return None
+        if not 1 <= len(value) <= 5 or len(set(value)) != len(value):
+            raise ValueError("Invalid kinds")
+        return value
+
+
+class QuestionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: StrictStr = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
+    source_ids: list[UUID] | None = None
+    kinds: list[DocumentKind] | None = None
+    top_k: StrictInt | None = Field(default=None, ge=1, le=MAX_QUESTION_TOP_K)
+
+    @field_validator("question")
+    @classmethod
+    def validate_question(cls, value: str) -> str:
+        ensure_text_clean(value)
+        if not value.strip():
+            raise ValueError("Question must not be blank")
+        return value
+
+    @field_validator("source_ids")
+    @classmethod
+    def validate_source_ids(cls, value: list[UUID] | None) -> list[UUID] | None:
+        if value is None:
+            return None
+        if not 1 <= len(value) <= MAX_QUESTION_SOURCE_IDS:
+            raise ValueError("Invalid source_ids length")
+        if len(set(value)) != len(value):
+            raise ValueError("Duplicate source_ids")
+        return value
+
+    @field_validator("kinds")
+    @classmethod
+    def validate_kinds(cls, value: list[DocumentKind] | None) -> list[DocumentKind] | None:
+        if value is None:
+            return None
+        if not 1 <= len(value) <= 5 or len(set(value)) != len(value):
+            raise ValueError("Invalid kinds")
+        return value
+
+
+class VectorSpaceOut(BaseModel):
+    embedding_model: str
+    dimension: int
+    metric: str
+    normalization: str
+
+
+class SkippedOut(BaseModel):
+    deleted: int = 0
+    archived: int = 0
+    excluded: int = 0
+    no_current_version: int = 0
+    unindexed: int = 0
+    unsupported_model: int = 0
+    incompatible_generation: int = 0
+    oversized_passage: int = 0
+    authorization_dropped: int = 0
+    context_budget: int = 0
+
+
+class CoverageOut(BaseModel):
+    matched_sources: int
+    allowed_sources: int
+    searchable_sources: int
+    candidate_count: int
+    selected_passages: int
+    context_tokens: int
+    skipped: SkippedOut
+    corpus_revision: str
+
+
+class RetrievalConfigOut(BaseModel):
+    mode: str
+    embedding_model: str | None = None
+    dimension: int | None = None
+    metric: str | None = None
+    normalization: str | None = None
+    limit: int | None = None
+    candidate_limit: int | None = None
+    selected_passages: int | None = None
+    context_tokens: int | None = None
+    selected_chunk_ids: list[UUID] | None = None
+    context_max_tokens: int | None = None
+    max_passages: int | None = None
+    top_k: int | None = None
+    prompt_revision: str | None = None
+    schema_revision: str | None = None
+
+
+class SearchCandidateOut(BaseModel):
+    chunk_id: UUID
+    source_id: UUID
+    version_id: UUID
+    generation_id: UUID
+    index_config_id: str
+    kind: str
+    source_title: str
+    revision: int
+    position: int
+    heading: str | None
+    page: int | None
+    char_start: int
+    char_end: int
+    token_count: int
+    quote: str | None
+    quote_omitted: bool
+    content_hash: str
+    score: float
+    rank: int
+
+
+class SearchOut(BaseModel):
+    workspace_id: UUID
+    query: str
+    filters: dict[str, Any]
+    vector_space: VectorSpaceOut | None
+    retrieval_config: RetrievalConfigOut
+    candidates: list[SearchCandidateOut]
+    coverage: CoverageOut
+    corpus_revision: str
+
+
+class UsageOut(BaseModel):
+    provider: str
+    model_id: str
+    prompt_revision: str
+    schema_revision: str
+    latency_ms: float
+    input_tokens: int | None
+    output_tokens: int | None
+    cost_estimate: float | None
+    outcome: str
+
+
+class RunCallOut(BaseModel):
+    call_index: int
+    kind: str
+    status: str
+    outcome: str | None
+    error_code: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+    cost_estimate: float | None
+    reserved_cost_usd: float | None
+    latency_ms: float | None
+    validation_errors: list[str]
+
+
+class ClaimOut(BaseModel):
+    claim_id: UUID
+    position: int
+    text: str | None
+    status: str
+    citation_ids: list[UUID]
+    evidence_lost: bool
+
+
+class CitationOut(BaseModel):
+    citation_id: UUID
+    chunk_id: UUID
+    source_id: UUID
+    version_id: UUID
+    revision: int
+    kind: str
+    quote: str | None
+    char_start: int | None
+    char_end: int | None
+    page: int | None
+    heading: str | None
+    content_hash: str | None
+    evidence_lost: bool
+
+
+class VerificationOut(BaseModel):
+    status: str
+    citations_live: int
+    citations_lost: int
+    semantic_entailment: Literal["not_evaluated"] = "not_evaluated"
+
+
+class QuestionRunOut(BaseModel):
+    run_id: UUID
+    workspace_id: UUID
+    status: str
+    outcome: str | None
+    evidence_lost: bool
+    error_code: str | None
+    reason: str | None
+    retryable: bool
+    attempt: int
+    max_attempts: int
+    provider: str
+    simulated: bool
+    model_id: str
+    question: str
+    filters: dict[str, Any]
+    top_k: int
+    retrieval_config: RetrievalConfigOut
+    corpus_revision: str | None
+    candidate_ids: list[dict[str, Any]]
+    coverage: CoverageOut
+    usage: UsageOut | None
+    claims: list[ClaimOut]
+    citations: list[CitationOut]
+    missing_evidence: list[str]
+    error_details: list[str]
+    model_call_count: int
+    validation_attempts: int
+    calls: list[RunCallOut]
+    verification: VerificationOut
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
+    completed_at: UtcDateTime | None
+
+
+class PassageChunkOut(BaseModel):
+    chunk_id: UUID
+    position: int
+    heading: str | None
+    page: int | None
+    char_start: int
+    char_end: int
+    token_count: int
+    quote: str | None
+    quote_omitted: bool
+    content_hash: str
+
+
+class PassageNeighborsOut(BaseModel):
+    before: PassageChunkOut | None
+    after: PassageChunkOut | None
+
+
+class PassageOut(BaseModel):
+    version_id: UUID
+    source_id: UUID
+    workspace_id: UUID
+    kind: str
+    source_title: str
+    revision: int
+    version_title: str
+    parser_rev: str
+    content_hash: str
+    chunk: PassageChunkOut
+    neighbors: PassageNeighborsOut
+
+
 __all__ = [
+    "SearchRequest",
+    "QuestionRequest",
+    "SearchOut",
+    "SearchCandidateOut",
+    "QuestionRunOut",
+    "PassageOut",
+    "UsageOut",
+    "ClaimOut",
+    "CitationOut",
+    "RunCallOut",
+    "VerificationOut",
+    "CoverageOut",
+    "SkippedOut",
+    "RetrievalConfigOut",
+    "VectorSpaceOut",
+    "PassageChunkOut",
+    "PassageNeighborsOut",
     "AskOut",
     "AskRequest",
     "CorpusCountsOut",

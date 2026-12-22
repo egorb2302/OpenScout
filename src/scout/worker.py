@@ -56,6 +56,7 @@ from scout.parsing import (
     parsed_from_checkpoint,
     parsed_to_checkpoint,
 )
+from scout.rag_worker import process_next_question_run as process_next_question_run_impl
 from scout.storage import Storage, StorageError
 from scout.workspaces_service import (
     _lock_source_in_workspace,
@@ -2078,7 +2079,24 @@ async def process_next_generation(
     )
 
 
-async def run_worker_once(settings: Settings) -> bool:
+async def process_next_question_run(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    *,
+    answer_model_factory: Any = None,
+) -> str | None:
+    return await process_next_question_run_impl(
+        sessionmaker,
+        settings,
+        answer_model_factory=answer_model_factory,
+    )
+
+
+async def run_worker_once(
+    settings: Settings,
+    *,
+    answer_model_factory: Any = None,
+) -> bool:
     storage = Storage(settings.storage_dir)
     engine = build_engine(settings.database_url)
     sessionmaker = build_sessionmaker(engine)
@@ -2091,13 +2109,20 @@ async def run_worker_once(settings: Settings) -> bool:
         )
         job_outcome = await process_next_job(sessionmaker, storage, settings)
         generation_outcome = await process_next_generation(sessionmaker, settings)
+        run_outcome = await process_next_question_run(
+            sessionmaker, settings, answer_model_factory=answer_model_factory
+        )
         await cleanup_due_files(sessionmaker, storage)
-        return job_outcome is not None or generation_outcome is not None
+        return job_outcome is not None or generation_outcome is not None or run_outcome is not None
     finally:
         await engine.dispose()
 
 
-async def run_worker_loop(settings: Settings) -> None:
+async def run_worker_loop(
+    settings: Settings,
+    *,
+    answer_model_factory: Any = None,
+) -> None:
     storage = Storage(settings.storage_dir)
     engine = build_engine(settings.database_url)
     sessionmaker = build_sessionmaker(engine)
@@ -2123,8 +2148,11 @@ async def run_worker_loop(settings: Settings) -> None:
                 last_reconcile = now_ts
             job_outcome = await process_next_job(sessionmaker, storage, settings)
             generation_outcome = await process_next_generation(sessionmaker, settings)
+            run_outcome = await process_next_question_run(
+                sessionmaker, settings, answer_model_factory=answer_model_factory
+            )
             await cleanup_due_files(sessionmaker, storage)
-            if job_outcome is None and generation_outcome is None:
+            if job_outcome is None and generation_outcome is None and run_outcome is None:
                 try:
                     await asyncio.wait_for(
                         stop_event.wait(),

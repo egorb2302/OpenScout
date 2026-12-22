@@ -4,6 +4,7 @@
 - **Learning status:** `pending` → `walkthrough` → `practice` → `understood`. Пока `pending`; последнее слово только за Егором после разбора с Codex и самостоятельной практики. Статус фиксируется в `docs/progress.md`.
 - **Reviews:** `reviews/S04/` — design-review/recheck логи и отчёты, implementation-review/recheck отчёты; финальный marker `codex-review.mjs` — `.local/opencode/review-<sha12>.md`. История также в `docs/progress.md` (S04 journal).
 - **Основной учебный файл:** `learning/S04/index.md`.
+- **S04 после S05:** S05 добавляет поиск/RAG поверх активных поколений S04 (миграция `0006_s05_search_rag`), не меняя контракт нарезки/эмбеддингов/поколений; см. `learning/S05/index.md`.
 - **Артефакты проверки:** `reviews/S04/evidence/` (`pytest.txt`, `pytest.xml`, `quality-gates.txt`, `summary.json`, `s04-vectors.json`, `container-acceptance.json` и логи/JSON локального прогона).
 
 ## 1. Что проверялось в S04
