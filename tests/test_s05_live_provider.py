@@ -11,6 +11,7 @@ from scout.api.main import create_app
 from scout.rag import (
     RAG_SYSTEM_PROMPT,
     build_messages,
+    compute_live_config_hash,
     measure_provider_request,
 )
 from scout.search import Passage
@@ -451,6 +452,116 @@ async def test_live_malformed_usage_splits_by_cost_ceiling(test_url: str, tmp_pa
     await app.state.engine.dispose()
 
 
+async def test_live_budget_policy_config_binding_and_usage_overflow(
+    test_url: str, tmp_path
+) -> None:
+    with StubServer([{"status": 200, "body": chat_response("{}")}]) as stub:
+        ceiling_kwargs = live_settings(
+            test_url,
+            stub.base_url,
+            live_model_input_cost_per_mtok=1.0,
+            live_model_output_cost_per_mtok=2.0,
+            live_model_max_cost_usd=1.0,
+            live_model_chat_overhead_tokens=64,
+        )
+        app = s05_app(test_url, OWNER_A, storage_dir=tmp_path / "ceiling2", **ceiling_kwargs)
+        async with asgi_client(app) as client:
+            space = await create_workspace(client, "S05 budget binding 2")
+            await indexed_source(
+                client, space["id"], kind="vacancy", title="Vacancy", content=VACANCY
+            )
+            created = await ask_question(
+                client, space["id"], "Where is commercial RAG evaluation required?", "bind-budget2"
+            )
+            assert created.status_code == 202
+            run_id = created.json()["run_id"]
+            moved = make_settings(
+                test_url,
+                owner_id=OWNER_A,
+                mode="live",
+                storage_dir=tmp_path / "worker2",
+                live_model_base_url=stub.base_url,
+                live_model_api_key="local-stub-key",
+                live_model_id="stub-model-1",
+            )
+            from scout.worker import process_next_question_run
+
+            outcome = await process_next_question_run(app.state.sessionmaker, moved)
+            assert outcome == "failed"
+            run = (await client.get(f"/api/v1/runs/{run_id}")).json()
+            assert run["error_code"] == "model_config_changed"
+            assert run["calls"] == []
+            assert len(stub.records) == 0
+        await app.state.engine.dispose()
+
+    huge_usage = {
+        "status": 200,
+        "body": chat_response("{}", prompt_tokens=2_147_483_648, completion_tokens=5),
+    }
+    with StubServer([huge_usage]) as stub:
+        app = s05_app(
+            test_url,
+            OWNER_A,
+            storage_dir=tmp_path / "overflow",
+            **live_settings(test_url, stub.base_url),
+        )
+        async with asgi_client(app) as client:
+            space = await create_workspace(client, "S05 usage overflow")
+            await indexed_source(
+                client, space["id"], kind="vacancy", title="Vacancy", content=VACANCY
+            )
+            candidate = await _candidate(client, space["id"])
+            huge_usage["body"] = chat_response(
+                json.dumps(draft_for(candidate)),
+                prompt_tokens=2_147_483_648,
+                completion_tokens=5,
+            )
+            created = await ask_question(
+                client, space["id"], "Where is commercial RAG evaluation required?", "overflow-q1"
+            )
+            assert created.status_code == 202
+            assert await run_run_steps(app) == ["failed"]
+            run = (await client.get(f"/api/v1/runs/{created.json()['run_id']}")).json()
+            assert run["error_code"] == "model_rejected"
+            assert run["calls"][0]["status"] == "failed"
+            assert run["calls"][0]["outcome"] == "model_rejected"
+            assert run["claims"] == []
+        await app.state.engine.dispose()
+
+    with StubServer([huge_usage]) as stub:
+        ceiling_kwargs = live_settings(
+            test_url,
+            stub.base_url,
+            live_model_input_cost_per_mtok=1.0,
+            live_model_output_cost_per_mtok=2.0,
+            live_model_max_cost_usd=1.0,
+            live_model_chat_overhead_tokens=64,
+        )
+        app = s05_app(test_url, OWNER_A, storage_dir=tmp_path / "overflow2", **ceiling_kwargs)
+        async with asgi_client(app) as client:
+            space = await create_workspace(client, "S05 usage overflow ceiling")
+            await indexed_source(
+                client, space["id"], kind="vacancy", title="Vacancy", content=VACANCY
+            )
+            candidate = await _candidate(client, space["id"])
+            huge_usage["body"] = chat_response(
+                json.dumps(draft_for(candidate)),
+                prompt_tokens=2_147_483_648,
+                completion_tokens=5,
+            )
+            created = await ask_question(
+                client, space["id"], "Where is commercial RAG evaluation required?", "overflow-q2"
+            )
+            assert created.status_code == 202
+            assert await run_run_steps(app) == ["failed"]
+            run = (await client.get(f"/api/v1/runs/{created.json()['run_id']}")).json()
+            assert run["error_code"] == "model_cost_unknown"
+            assert run["calls"][0]["status"] == "completed"
+            assert run["calls"][0]["outcome"] == "model_cost_unknown"
+            assert run["claims"] == []
+        await app.state.engine.dispose()
+
+
 async def test_live_config_binding_mode_switch_and_repair_ceiling_boundary(
     test_url: str, tmp_path
 ) -> None:
@@ -619,3 +730,29 @@ async def test_live_config_binding_mode_switch_and_repair_ceiling_boundary(
             assert len(run["calls"]) == 1
             assert len(stub.records) == 1
         await app.state.engine.dispose()
+
+
+async def test_live_config_hash_binds_budget_policy(test_url: str) -> None:
+    base_kwargs = live_settings(
+        test_url,
+        "https://example.invalid/v1",
+        live_model_max_cost_usd=1.0,
+        live_model_input_cost_per_mtok=1.0,
+        live_model_output_cost_per_mtok=2.0,
+        live_model_chat_overhead_tokens=64,
+    )
+    base = compute_live_config_hash(make_settings(test_url, owner_id=OWNER_A, **base_kwargs))
+    overrides = [
+        ("live_model_max_cost_usd", 2.0),
+        ("live_model_input_cost_per_mtok", 1.5),
+        ("live_model_output_cost_per_mtok", 2.5),
+        ("live_model_chat_overhead_tokens", 128),
+        ("live_model_max_input_tokens", 24001),
+        ("live_model_max_output_tokens", 1001),
+        ("rag_context_max_tokens", 1801),
+    ]
+    for field, value in overrides:
+        changed = compute_live_config_hash(
+            make_settings(test_url, owner_id=OWNER_A, **{**base_kwargs, field: value})
+        )
+        assert changed != base, field

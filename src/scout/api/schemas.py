@@ -17,6 +17,7 @@ from scout.corpus.fixtures import FixtureCitation, FixtureClaim
 from scout.corpus.generator import DocumentKind
 from scout.corpus.text import normalize_text
 from scout.limits import (
+    DEFAULT_QUESTION_TOP_K,
     DEFAULT_SEARCH_LIMIT,
     MAX_METADATA_BYTES,
     MAX_NORMALIZED_CONTENT_CHARS,
@@ -481,7 +482,7 @@ class QuestionRequest(BaseModel):
     question: StrictStr = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
     source_ids: list[UUID] | None = None
     kinds: list[DocumentKind] | None = None
-    top_k: StrictInt | None = Field(default=None, ge=1, le=MAX_QUESTION_TOP_K)
+    top_k: StrictInt = Field(default=DEFAULT_QUESTION_TOP_K, ge=1, le=MAX_QUESTION_TOP_K)
 
     @field_validator("question")
     @classmethod

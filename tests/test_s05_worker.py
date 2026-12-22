@@ -1,7 +1,9 @@
 import asyncio
 import json
 import logging
+import time
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -1026,6 +1028,64 @@ async def test_abstained_run_evidence_loss_priority_and_shared_text(
             f"/passages/{lost['citations'][0]['chunk_id']}"
         )
         assert passage.status_code == 404
+    await app.state.engine.dispose()
+
+
+async def test_completion_lock_wait_is_bounded_by_deadline_and_saves_no_answer(
+    test_url: str, tmp_path
+) -> None:
+    with _StubLive() as stub:
+        kwargs = live_settings(
+            test_url,
+            stub.base_url,
+            job_lease_seconds=10,
+            answer_model_timeout_seconds=10,
+            question_run_timeout_seconds=1,
+        )
+        app = s05_app(test_url, OWNER_A, storage_dir=tmp_path / "storage", **kwargs)
+        async with asgi_client(app) as client:
+            space = await create_workspace(client, "S05 locked completion")
+            await indexed_source(client, space["id"], kind="vacancy", title="A", content=CONTENT_A)
+            candidate = (await _candidate(client, space["id"]))[0]
+            hold: dict[str, Any] = {}
+
+            async def lock_workspace(call_number, request):
+                session = app.state.sessionmaker()
+                await session.__aenter__()
+                tx = await session.begin()
+                await session.execute(
+                    text("SELECT id FROM workspaces WHERE id = :id FOR UPDATE"),
+                    {"id": UUID(space["id"])},
+                )
+                hold["session"] = session
+                hold["tx"] = tx
+
+            model = FakeAnswerModel(
+                [provider_result(_draft_for(candidate))],
+                before_return=lock_workspace,
+            )
+            created = await ask_question(
+                client, space["id"], "Where is commercial RAG evaluation required?", "locked-save"
+            )
+            assert created.status_code == 202
+            run_id = UUID(created.json()["run_id"])
+            started = time.perf_counter()
+            outcomes = await asyncio.wait_for(
+                run_run_steps(app, answer_model_factory=fake_factory(model)),
+                timeout=5.0,
+            )
+            elapsed = time.perf_counter() - started
+            assert elapsed < 3.5, elapsed
+            assert outcomes == ["stale"]
+            assert "session" in hold
+            await hold["tx"].rollback()
+            await hold["session"].__aexit__(None, None, None)
+            await expire_due_question_runs(app.state.sessionmaker, app.state.settings)
+            run = (await client.get(f"/api/v1/runs/{run_id}")).json()
+            assert run["status"] == "failed"
+            assert run["error_code"] == "model_call_ambiguous"
+            assert run["claims"] == [] and run["citations"] == []
+            assert len(model.requests) == 1
     await app.state.engine.dispose()
 
 

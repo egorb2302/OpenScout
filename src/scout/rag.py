@@ -30,6 +30,7 @@ from scout.limits import (
     MAX_PASSAGE_CHARS,
     MAX_PROVIDER_REQUEST_BYTES,
     MAX_QUOTE_CHARS,
+    MAX_TOKEN_COUNTER_VALUE,
     RAG_CONTEXT_MAX_CHARS,
     ensure_text_clean,
 )
@@ -242,11 +243,26 @@ def sha256_hex(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+def _policy_value(value: Any) -> str:
+    return "none" if value is None else repr(value)
+
+
 def compute_live_config_hash(settings: Settings) -> str:
     key = settings.live_api_key_text() or ""
     base_url = settings.live_model_base_url or ""
     model_id = settings.live_model_id or ""
-    return sha256_hex(f"live|{base_url}|{model_id}|{sha256_hex(key)}")
+    policy = "|".join(
+        [
+            _policy_value(settings.live_model_max_input_tokens),
+            _policy_value(settings.live_model_max_output_tokens),
+            _policy_value(settings.live_model_max_cost_usd),
+            _policy_value(settings.live_model_chat_overhead_tokens),
+            _policy_value(settings.live_model_input_cost_per_mtok),
+            _policy_value(settings.live_model_output_cost_per_mtok),
+            _policy_value(settings.rag_context_max_tokens),
+        ]
+    )
+    return sha256_hex(f"live|{base_url}|{model_id}|{sha256_hex(key)}|{policy}")
 
 
 def compute_question_dedup_key(owner_id: UUID, workspace_id: UUID, client_key: str) -> str:
@@ -611,8 +627,8 @@ class ReferenceAnswerModel:
         return ProviderResult(
             content=content,
             usage_state="valid",
-            input_tokens=count_text_tokens(input_text),
-            output_tokens=count_text_tokens(content),
+            input_tokens=min(count_text_tokens(input_text), MAX_TOKEN_COUNTER_VALUE),
+            output_tokens=min(count_text_tokens(content), MAX_TOKEN_COUNTER_VALUE),
             latency_ms=elapsed,
         )
 
@@ -709,8 +725,10 @@ class LiveChatCompletionsModel:
             else:
                 raw_input = usage.get("prompt_tokens")
                 raw_output = usage.get("completion_tokens")
-                input_valid = type(raw_input) is int and raw_input >= 0
-                output_valid = type(raw_output) is int and raw_output >= 0
+                input_valid = type(raw_input) is int and 0 <= raw_input <= MAX_TOKEN_COUNTER_VALUE
+                output_valid = (
+                    type(raw_output) is int and 0 <= raw_output <= MAX_TOKEN_COUNTER_VALUE
+                )
                 if input_valid:
                     input_tokens = raw_input
                 if output_valid:
@@ -1372,7 +1390,19 @@ async def create_question_run(
         await validate_filter_sources(session, workspace_id, owner_id, source_ids)
         raw_kinds = provided_fields.get("kinds")
         kinds = tuple(raw_kinds) if isinstance(raw_kinds, list) and raw_kinds else None
-        top_k = provided_fields.get("top_k", DEFAULT_QUESTION_TOP_K)
+        top_k_value = provided_fields.get("top_k", DEFAULT_QUESTION_TOP_K)
+        if (
+            isinstance(top_k_value, bool)
+            or not isinstance(top_k_value, int)
+            or not 1 <= top_k_value <= MAX_ANSWER_PASSAGES
+        ):
+            raise ApiError(
+                422,
+                "validation_error",
+                "Request validation failed",
+                retryable=False,
+            )
+        top_k = top_k_value
         if settings.mode == "demo":
             provider = REFERENCE_PROVIDER
             model_id = REFERENCE_MODEL_ID

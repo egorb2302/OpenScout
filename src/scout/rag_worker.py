@@ -34,6 +34,7 @@ from scout.rag import (
     AnswerRequest,
     BudgetError,
     ModelCallError,
+    ProviderResult,
     ValidatedCitation,
     ValidatedDraft,
     build_messages,
@@ -88,6 +89,16 @@ def _remaining_seconds(deadline_at: datetime) -> float:
 
 def _timeout_arg(seconds: float) -> float:
     return max(0.001, seconds)
+
+
+_CONTROL_WRITE_TIMEOUT_SECONDS = 1.0
+
+
+def _control_timeout(claimed: ClaimedRun) -> float:
+    remaining = _remaining_seconds(claimed.deadline_at)
+    if remaining <= 0:
+        return _CONTROL_WRITE_TIMEOUT_SECONDS
+    return max(0.1, min(remaining, _CONTROL_WRITE_TIMEOUT_SECONDS))
 
 
 def _filters_for_run(
@@ -197,7 +208,6 @@ async def expire_due_question_runs(
     failed = 0
     while True:
         async with sessionmaker() as session, session.begin():
-            now = await _now(session)
             rows = list(
                 (
                     await session.execute(
@@ -220,6 +230,7 @@ async def expire_due_question_runs(
             )
             if not rows:
                 return failed
+            now = await _now(session)
             progressed = 0
             for run in rows:
                 outcome = await _expire_run(session, run, now, settings)
@@ -236,7 +247,6 @@ async def claim_next_question_run(
 ) -> ClaimedRun | None:
     while True:
         async with sessionmaker() as session, session.begin():
-            now = await _now(session)
             rows = list(
                 (
                     await session.execute(
@@ -264,6 +274,7 @@ async def claim_next_question_run(
             )
             if not rows:
                 return None
+            now = await _now(session)
             progressed = False
             for run in rows:
                 if run.status in ACTIVE_RUN_STATUSES:
@@ -318,7 +329,6 @@ async def _heartbeat_run_loop(
             pass
         try:
             async with sessionmaker() as session, session.begin():
-                now = await _now(session)
                 run = (
                     await session.execute(
                         select(QuestionRun)
@@ -327,6 +337,7 @@ async def _heartbeat_run_loop(
                         .execution_options(populate_existing=True)
                     )
                 ).scalar_one_or_none()
+                now = await _now(session)
                 if (
                     run is None
                     or int(run.claim_epoch) != claim_epoch
@@ -355,7 +366,6 @@ async def _fail_run_fenced(
 ) -> bool:
     async def operation() -> bool:
         async with sessionmaker() as session, session.begin():
-            now = await _now(session)
             run = (
                 await session.execute(
                     select(QuestionRun)
@@ -364,6 +374,7 @@ async def _fail_run_fenced(
                     .execution_options(populate_existing=True)
                 )
             ).scalar_one_or_none()
+            now = await _now(session)
             if (
                 run is None
                 or int(run.claim_epoch) != claimed.claim_epoch
@@ -456,7 +467,6 @@ async def _lock_completion_context(
             .scalars()
             .all()
         )
-    now = await _now(session)
     run = (
         await session.execute(
             select(QuestionRun)
@@ -465,6 +475,7 @@ async def _lock_completion_context(
             .execution_options(populate_existing=True)
         )
     ).scalar_one_or_none()
+    now = await _now(session)
     if (
         run is None
         or int(run.claim_epoch) != claimed.claim_epoch
@@ -550,39 +561,46 @@ async def _complete_failed_call(
     code: str,
     latency_ms: float,
 ) -> str:
-    async with sessionmaker() as session, session.begin():
-        context = await _lock_completion_context(session, claimed)
-        if context is None:
-            return "stale"
-        run, _, now, _ = context
-        calls = await _calls_for_run(session, run.id)
-        active_call = next((call for call in calls if call.status == "reserved"), None)
-        if active_call is None:
-            return "stale"
-        active_call.status = "failed"
-        active_call.outcome = code
-        active_call.error_code = code
-        active_call.latency_ms = max(0.0, latency_ms)
-        active_call.completed_at = now
-        run.status = "failed"
-        run.error_code = code
-        run.error_details = []
-        run.outcome = None
-        run.evidence_lost = False
-        run.completed_at = now
-        run.lease_until = None
-        run.lease_renewed_at = None
-        run.updated_at = now
-        run.model_call_count = len(calls)
-        run.validation_attempts = validation_attempts_from_calls(calls)
-        run.usage = build_usage_from_calls(
-            provider=run.provider,
-            model_id=run.model_id,
-            calls=calls,
-            settings=settings,
-            outcome=code,
-        )
-        return "failed"
+    async def operation() -> str:
+        async with sessionmaker() as session, session.begin():
+            context = await _lock_completion_context(session, claimed)
+            if context is None:
+                return "stale"
+            run, _, now, _ = context
+            calls = await _calls_for_run(session, run.id)
+            active_call = next((call for call in calls if call.status == "reserved"), None)
+            if active_call is None:
+                return "stale"
+            active_call.status = "failed"
+            active_call.outcome = code
+            active_call.error_code = code
+            active_call.latency_ms = max(0.0, latency_ms)
+            active_call.completed_at = now
+            run.status = "failed"
+            run.error_code = code
+            run.error_details = []
+            run.outcome = None
+            run.evidence_lost = False
+            run.completed_at = now
+            run.lease_until = None
+            run.lease_renewed_at = None
+            run.updated_at = now
+            run.model_call_count = len(calls)
+            run.validation_attempts = validation_attempts_from_calls(calls)
+            run.usage = build_usage_from_calls(
+                provider=run.provider,
+                model_id=run.model_id,
+                calls=calls,
+                settings=settings,
+                outcome=code,
+            )
+            return "failed"
+
+    try:
+        async with asyncio.timeout(_control_timeout(claimed)):
+            return await operation()
+    except TimeoutError:
+        return "stale"
 
 
 def _citation_row_payload(citation: ValidatedCitation) -> dict[str, Any]:
@@ -813,6 +831,40 @@ async def _dispatch_and_complete(
         )
         return outcome, []
     draft, validation_errors = validate_answer_draft(result.content, tuple(selected_passages))
+    remaining = _remaining_seconds(claimed.deadline_at)
+    if remaining <= 0:
+        outcome = await _complete_failed_call(
+            sessionmaker, settings, claimed, "run_timeout", result.latency_ms
+        )
+        return outcome, []
+    try:
+        async with asyncio.timeout(_timeout_arg(remaining)):
+            return await _complete_dispatch(
+                sessionmaker,
+                settings,
+                claimed,
+                call_index,
+                tuple(selected_passages),
+                first_errors,
+                result,
+                draft,
+                validation_errors,
+            )
+    except TimeoutError:
+        return "stale", []
+
+
+async def _complete_dispatch(
+    sessionmaker: Any,
+    settings: Settings,
+    claimed: ClaimedRun,
+    call_index: int,
+    selected_passages: tuple[Passage, ...],
+    first_errors: list[str],
+    result: ProviderResult,
+    draft: ValidatedDraft | None,
+    validation_errors: list[str],
+) -> tuple[str, list[str]]:
     async with sessionmaker() as session, session.begin():
         context = await _lock_completion_context(session, claimed)
         if context is None:
@@ -826,6 +878,32 @@ async def _dispatch_and_complete(
         )
         if active_call is None:
             return "stale", []
+        now = await _now(session)
+        if run.deadline_at is None or run.deadline_at <= now:
+            active_call.status = "failed"
+            active_call.outcome = "run_timeout"
+            active_call.error_code = "run_timeout"
+            active_call.latency_ms = max(0.0, result.latency_ms)
+            active_call.completed_at = now
+            run.status = "failed"
+            run.error_code = "run_timeout"
+            run.error_details = list(first_errors)
+            run.outcome = None
+            run.evidence_lost = False
+            run.completed_at = now
+            run.lease_until = None
+            run.lease_renewed_at = None
+            run.updated_at = now
+            run.model_call_count = len(calls)
+            run.validation_attempts = validation_attempts_from_calls(calls)
+            run.usage = build_usage_from_calls(
+                provider=run.provider,
+                model_id=run.model_id,
+                calls=calls,
+                settings=settings,
+                outcome="run_timeout",
+            )
+            return "failed", []
         ceiling = settings.live_model_max_cost_usd if run.provider == LIVE_PROVIDER else None
         usage_state = result.usage_state
         if run.provider == LIVE_PROVIDER and ceiling is not None:
@@ -1043,6 +1121,27 @@ async def _dispatch_and_complete(
                         outcome="context_changed",
                     )
                     return "failed", []
+            now = await _now(session)
+            if run.deadline_at is None or run.deadline_at <= now:
+                run.status = "failed"
+                run.error_code = "run_timeout"
+                run.error_details = list(validation_errors)
+                run.outcome = None
+                run.evidence_lost = False
+                run.completed_at = now
+                run.lease_until = None
+                run.lease_renewed_at = None
+                run.updated_at = now
+                run.model_call_count = len(calls)
+                run.validation_attempts = validation_attempts_from_calls(calls)
+                run.usage = build_usage_from_calls(
+                    provider=run.provider,
+                    model_id=run.model_id,
+                    calls=calls,
+                    settings=settings,
+                    outcome="run_timeout",
+                )
+                return "failed", []
             repair_messages = build_messages(
                 claimed.question, tuple(selected_passages), tuple(validation_errors)
             )
@@ -1128,6 +1227,32 @@ async def _dispatch_and_complete(
             run.updated_at = now
             run.model_call_count = len(calls) + 1
             return "repair_reserved", list(validation_errors)
+        now = await _now(session)
+        if run.deadline_at is None or run.deadline_at <= now:
+            active_call.status = "failed"
+            active_call.outcome = "run_timeout"
+            active_call.error_code = "run_timeout"
+            active_call.latency_ms = max(0.0, result.latency_ms)
+            active_call.completed_at = now
+            run.status = "failed"
+            run.error_code = "run_timeout"
+            run.error_details = list(first_errors)
+            run.outcome = None
+            run.evidence_lost = False
+            run.completed_at = now
+            run.lease_until = None
+            run.lease_renewed_at = None
+            run.updated_at = now
+            run.model_call_count = len(calls)
+            run.validation_attempts = validation_attempts_from_calls(calls)
+            run.usage = build_usage_from_calls(
+                provider=run.provider,
+                model_id=run.model_id,
+                calls=calls,
+                settings=settings,
+                outcome="run_timeout",
+            )
+            return "failed", []
         active_call.status = "completed"
         active_call.outcome = "ok"
         active_call.error_code = None
@@ -1164,6 +1289,54 @@ async def _dispatch_and_complete(
             calls=calls,
         )
         return outcome, []
+
+
+async def _complete_without_evidence(
+    sessionmaker: Any,
+    settings: Settings,
+    claimed: ClaimedRun,
+) -> str:
+    async with sessionmaker() as session, session.begin():
+        context = await _lock_completion_context(session, claimed)
+        if context is None:
+            return "stale"
+        run, _, _, _ = context
+        now = await _now(session)
+        if run.deadline_at is None or run.deadline_at <= now:
+            await _fail_expired_run(session, run, "run_timeout", now, settings)
+            return "failed"
+        zero_cost = (
+            0.0
+            if run.provider == REFERENCE_PROVIDER
+            else (
+                None
+                if (
+                    settings.live_model_input_cost_per_mtok is None
+                    or settings.live_model_output_cost_per_mtok is None
+                )
+                else 0.0
+            )
+        )
+        run.status = "ready"
+        run.outcome = "insufficient_evidence"
+        run.missing_evidence = [NO_EVIDENCE_MESSAGE]
+        run.evidence_lost = False
+        run.completed_at = now
+        run.lease_until = None
+        run.lease_renewed_at = None
+        run.updated_at = now
+        run.model_call_count = 0
+        run.validation_attempts = 0
+        run.usage = usage_dict(
+            provider=run.provider,
+            model_id=run.model_id,
+            latency_ms=0.0,
+            input_tokens=0,
+            output_tokens=0,
+            cost_estimate=zero_cost,
+            outcome="skipped_no_evidence",
+        )
+        return "ready"
 
 
 async def _timeout_call(
@@ -1291,7 +1464,6 @@ async def process_claimed_question_run(
             for passage in search_result.candidates
         ]
         async with sessionmaker() as session, session.begin():
-            now = await _now(session)
             run = (
                 await session.execute(
                     select(QuestionRun)
@@ -1300,6 +1472,7 @@ async def process_claimed_question_run(
                     .execution_options(populate_existing=True)
                 )
             ).scalar_one_or_none()
+            now = await _now(session)
             if (
                 run is None
                 or int(run.claim_epoch) != claimed.claim_epoch
@@ -1333,64 +1506,60 @@ async def process_claimed_question_run(
         if lost_event.is_set():
             return "stale"
         if not selected_passages:
-            async with sessionmaker() as session, session.begin():
-                context = await _lock_completion_context(session, claimed)
-                if context is None:
-                    return "stale"
-                run, _, now, _ = context
-                zero_cost = (
-                    0.0
-                    if run.provider == REFERENCE_PROVIDER
-                    else (
-                        None
-                        if (
-                            settings.live_model_input_cost_per_mtok is None
-                            or settings.live_model_output_cost_per_mtok is None
-                        )
-                        else 0.0
+            remaining_no_evidence = _remaining_seconds(claimed.deadline_at)
+            if remaining_no_evidence <= 0:
+                return (
+                    "failed"
+                    if await _fail_run_fenced(
+                        sessionmaker, settings, claimed, "run_timeout", timeout_seconds=1.0
                     )
+                    else "stale"
                 )
-                run.status = "ready"
-                run.outcome = "insufficient_evidence"
-                run.missing_evidence = [NO_EVIDENCE_MESSAGE]
-                run.evidence_lost = False
-                run.completed_at = now
-                run.lease_until = None
-                run.lease_renewed_at = None
-                run.updated_at = now
-                run.model_call_count = 0
-                run.validation_attempts = 0
-                run.usage = usage_dict(
-                    provider=run.provider,
-                    model_id=run.model_id,
-                    latency_ms=0.0,
-                    input_tokens=0,
-                    output_tokens=0,
-                    cost_estimate=zero_cost,
-                    outcome="skipped_no_evidence",
-                )
-                return "ready"
+            try:
+                async with asyncio.timeout(_timeout_arg(remaining_no_evidence)):
+                    return await _complete_without_evidence(sessionmaker, settings, claimed)
+            except TimeoutError:
+                return "stale"
         factory = answer_model_factory or default_answer_model_factory
         provider = factory(settings, claimed.provider, claimed.model_id)
         current_passages = list(selected_passages)
-        reservation = await _reserve_call(
-            sessionmaker,
-            settings,
-            claimed,
-            1,
-            current_passages,
-            coverage,
-            retrieval_config,
-            candidate_ids,
-            (),
-            [],
-        )
+        remaining_reserve = _remaining_seconds(claimed.deadline_at)
+        if remaining_reserve <= 0:
+            return (
+                "failed"
+                if await _fail_run_fenced(
+                    sessionmaker, settings, claimed, "run_timeout", timeout_seconds=1.0
+                )
+                else "stale"
+            )
+        try:
+            async with asyncio.timeout(_timeout_arg(remaining_reserve)):
+                reservation = await _reserve_call(
+                    sessionmaker,
+                    settings,
+                    claimed,
+                    1,
+                    current_passages,
+                    coverage,
+                    retrieval_config,
+                    candidate_ids,
+                    (),
+                    [],
+                )
+        except TimeoutError:
+            return "stale"
         status = str(reservation["status"])
         if status != "reserved":
             return status
         current_passages = reservation["passages"]
         if lost_event.is_set() or _remaining_seconds(claimed.deadline_at) <= 0:
-            await _cancel_or_leave_reservation(sessionmaker, settings, claimed, 1, "run_timeout")
+            try:
+                await asyncio.wait_for(
+                    _cancel_or_leave_reservation(sessionmaker, settings, claimed, 1, "run_timeout"),
+                    timeout=_CONTROL_WRITE_TIMEOUT_SECONDS,
+                )
+            except TimeoutError:
+                return "stale"
             return "stale" if lost_event.is_set() else "failed"
         provider_outcome, errors = await _dispatch_and_complete(
             sessionmaker,
@@ -1405,9 +1574,15 @@ async def process_claimed_question_run(
         if provider_outcome == "repair_reserved":
             repair_errors = tuple(errors)
             if lost_event.is_set() or _remaining_seconds(claimed.deadline_at) <= 0:
-                await _cancel_or_leave_reservation(
-                    sessionmaker, settings, claimed, 2, "run_timeout"
-                )
+                try:
+                    await asyncio.wait_for(
+                        _cancel_or_leave_reservation(
+                            sessionmaker, settings, claimed, 2, "run_timeout"
+                        ),
+                        timeout=_CONTROL_WRITE_TIMEOUT_SECONDS,
+                    )
+                except TimeoutError:
+                    return "stale"
                 return "stale" if lost_event.is_set() else "failed"
             repair_outcome, _ = await _dispatch_and_complete(
                 sessionmaker,
@@ -1436,7 +1611,6 @@ async def _cancel_or_leave_reservation(
     code: str,
 ) -> None:
     async with sessionmaker() as session, session.begin():
-        now = await _now(session)
         run = (
             await session.execute(
                 select(QuestionRun)
@@ -1445,6 +1619,7 @@ async def _cancel_or_leave_reservation(
                 .execution_options(populate_existing=True)
             )
         ).scalar_one_or_none()
+        now = await _now(session)
         if (
             run is None
             or int(run.claim_epoch) != claimed.claim_epoch
@@ -1516,6 +1691,31 @@ async def _reserve_call(
         run, sources, now, prov = context
         source_map = {source.id: source for source in sources}
         calls = await _calls_for_run(session, run.id)
+        now = await _now(session)
+        if run.deadline_at is None or run.deadline_at <= now:
+            run.status = "failed"
+            run.error_code = "run_timeout"
+            run.error_details = list(first_errors)
+            run.outcome = None
+            run.evidence_lost = False
+            run.completed_at = now
+            run.lease_until = None
+            run.lease_renewed_at = None
+            run.updated_at = now
+            run.model_call_count = len(calls)
+            run.validation_attempts = validation_attempts_from_calls(calls)
+            run.usage = (
+                build_usage_from_calls(
+                    provider=run.provider,
+                    model_id=run.model_id,
+                    calls=calls,
+                    settings=settings,
+                    outcome="run_timeout",
+                )
+                if calls
+                else None
+            )
+            return {"status": "failed"}
         if call_index == 1:
             if calls:
                 return {"status": "stale"}
@@ -1641,6 +1841,7 @@ async def _reserve_call(
                 else None
             )
             return {"status": "failed"}
+        now = await _now(session)
         if run.deadline_at is None or run.deadline_at <= now:
             run.status = "failed"
             run.error_code = "run_timeout"

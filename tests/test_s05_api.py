@@ -105,6 +105,7 @@ async def test_question_validation_headers_access_and_archived_source(
             {"question": "Q?", "top_k": 0},
             {"question": "Q?", "top_k": 6},
             {"question": "Q?", "top_k": True},
+            {"question": "Q?", "top_k": None},
             {"question": "Q?", "source_ids": []},
             {"question": "Q?", "source_ids": [str(uuid4())] * 51},
             {"question": "Q?", "source_ids": [source["id"], source["id"]]},
