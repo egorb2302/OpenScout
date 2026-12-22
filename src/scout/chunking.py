@@ -1,5 +1,6 @@
 import hashlib
 import re
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from typing import Any
 
@@ -131,14 +132,12 @@ def _paragraph_boundaries(
 ) -> list[int]:
     boundaries: set[int] = set()
     segment = text[section.start : section.end]
+    token_starts = [token.start for token in tokens]
     for match in BLANK_LINE_RE.finditer(segment):
         separator_end = section.start + match.end()
         if separator_end in page_starts:
             continue
-        first_after = next(
-            (index for index, token in enumerate(tokens) if token.start >= separator_end),
-            len(tokens),
-        )
+        first_after = bisect_left(token_starts, separator_end)
         if 0 < first_after < len(tokens):
             boundaries.add(first_after)
     return sorted(boundaries)
@@ -191,18 +190,15 @@ def chunk_text(
             if len(chunks) >= MAX_CHUNKS_PER_GENERATION:
                 raise ChunkingError("index_limit_exceeded")
             limit = min(start + max_tokens, total)
-            candidates = [b for b in block_boundaries if previous_end < b <= limit]
-            if candidates:
-                end = candidates[-1]
+            candidate_index = bisect_right(block_boundaries, limit) - 1
+            if candidate_index >= 0 and block_boundaries[candidate_index] > previous_end:
+                end = block_boundaries[candidate_index]
             elif start < previous_end:
-                reconsider = [
-                    b
-                    for b in block_boundaries
-                    if previous_end < b <= min(previous_end + max_tokens, total)
-                ]
-                if reconsider:
+                reconsider_limit = min(previous_end + max_tokens, total)
+                reconsider_index = bisect_right(block_boundaries, reconsider_limit) - 1
+                if reconsider_index >= 0 and block_boundaries[reconsider_index] > previous_end:
                     start = previous_end
-                    end = reconsider[-1]
+                    end = block_boundaries[reconsider_index]
                 else:
                     end = min(start + max_tokens, total)
             else:

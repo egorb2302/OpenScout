@@ -26,6 +26,7 @@ async def _state_snapshot(
                 VersionIndexState.source_version_id == source_version_id,
             )
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
     ).scalar_one_or_none()
     if state is None:
@@ -44,13 +45,12 @@ async def _queue_one(
 ) -> dict[str, Any]:
     from scout.indexing import _now
 
-    if source.current_version_id is None:
-        return {"action": "skipped_no_version", "source_id": str(source.id)}
-    if source.archived_at is not None:
-        return {"action": "skipped_archived", "source_id": str(source.id)}
     workspace = (
         await session.execute(
-            select(Workspace).where(Workspace.id == source.workspace_id).with_for_update()
+            select(Workspace)
+            .where(Workspace.id == source.workspace_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
     ).scalar_one()
     locked_source = (
@@ -58,11 +58,14 @@ async def _queue_one(
             select(Source)
             .where(Source.id == source.id, Source.workspace_id == workspace.id)
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
     ).scalar_one()
-    version_id = locked_source.current_version_id
-    if version_id is None:
+    if locked_source.current_version_id is None or locked_source.deleted_at is not None:
         return {"action": "skipped_no_version", "source_id": str(locked_source.id)}
+    if locked_source.archived_at is not None:
+        return {"action": "skipped_archived", "source_id": str(locked_source.id)}
+    version_id = locked_source.current_version_id
     generation = (
         await session.execute(
             select(IndexGeneration)

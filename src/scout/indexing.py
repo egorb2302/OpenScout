@@ -341,24 +341,25 @@ async def _cache_rows(
     workspace_id: UUID,
     config: IndexConfig,
     hashes: list[str],
+    *,
+    for_update: bool = False,
 ) -> dict[str, EmbeddingCache]:
     if not hashes:
         return {}
-    rows = (
-        (
-            await session.execute(
-                select(EmbeddingCache).where(
-                    EmbeddingCache.workspace_id == workspace_id,
-                    EmbeddingCache.embedding_model == config.embedding_model,
-                    EmbeddingCache.dimension == config.dimension,
-                    EmbeddingCache.normalization == config.model_normalization,
-                    EmbeddingCache.text_hash.in_(hashes),
-                )
-            )
+    statement = (
+        select(EmbeddingCache)
+        .where(
+            EmbeddingCache.workspace_id == workspace_id,
+            EmbeddingCache.embedding_model == config.embedding_model,
+            EmbeddingCache.dimension == config.dimension,
+            EmbeddingCache.normalization == config.model_normalization,
+            EmbeddingCache.text_hash.in_(hashes),
         )
-        .scalars()
-        .all()
+        .order_by(EmbeddingCache.text_hash.asc())
     )
+    if for_update:
+        statement = statement.with_for_update()
+    rows = (await session.execute(statement)).scalars().all()
     return {row.text_hash: row for row in rows}
 
 
@@ -443,78 +444,33 @@ async def embed_chunks_fenced(
         async with sessionmaker() as session:
             transaction = await session.begin()
             try:
-                existing = await _cache_rows(session, workspace_id, config, batch_hashes)
                 for text_hash in batch_hashes:
-                    if text_hash in existing:
-                        vectors[text_hash] = validate_embedding_vector(
-                            existing[text_hash].vector, config.dimension
-                        )
-                missing = [text_hash for text_hash in batch_hashes if text_hash not in existing]
-                still_missing = list(missing)
-                if missing:
-                    for text_hash in sorted(missing):
-                        await session.execute(
-                            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-                            {
-                                "key": "embedding-cache:"
-                                + _cache_key(workspace_id, config, text_hash)
-                            },
-                        )
-                    rechecked = await _cache_rows(session, workspace_id, config, missing)
-                    for text_hash, row in rechecked.items():
-                        vectors[text_hash] = validate_embedding_vector(row.vector, config.dimension)
-                    still_missing = [
-                        text_hash for text_hash in missing if text_hash not in rechecked
-                    ]
+                    await session.execute(
+                        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+                        {"key": "embedding-cache:" + _cache_key(workspace_id, config, text_hash)},
+                    )
+                cached = await _cache_rows(session, workspace_id, config, batch_hashes)
+                for text_hash, row in cached.items():
+                    vectors[text_hash] = validate_embedding_vector(row.vector, config.dimension)
+                missing = [text_hash for text_hash in batch_hashes if text_hash not in cached]
+                computed_vectors: dict[str, list[float]] = {}
                 computed_here = 0
-                if still_missing:
+                if missing:
                     new_vectors = await _embed_texts(
                         model,
-                        [texts[text_hash] for text_hash in still_missing],
+                        [texts[text_hash] for text_hash in missing],
                         config,
                     )
-                    computed_here = len(still_missing)
-                    rows_to_insert = [
-                        {
-                            "id": uuid4(),
-                            "workspace_id": workspace_id,
-                            "embedding_model": config.embedding_model,
-                            "dimension": config.dimension,
-                            "normalization": config.model_normalization,
-                            "text_hash": text_hash,
-                            "vector": vector,
-                            "created_by_job_id": owner_id if owner_kind == "job" else None,
-                            "created_by_generation_id": (
-                                owner_id if owner_kind == "generation" else None
-                            ),
-                            "created_at": created_at,
-                            "last_used_at": created_at,
-                        }
-                        for text_hash, vector in zip(still_missing, new_vectors, strict=True)
-                    ]
-                    for insert_payload in rows_to_insert:
-                        await session.execute(
-                            pg_insert(EmbeddingCache)
-                            .values(**insert_payload)
-                            .on_conflict_do_nothing()
-                        )
-                all_rows = await _cache_rows(session, workspace_id, config, batch_hashes)
-                if len(all_rows) != len(batch_hashes):
-                    raise EmbeddingError("Embedding cache batch incomplete")
-                for text_hash in batch_hashes:
-                    vectors[text_hash] = validate_embedding_vector(
-                        all_rows[text_hash].vector, config.dimension
-                    )
-                await session.execute(
-                    text(f"SELECT id FROM {table} WHERE id = :id FOR UPDATE"),
-                    {"id": owner_id},
-                )
+                    computed_here += len(missing)
+                    for text_hash, vector in zip(missing, new_vectors, strict=True):
+                        computed_vectors[text_hash] = vector
+                        vectors[text_hash] = vector
                 fresh = (
                     await session.execute(
                         text(
                             f"SELECT claim_epoch, stage, "
                             f"lease_until IS NOT NULL AND lease_until > clock_timestamp() "
-                            f"AS lease_valid FROM {table} WHERE id = :id"
+                            f"AS lease_valid FROM {table} WHERE id = :id FOR UPDATE"
                         ),
                         {"id": owner_id},
                     )
@@ -527,6 +483,74 @@ async def embed_chunks_fenced(
                 ):
                     await transaction.rollback()
                     return (False, {}, computed_total)
+                locked_rows = await _cache_rows(
+                    session,
+                    workspace_id,
+                    config,
+                    batch_hashes,
+                    for_update=True,
+                )
+                missing_now = [
+                    text_hash for text_hash in batch_hashes if text_hash not in locked_rows
+                ]
+                vanished_hits = [
+                    text_hash for text_hash in missing_now if text_hash not in computed_vectors
+                ]
+                if vanished_hits:
+                    vanished_vectors = await _embed_texts(
+                        model,
+                        [texts[text_hash] for text_hash in vanished_hits],
+                        config,
+                    )
+                    computed_here += len(vanished_hits)
+                    for text_hash, vector in zip(vanished_hits, vanished_vectors, strict=True):
+                        computed_vectors[text_hash] = vector
+                        vectors[text_hash] = vector
+                if missing_now:
+                    rows_to_insert = [
+                        {
+                            "id": uuid4(),
+                            "workspace_id": workspace_id,
+                            "embedding_model": config.embedding_model,
+                            "dimension": config.dimension,
+                            "normalization": config.model_normalization,
+                            "text_hash": text_hash,
+                            "vector": validate_embedding_vector(
+                                computed_vectors[text_hash], config.dimension
+                            ),
+                            "created_by_job_id": owner_id if owner_kind == "job" else None,
+                            "created_by_generation_id": (
+                                owner_id if owner_kind == "generation" else None
+                            ),
+                            "created_at": created_at,
+                            "last_used_at": created_at,
+                        }
+                        for text_hash in missing_now
+                    ]
+                    for insert_payload in rows_to_insert:
+                        await session.execute(
+                            pg_insert(EmbeddingCache)
+                            .values(**insert_payload)
+                            .on_conflict_do_nothing()
+                        )
+                all_rows = await _cache_rows(
+                    session,
+                    workspace_id,
+                    config,
+                    batch_hashes,
+                    for_update=True,
+                )
+                if len(all_rows) != len(batch_hashes):
+                    raise EmbeddingError("Embedding cache batch incomplete")
+                for text_hash in batch_hashes:
+                    vectors[text_hash] = validate_embedding_vector(
+                        all_rows[text_hash].vector, config.dimension
+                    )
+                await session.execute(
+                    update(EmbeddingCache)
+                    .where(EmbeddingCache.id.in_([row.id for row in all_rows.values()]))
+                    .values(last_used_at=created_at)
+                )
                 for row in all_rows.values():
                     await session.execute(
                         pg_insert(EmbeddingCacheRef)

@@ -542,6 +542,7 @@ def _create_triggers() -> None:
                 RAISE EXCEPTION 'chunks rows are immutable';
             END IF;
             IF TG_OP = 'INSERT' THEN
+                PERFORM 1 FROM chunk_slices WHERE id = NEW.chunk_slice_id FOR UPDATE;
                 IF EXISTS (
                     SELECT 1 FROM index_generations g
                     WHERE g.chunk_slice_id = NEW.chunk_slice_id AND g.stage = 'ready'
@@ -625,6 +626,7 @@ def _create_triggers() -> None:
                 IF NEW.chunk_slice_id IS NULL OR NEW.chunk_count <= 0 THEN
                     RAISE EXCEPTION 'ready generation must reference a non-empty slice';
                 END IF;
+                PERFORM 1 FROM chunk_slices WHERE id = NEW.chunk_slice_id FOR UPDATE;
                 SELECT count(*) INTO slice_chunks
                 FROM chunks WHERE chunk_slice_id = NEW.chunk_slice_id;
                 SELECT count(*) INTO generated_embeddings

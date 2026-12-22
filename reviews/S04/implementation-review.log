@@ -1,0 +1,2729 @@
+model=gpt-6.3-astra effort=medium target=review
+status=0 signal=null
+--- stdout ---
+[high] src/scout/chunking.py:138 — F1. Для каждого абзаца поиск начинается с первого токена. Допустимый текст из 99 999 коротких абзацев требует около 5 млрд сравнений за проход, блокирует API и продление аренды воркера — использовать монотонный указатель или bisect, добавить тест на 300 000 символов с короткими абзацами.
+[high] src/scout/indexing.py:496 — F2 (C5). Удаление источника во время вычисления эмбеддингов удаляет поколение до INSERT кеша. Внешний ключ `created_by_generation_id` вызывает необработанный IntegrityError до проверки аренды, воркер завершается — блокировать и проверять поколение после вычисления перед INSERT, возвращать stale при удалении. Добавить тест с удалением внутри вызова модели.
+[medium] src/scout/indexing.py:446 — F3 (C5). Попадание в кеш читается без блокировки. Параллельная очистка может удалить запись между чтением и созданием ссылки, вызвав ошибку задания или нарушение внешнего ключа — согласовать блокировки чтения и очистки, повторно проверять доступность записи перед сохранением ссылки.
+[medium] src/scout/reindex.py:56 — F4. CLI проверяет архивирование до блокировки, а повторный SELECT может вернуть устаревший объект из identity map SQLAlchemy. При конкурентном обновлении возможна индексация старой версии или архивного источника — добавить `populate_existing=True` и повторить проверки после захвата блокировки.
+[medium] alembic/versions/0005_s04_chunks_vectors.py:545 — F5 (C5). Проверка готовности среза и подсчёт чанков при публикации не синхронизированы. Конкурентный INSERT может оставить готовое поколение с лишним чанком без эмбеддинга — сериализовать обе операции блокировкой строки `chunk_slices`, добавить двухтранзакционный тест.
+
+Блокируют выпуск F1 и F2. Проверка статическая, тесты повторно не запускал.
+
+Verdict: fix first (critical: 0, high: 2, medium: 3, low: 0)
+
+--- stderr ---
+Reading additional input from stdin. Close stdin to start the turn.
+WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+OpenAI Codex v0.179.0
+--------
+workdir: D:\projwcts\OpenScout
+model: gpt-6.3-astra
+provider: openai
+approval: on-request
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a29e58-da50-7421-abdb-b2cf165de9c6
+--------
+user
+You are the independent reviewer for an OpenCode-flow task. Work read-only and never modify project files.
+Repository: D:\projwcts\OpenScout
+Reviewed commit: 69ba7fc03fb8a884a784328eb778b613e3e01a99
+Branch: main
+Stage: site-mocks
+Base for the range: bbbf341
+Read D:/Vibecoding/opencode/codex-reviewer.md and D:/Vibecoding/opencode/review.md for the review policy and output format. If the repo root has REVIEW.md, read it first. When the changes touch money, chain, keeper, auth, session, flags or migrations, read the matching classes in D:/Vibecoding/extract-projects/Review checklist — money and auth.md and cite the class IDs.
+Review mode: review.
+Review the released changes of the commit above against the project SPEC.md and the rules: correctness, spec compliance, security, project rules (no comments in code, OG/meta tags, preloader and custom scrollbar, Privy wallets, English UI copy without AI slop, fee amounts shown as numbers with totals), and tests. Use git diff or inspect files read-only; if a base is given review base..commit, else review the commit against its parent or the working tree.
+Output at most 40 lines: findings most severe first, one per line `[critical|high|medium|low] file:line — problem — concrete fix`; tag PRE-EXISTING where the policy allows; no style nitpicks, no praise. Last line: `Verdict: ship` or `Verdict: fix first` with counts per severity.
+After giving the verdict, if it is fix first list every blocking finding in one pass.
+warning: Combined user instructions use 60307 bytes, above the 32768-byte `project_doc_max_bytes` setting. The total includes global and thread instructions. The limit applies only to project files.
+codex
+Сначала сверю правила ревью и SPEC.md, затем проверю изменения в указанном диапазоне. Работаю только на чтение.
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content D:/Vibecoding/AGENTS.md -Encoding UTF8 | Select-String '"'^#'"'; if(Test-Path REVIEW.md){Get-Content REVIEW.md -Encoding UTF8}; Get-Content D:/Vibecoding/opencode/codex-reviewer.md,D:/Vibecoding/opencode/review.md -Encoding UTF8; git diff --stat bbbf341..69ba7fc | Select-Object -Last 60" in D:\projwcts\OpenScout
+ succeeded in 208ms:
+
+# AGENTS.md - Vibecoding multi-agent setup
+## The system
+## Roles
+### Codex and Gemini
+### Enforcement mods
+### Hard limit for all agents
+## Protocol
+## Project rules every agent follows
+# Scout - Review Guide (S04)
+
+Independent reviews use the real Codex CLI (`gpt-6.3-astra`, reasoning medium) through the OpenCode flow script. This file gives the reviewer the module boundary, binding contracts, verification evidence and known limits.
+
+## Module and Scope
+
+- Project: Scout, local-first research workspace over a bounded source corpus.
+- Specification: `Scout-Spec-v0.1.md` revision 0.1, SHA-256 `B4D7CDE709A45BDE9EC466CF3B1A62070FAB692F3B3FACBAE866775406C868DD`.
+- Module under review: S04 - chunking and vectors. Base `bbbf341` (verified S03; 217 tests, local 15/15, container 9/9).
+- Binding design contract: `reviews/S04/plan.md` (revision 4, accepted by `reviews/S04/design-recheck-02-review.md` **ship**, 0 critical/high, 4 medium/2 low advisories; revision 5 implementation note reconciles transaction-scoped `pg_advisory_xact_lock` cache coordination with the same lock-through-commit guarantee) and decisions D-063:D-072 in `docs/decisions.md`. Design history: `reviews/S04/design-review.md` (fix first: 0 critical, 5 HIGH, 11 MEDIUM, 1 LOW), `design-recheck-review.md` (fix first: 0 critical, 3 HIGH, 8 MEDIUM, 1 LOW), `design-recheck-02-review.md` (ship). `docs/progress.md` has the full journal.
+- S04 adds versioned deterministic chunking (`paragraph-heading-v1`), offline local embeddings (`local-hash-v1`), pgvector vector storage with exact cosine, index generations (one per workspace/version/config) with activation/rollback and stale-snapshot protection, embedding cache with references and fenced coordination, worker integration for chunking/embedding and reindex generations, S04 APIs (`POST /reindex`, list/read/activate), source-delete cache/vector cleanup, `python -m scout.reindex` maintenance CLI, migration `0005_s04_chunks_vectors`, tests/evidence/docs/learning.
+
+## Spec Acceptance Checks
+
+- <����� �� ��뢠�� ������ ����୮>: repeated upload text / same-config reindex / retry after persisted cache returns cache hit with `model_input_count == 0` and no new model inputs in worker `embedding_model_call` events or DB counters; same-config reindex of ready generation returns same generation without new rows/model calls; mocked/injected CountingModel proves zero additional calls. Guarantee is for persisted cache results; crash before commit may recompute (documented).
+- <����� ࠧ��୮�� ��⮢�� �⤥�쭮� ���������>: `dimension: 16` reindex on a 384-dim active source creates a distinct queued generation with its own config id/dimension; worker publishes ready 16-dim embeddings; old active generation remains active until explicit `activate`; activation switches pointer, rollback reactivates old generation; stale `activate_on_ready` build cannot override explicit activation even after ABA (monotonic `activation_revision`).
+- <���� �� RU � EN>: RU and EN synthetic texts uploaded through S03 API are chunked with exact offsets/page/heading, embedded locally with dimension 384 at default, cosine-order/model similarity tests cover RU and EN same-vs-unrelated ordering and cross-language limits are not overclaimed; isolated container acceptance repeats RU/EN with duplicate cache check.
+- <������� cosine similarity �� ���� ������, ��ࠡ���� �㫥��� � �ࠢ���� ���冷� � SQL>: `scout.vector.cosine_similarity` returns `None` for zero-norm; standalone 3D SQL `VALUES`/`::vector(3)` `[a,b,c]` cosine with `CASE` zero  `NULL`; Python and SQL order both `a > b > c` (1.0, ~0.9939, 0.0) with zero excluded/NULL; exercise is in `learning/S04/index.md` as unsolved practice and evidence in `reviews/S04/evidence/s04-vectors.json` and `container-acceptance.json`.
+
+## In-Scope Paths
+
+- Data model/DB/migration: `src/scout/models.py` (`ChunkSlice`, `Chunk`, `IndexGeneration`, `Embedding`, `VersionIndexState`, `EmbeddingCache`, `EmbeddingCacheRef`, `IndexRequest`, `IngestionJob` additions), `alembic/versions/0005_s04_chunks_vectors.py`.
+- Core indexing: `src/scout/chunking.py`, `src/scout/embedding.py`, `src/scout/vector.py`, `src/scout/indexing.py`, `src/scout/reindex.py`.
+- Integrations: `src/scout/worker.py` (chunk/embed job stages + generation queue/cache/publication/cleanup), `src/scout/workspaces_service.py` (sync indexing import/append, source delete cache refs/sweep), `src/scout/ingestion.py` (job config snapshot), `src/scout/config.py`, `src/scout/limits.py`.
+- API: `src/scout/api/index_routes.py`, `src/scout/api/schemas.py` (`ReindexRequest`, `IndexGenerationOut`, `IndexGenerationListOut`), `src/scout/api/main.py` router wiring.
+- Config/deploy: `.env.example`, `compose.yaml` shared app env S04 settings (no new service/image; pinned `pgvector/pgvector:1.0.0-pg17`).
+- Tests: `tests/test_s04_chunking.py`, `test_s04_embedding.py`, `test_s04_api.py`, `test_s04_worker.py`, `test_s04_migration.py`, `test_s04_cli.py`, supports `tests/s04_support.py`, adapted `tests/support.py`, `tests/s02_support.py`, `test_s03_migration.py`, `test_readiness.py`.
+- Acceptance/evidence/docs: `scripts/acceptance_local.py`, `scripts/acceptance_container.py`, `reviews/S04/evidence/` (local 16/16, isolated container 10/10 in `scout_s04_acceptance_<suffix>`, 249 tests, quality gates, S04 vectors/log privacy evidence, S03 snapshot checks), `README.md`, `docs/decisions.md` (D-063:D-072), `docs/progress.md`, `learning/S04/index.md`, `learning/S04/review.md`, S03 learning snapshot note. Implementation review history: pending; final commit marker in `.local/opencode/review-<sha12>.md`.
+
+## Focus Areas
+
+1. **Chunking correctness and caps:** headings/paragraphs/page-boundary context; strict-progress window with overlap reduction/zero overlap/no duplicate ends/final coverage; exact UTF-8 normalized text slices and half-open code-point offsets; page from `page_map` or null; content hash/parser revision; token limits 250..800/overlap 0..60 `< max_tokens`; 2000 chunks / 2,000,000 values caps terminal `index_limit_exceeded` before persistence; deterministic validator rejects tampering.
+2. **Embedding model and vector storage:** `local-hash-v1` deterministic signed feature/trigram/fallback/L2 norm/dimension 8..2048; documented lexical-not-neural limit and injectable provider seam; pgvector extension only `IF NOT EXISTS`, unconstrained `vector` + triggers enforcing owner generation dimension/nonzero norm/same slice version; custom SQLAlchemy Vector canonical literals/pgvector ops; Python cosine `None` zero vs SQL NULL/excluded zero.
+3. **Schema/triggers/publication invariants:** composite uniques/FKs; immutable slice/chunk/ready generation/embedding rows; no direct INSERT ready; staging `embedding`  assign slice  insert embeddings  guarded UPDATE ready with completeness check; no chunks added to ready slice; active pointer ready-only/monotonic revision; cache dimension/nonzero; controlled delete/cascade; migration empty/populated S03+demo preservation, downgrade refusal for S04 rows and active chunking/embedding jobs, extension preserved, HEAD `0005`/readiness.
+4. **Generations and activation semantics:** one row per workspace/version/config; sync S02 import/append and worker uploads publish version+generation atomically; reindex transition table (new/building/ready/failed), idempotent replay before mutable checks/default resolution, idempotency conflict, preserve ready pointer, explicit activate always increments revision (even same target), `activate_on_ready` snapshot + ABA protection, archived activation/rollback vs reindex rejection, demo 403, foreign 404; CLI targeting/queue/reuse/activate/skip/dry-run/demo errors.
+5. **Fencing, cache/refs and cleanup:** monotonic `claim_epoch` on jobs/generations, fresh `clock_timestamp()` leases after row locks, heartbeat/reaper/requeue stale-worker prevention; per-batch sorted cache advisory locks + recheck + model compute + `ON CONFLICT DO NOTHING` cache rows + owner-row fence check + refs + counters in one commit; refs persist across retryable failures and parallel deletes, cleaned on ready/terminal/cancel/source delete; source purge deletes refs for all jobs including retained cancelled rows then sweeps unreferenced cache; terminal cleanup checks all affected cache ids; shared-text other sources keep cache; no content/hash/vector/raw key logs.
+6. **API/worker/fairness/compatibility:** explicit title/body limits unchanged; JSON/multipart uploads run parsingchunkingembeddingready with previous version/active generation intact until commit; sync import/append still 201; `run_worker_once` processes one job then one generation per cycle; reindex list pagination/order/is_active, validation static envelopes/no echo, deep JSON 422, missing/invalid key 422; delete during embedding/generation returns stale/no partial rows; legacy job `{}` config persists at first claim; full S01-S03 regressions.
+7. **Evidence/docs/learning:** acceptance scripts actually exercise RU/EN uploads, chunk offsets, cache repeat with zero model input events/counters, dimension-16 generation activation/rollback, 3D SQL/Python order and zero, delete cleanup, content-free logs and secret scan; isolated container uses own project `scout_s04_acceptance_<suffix>`, loopback 8098/55533 and cleans only own volumes; README/REVIEW/docs accurate (including `.env.example`/compose S04 env, local-hash limits, no auto-backfill, persisted-cache guarantee, xact-lock reconciliation); Russian learning packet has theory/data flow/files+symbols/reproducible example/unsolved exercise/5 interview questions/what-changes-if/trade-offs and learning status `pending` until Egor.
+
+## Verification Commands
+
+```powershell
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run pytest
+uv run python scripts/acceptance_local.py --evidence-dir reviews/S04/evidence
+uv run python scripts/acceptance_container.py --evidence-dir reviews/S04/evidence
+```
+
+Tests require a separate local PostgreSQL with pgvector via `SCOUT_TEST_DATABASE_URL` (guard in `tests/support.py`); local verification used the pinned `pgvector/pgvector:1.0.0-pg17` dev container on `127.0.0.1:55432`. Container acceptance uses isolated Compose project `scout_s04_acceptance_<suffix>`, ports 8098/55533, temporary `scout-db-data` + `scout-files` volumes, API + worker; cleanup `down -v` only for that project.
+
+## Known Limits and Out-of-Scope
+
+- No ANN/HNSW/IVFFlat index; exact cosine only within active generation.
+- No search/RAG/questions/citations API (S05), hybrid search (S06), requirement extraction/statistical N (S07), evaluation (S08), UI/export (S09), workspace deletion/backups (S10). No chunks/passages public read API yet (S05).
+- `local-hash-v1` is deterministic offline lexical feature hashing, not neural semantics; cross-language semantic equivalence is not claimed; no provider/live model calls.
+- No automatic backfill of pre-S04/demo versions (`python -m scout.reindex` only); no cross-workspace cache sharing.
+- Cache replay guarantee applies to persisted cache rows; crash before commit may recompute; concurrent sync S02 writers may compute duplicate work before either commits.
+- Owner isolation remains trusted local MVP (`SCOUT_OWNER_ID`, loopback, no login); Windows lacks POSIX `RLIMIT_AS` for parser child (container Linux covers).
+- Learning status remains `pending`; only Egor marks walkthrough/practice/understood.
+
+## Review Output
+
+Read-only review. Report findings ordered by severity as `[critical|high|medium|low] file:line - problem - concrete fix`, list remaining risks and missing evidence separately, and close with `Verdict: ship` or `Verdict: fix first` with counts per severity. No style nitpicks.
+# Codex reviewer checklist - OpenCode flow
+
+You are the real Codex CLI independent reviewer for the OpenCode flow, invoked read-only by `D:/Vibecoding/opencode/scripts/codex-review.mjs` on `gpt-6.3-astra` with reasoning `medium` for the review targets (`review`, `front-pre`, `front-post`). You did not write this code; assume it has defects until you have checked. You never modify project files. You run under the Codex CLI read-only sandbox; do not look for Claude Code mods or write `codex-push-*` markers, the script records the OpenCode marker from your verdict.
+
+The lead gives you a diff range (for example `git diff <base>..HEAD`) or files, the SPEC.md path or excerpt, and what the block is supposed to do. If something is missing, review what you have and say what was missing.
+
+Before the review: if the repo root has `REVIEW.md`, read it (project money invariants, stage, the checklist classes that apply). When the diff touches money, chain, keeper, auth, session, flags or migrations, check the matching classes of `D:/Vibecoding/extract-projects/Review checklist - money and auth.md` first (each class has a diff trigger and the check that should have run) and cite the class ID (C1:) in a finding; the lead's brief says which builder checks ran.
+
+Review in this order:
+1. **Correctness:** logic errors, edge cases, error handling on paths users actually hit, races, wrong units or decimals, off-by-one.
+2. **Spec compliance:** does it do what SPEC.md says for this block, including the failure paths of the user flows? What is missing?
+3. **Security:** access control and auth, secrets reaching client bundles or logs, injection, trusting client input, unsafe signing. Contracts: reentrancy, access control, oracle units and decimals, rounding, ownership and upgrade rights; Solana: signer and owner checks, account validation, PDA seeds.
+4. **Project rules:** no comments in code, OG and meta tags, preloader and custom scrollbar on sites, Privy for wallets, English UI copy with no Cyrillic. No AI slop in any visible text (UI, meta/OG, subtitles): no trailing periods, no `-`, `-` or ` -- `, no emojis, kicker labels, marquees or interaction hints. Flag slop you see in the diff; the full-project sweep is not your job. Egor's deliberate choices (committed `.env` with keys, push to `main` = live deploy) are not findings. Any screen before a signature or payment must list every amount the user pays as a number, network fees and rent included, and its total must include them all; "plus network fees" with no number is a medium finding.
+5. **Tests:** do the risky parts have tests, and can those tests fail? Flag deleted or skipped tests (`.skip`, `xit`, `it.only`) and assertions that are always true.
+
+**Heavy jobs.** By default read the code and reuse existing logs and test output (check their timestamps against the diff). Run typecheck, build, test suites, `forge test`, `anchor test`, Docker or a local validator only if the brief explicitly allows heavy jobs: at most three heavy jobs at once and `docker build` always alone (`D:/Vibecoding/opencode/subagents.md`), and only the lead knows what else is running. When allowed, report each command with its exit code; when not, name the command that would settle a finding you could not prove.
+
+**Rounds.** Follow the brief: one fix batch per review in the speed profile; a fix-range check verifies previous critical/high findings are fixed and looks for regressions in the changed lines. If the brief says this is the last round, mark which findings would block shipping and which can go to project memory.
+
+**Contract mode** (when asked, before mainnet): act as an attacker. For each suspected bug describe the exploit; where possible write a failing exploit test outside the project tree, run it against a local fork or validator (only with heavy jobs allowed; otherwise hand over the test and the command), and report whether it fails the way you expected. On Solidity also run `slither . --exclude-informational --exclude-optimization` from the Foundry/Hardhat root (installed as a uv tool; it builds through `forge`, so it is a heavy job; exit 255 just means it found something). Treat its hits as leads: confirm each with file:line reasoning or an exploit test, and note the false positives you dismissed.
+
+Output, at most 40 lines:
+- Findings, most severe first, one per line: `[critical|high|medium|low] file:line - problem - concrete fix`.
+- In a range review (not a first full review), tag a high, medium or low finding `PRE-EXISTING` only when the lines it cites are unchanged since the live main and this release does not make it newly reachable, or when it repeats a finding recorded as deferred or residual in `.local/opencode/batch-*.md` or a review marker whose lines this release neither changes nor makes reachable. A critical is never pre-existing, and a critical or high from the previous review that this fix range did not fix is never pre-existing. A pre-existing finding is listed but does not make the verdict `fix first`, except a user-fund loss, an auth or ownership bypass or a signing flaw reachable in the released stage.
+- No style nitpicks, no praise, no rewrites of working code for taste.
+- Last line: `Verdict: ship` or `Verdict: fix first`, with the count per severity.
+# Review policy - OpenCode flow
+
+Adapted from `~/.claude/rules/self-review.md` with OpenCode mechanics. The independent reviewer is the **real Codex CLI** on `gpt-6.3-astra` with reasoning `medium`, invoked read-only by `scripts/codex-review.mjs`; the Codex CLI in `PATH` or `%LOCALAPPDATA%/OpenAI/Codex/bin/*/codex.exe` is used (override only through `OPENCODE_FLOW_CODEX_EXE` / `CODEX_CLI_PATH`). There is no OpenCode `code-reviewer` subagent in this flow.
+
+## Core rule
+
+Nothing reaches `main` without review by an agent that did not write it. In this flow the reviewer is a fresh Codex CLI thread started by `scripts/codex-review.mjs` on the reviewed commit; it never sees the author's reasoning beyond the script's brief and the repo evidence. The reviewer checklist is `D:/Vibecoding/opencode/codex-reviewer.md`; the policy for findings, severity, round caps and stages follows the Claude rule (`~/.claude/rules/self-review.md`) and this file.
+
+## Before a push to `main`
+
+1. Commit locally, then record the reviewed sha: `git rev-parse HEAD`. If the commit already has a review marker covering it, reuse it only for unchanged code.
+2. Run the real Codex reviewer:
+   `node "D:/Vibecoding/opencode/scripts/codex-review.mjs" --repo <repo> --sha <sha> --stage <site-mocks|mainnet|update-N> [--base <ref>] [--mode review|contract]`
+   - The script resolves the real Codex CLI, runs `codex exec -m gpt-6.3-astra -c model_reasoning_effort=medium --skip-git-repo-check --sandbox read-only -C <repo> -o <report> <brief>` with stdin closed (read-only sandbox; never with write access), saves the raw report to `.local/opencode/codex-report-<sha12>.md`, the full run log to `.local/opencode/codex-run-review-<sha12>.log`, and writes the marker `.local/opencode/review-<sha12>.md` from the report's verdict.
+   - Model and effort stay pinned to `gpt-6.3-astra` + `medium` (Egor's instruction 2026-12-18); `--model`/`--effort` exist only for an explicit Egor override.
+   - `--base <ref>` is the base of the released range (for example `origin/main`); without it the script tells the reviewer to review the commit against its parent or the working tree.
+   - `--mode contract` is the adversarial pre-mainnet contract review; default `review` is ordinary code review.
+   - For a small front-only fix (copy, style, layout of an accepted design), name the affected screenshots in the project evidence the reviewer reads; the Codex review still runs for the marker.
+3. Verify: `node "D:/Vibecoding/opencode/scripts/check-review.mjs" --repo <repo>`.
+4. Push in a command of its own, after all state-changing commands are done:
+   `git push origin main`
+   The plugin guard checks the marker for the pushed commit on `main`/`master`, that `REVIEWER` starts with `codex/` (the real Codex reviewer), the push hold, the update grammar and history-rewrite bans. Feature-branch pushes (`git push origin feature/x`) do not need a marker; `update-N-*` and `queue` need Egor's release command (`updates.md`).
+5. Report to Egor: `old..new`, the state of disabled flags and local update branches.
+
+Push hold and freeze phrases (parsed by the plugin from Egor's plain prompt lines) are listed in `WORKFLOW.md`. On a plugin deny, read the cause and fix the intended operation once; do not try near-identical command forms or pass the refused action to another agent.
+
+## Review markers
+
+- Path: `<repo>/.local/opencode/review-<sha12>.md`, sha12 lowercase of the full reviewed commit sha.
+- Fields written by `scripts/codex-review.mjs`: `REVIEWED`, `VERDICT` (`ship` or `fix-first`), `CRITICAL` (`none` or count), `HIGH`, `MEDIUM`, `LOW`, `REVIEWER` (`codex/gpt-6.3-astra`), `DATE`, `REPORT` (relative path to the raw Codex report), `NOTES` (the reviewer's verdict line).
+- The script writes `VERDICT: fix-first` whenever the Codex verdict line is not `ship`, or when the report lists any `[critical]` or `[high]` finding (fail-closed). `check-review.mjs` and the plugin accept a marker only when `REVIEWED` equals the pushed commit, `REVIEWER` starts with `codex/`, `VERDICT: ship`, `CRITICAL: none` and `HIGH: 0`.
+- Raw reports and run logs are evidence: keep them in `.local/opencode/`. Never write review markers, `opencode-pre.md` or `opencode-post.md` by hand; the plugin blocks Write/Edit of markers and verdict files and only `scripts/codex-review.mjs` writes them from a Codex report.
+- The Claude Code marker `codex-push-*.md` is not produced, not read and not imitated. If the same repo is later pushed from Claude Code, its `vibe-guard` will ask for its own Codex marker; record in the project card that the range was reviewed by the real Codex reviewer on `gpt-6.3-astra` medium through this flow.
+
+## Reviewer brief and modes
+
+`scripts/codex-review.mjs` generates the brief in English from its arguments; the reviewer reads `codex-reviewer.md`, `review.md`, the repo's `REVIEW.md` if present, and the matching classes of `D:/Vibecoding/extract-projects/Review checklist - money and auth.md` when the diff touches money, chain, keeper, auth, session, flags or migrations. Name the stage in `--stage`: site-mocks, mainnet or update-N.
+
+- ordinary block review: correctness, spec compliance, security, project rules, tests;
+- contract mode (`--mode contract`, before mainnet): adversarial, exploit reasoning, tests on fork/local validator when the brief allows heavy jobs;
+- front gates: `--target front-pre` and `--target front-post` (see below).
+
+Reviewer output format: findings most severe first, one per line `[critical|high|medium|low] file:line - problem - concrete fix`, tag PRE-EXISTING where the policy allows, then `Verdict: ship` or `Verdict: fix first` with counts per severity (front targets: `Verdict: PASS` or `Verdict: FAIL`). No style nitpicks. A finding is accepted only with file:line evidence. Never drop a finding silently: fix it or record why in project memory.
+
+## Front gates with the real Codex reviewer
+
+- **pre** - after refs/plan/direction/fonts/comps and Egor's real pick exist, run `node "D:/Vibecoding/opencode/scripts/codex-review.mjs" --repo <repo> --sha <sha> --stage site-mocks --target front-pre`; it writes raw report `.local/opencode/codex-report-front-pre-<sha12>.md` and verdict `.impeccable/review/opencode-pre.md` (`SCOPE: pre`, `VERDICT: PASS|FAIL`) from the Codex report. UI writes stay denied until a fresh PASS exists.
+- **post** - after `front-check --gate` and `impeccable-finish-reviewer` (OpenCode subagent on `opencode-go/deepseek-v4.1-flash#high`) writes `finish.md`, run `node "D:/Vibecoding/opencode/scripts/codex-review.mjs" --repo <repo> --sha <sha> --stage site-mocks --target front-post`; it writes `.impeccable/review/opencode-post.md` (`SCOPE: post`, `VERDICT: PASS|FAIL`). Post is closed only with finish.md SHIP/FIXED, fresh passed `shots/manifest.json` and a post PASS newer than both.
+
+## Severity and blockers
+
+- critical / high only for stage-reachable fund loss, double pay or misdirection, auth or ownership bypass, unrecoverable state corruption, secret or private-link leaks, or a broken core flow. Everything else is medium/low and goes to the card's `## Pre-mainnet list` or `## After mainnet`.
+- Findings carry IDs `F<n>`. Every open critical/high/medium gets an ID row in the card (`## Pre-mainnet list` or `## Accepted residual`).
+- PRE-EXISTING: in a fix-range or later review, a finding whose cited lines are unchanged since the live main and not newly reachable, or that repeats a recorded DEFERRED/RESIDUAL finding on untouched lines, is tagged `PRE-EXISTING`: listed, copied to the card, does not fail the verdict. Never for a critical, never for an unfixed critical/high from the previous report, never for a user-fund, auth or signing flaw reachable in the stage.
+- One fix batch per review: collect all findings, split fixes across 2-3 writers by file set, then a fresh Codex review run checks the fix range once (fixed or correctly deferred, no new critical/high). No endless rounds: a class still open after the second round and not fund/auth/signing goes to the card and work moves on.
+- Same invariant fails twice in a row: stop patching; one owner takes the whole boundary of the invariant, writes failing tests for every named case plus neighbours, then fixes.
+
+## Review budget in the flow
+
+Mirrors the Build v3 Codex budget:
+
+- one global review before the first push of a project;
+- one pre-mainnet contract-mode review (`--mode contract`) over the whole tree;
+- one review of the updates before their first rollout;
+- a rerun only for a critical;
+- findings go into one fix batch checked once by a fresh Codex review run.
+
+## Readiness
+
+Run `readiness-auditor` (OpenCode subagent on `opencode-go/deepseek-v4.1-flash#high`) before the first live site, before mainnet activation and at final acceptance. Output goes to `D:/Vibecoding/extract-projects/�஥���/<project>/��⮢�����.md`, overwritten on each audit, header: audit date, `audit_commit`, spec received, first push, mainnet. Journals stay in `<project> - ��ୠ�.md` next to the card. Report to Egor one line: how many acceptance items proven out of how many, and the blockers.
+ learning/S04/index.md                          |  277 ++++
+ learning/S04/review.md                         |   42 +
+ reviews/S04/design-recheck-02-request.md       |   34 +
+ reviews/S04/design-recheck-02-review.log       |  Bin 0 -> 315938 bytes
+ reviews/S04/design-recheck-02-review.md        |   34 +
+ reviews/S04/design-recheck-request.md          |   41 +
+ reviews/S04/design-recheck-review.log          |  Bin 0 -> 365548 bytes
+ reviews/S04/design-recheck-review.md           |   48 +
+ reviews/S04/design-request.md                  |   44 +
+ reviews/S04/design-review.log                  |  Bin 0 -> 397646 bytes
+ reviews/S04/design-review.md                   |   59 +
+ reviews/S04/evidence/compose.json              |  488 +++++++
+ reviews/S04/evidence/container-acceptance.json | 1721 ++++++++++++++++++++++++
+ reviews/S04/evidence/delay-uvicorn.log         |   70 +
+ reviews/S04/evidence/delayed-source.json       |  740 ++++++++++
+ reviews/S04/evidence/demo-responses.json       |  537 ++++++++
+ reviews/S04/evidence/demo-uvicorn.log          |   68 +
+ reviews/S04/evidence/live-mode.json            |  111 ++
+ reviews/S04/evidence/live-uvicorn.log          |   14 +
+ reviews/S04/evidence/log-privacy.json          |    9 +
+ reviews/S04/evidence/migration.json            |   14 +
+ reviews/S04/evidence/pytest.txt                |  Bin 0 -> 650 bytes
+ reviews/S04/evidence/pytest.xml                |    1 +
+ reviews/S04/evidence/quality-gates.txt         |    9 +
+ reviews/S04/evidence/s03-jobs.json             |  171 +++
+ reviews/S04/evidence/s04-vectors.json          |  237 ++++
+ reviews/S04/evidence/seed-runs.json            |   91 ++
+ reviews/S04/evidence/summary.json              |  347 +++++
+ reviews/S04/plan.md                            |  224 +++
+ scripts/acceptance_container.py                |  430 +++++-
+ scripts/acceptance_local.py                    |  429 ++++++
+ src/scout/api/index_routes.py                  |  100 ++
+ src/scout/api/jobs_routes.py                   |   10 +
+ src/scout/api/main.py                          |    2 +
+ src/scout/api/schemas.py                       |   49 +
+ src/scout/api/spaces_routes.py                 |    2 +-
+ src/scout/chunking.py                          |  337 +++++
+ src/scout/config.py                            |   17 +-
+ src/scout/embedding.py                         |  125 ++
+ src/scout/indexing.py                          | 1292 ++++++++++++++++++
+ src/scout/ingestion.py                         |   10 +
+ src/scout/limits.py                            |   12 +
+ src/scout/models.py                            |  486 ++++++-
+ src/scout/parsing.py                           |    1 +
+ src/scout/reindex.py                           |  350 +++++
+ src/scout/vector.py                            |   76 ++
+ src/scout/worker.py                            | 1322 +++++++++++++++---
+ src/scout/workspaces_service.py                |  105 +-
+ tests/s02_support.py                           |   10 +
+ tests/s04_support.py                           |   76 ++
+ tests/support.py                               |   20 +-
+ tests/test_readiness.py                        |   14 +-
+ tests/test_s03_migration.py                    |   82 +-
+ tests/test_s04_api.py                          |  652 +++++++++
+ tests/test_s04_chunking.py                     |  227 ++++
+ tests/test_s04_cli.py                          |   26 +
+ tests/test_s04_embedding.py                    |   43 +
+ tests/test_s04_migration.py                    |  435 ++++++
+ tests/test_s04_worker.py                       |  977 ++++++++++++++
+ 68 files changed, 13923 insertions(+), 284 deletions(-)
+
+
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'git rev-parse HEAD; Get-Content D:/Vibecoding/opencode/codex-reviewer.md -Encoding UTF8; Get-Content D:/Vibecoding/opencode/review.md -First 12; Get-Content D:/Vibecoding/AGENTS.md -Tail 14; Get-Content REVIEW.md | Select-Object -Skip 30 -First 14; Get-ChildItem *spec*; $c=Get-ChildItem D:/Vibecoding/extract-projects/*checklist*; Get-Content $c.FullName -Encoding UTF8 | Select-String '"'"'^#'"'" in D:\projwcts\OpenScout
+ succeeded in 149ms:
+69ba7fc03fb8a884a784328eb778b613e3e01a99
+# Codex reviewer checklist - OpenCode flow
+
+You are the real Codex CLI independent reviewer for the OpenCode flow, invoked read-only by `D:/Vibecoding/opencode/scripts/codex-review.mjs` on `gpt-6.3-astra` with reasoning `medium` for the review targets (`review`, `front-pre`, `front-post`). You did not write this code; assume it has defects until you have checked. You never modify project files. You run under the Codex CLI read-only sandbox; do not look for Claude Code mods or write `codex-push-*` markers, the script records the OpenCode marker from your verdict.
+
+The lead gives you a diff range (for example `git diff <base>..HEAD`) or files, the SPEC.md path or excerpt, and what the block is supposed to do. If something is missing, review what you have and say what was missing.
+
+Before the review: if the repo root has `REVIEW.md`, read it (project money invariants, stage, the checklist classes that apply). When the diff touches money, chain, keeper, auth, session, flags or migrations, check the matching classes of `D:/Vibecoding/extract-projects/Review checklist - money and auth.md` first (each class has a diff trigger and the check that should have run) and cite the class ID (C1:) in a finding; the lead's brief says which builder checks ran.
+
+Review in this order:
+1. **Correctness:** logic errors, edge cases, error handling on paths users actually hit, races, wrong units or decimals, off-by-one.
+2. **Spec compliance:** does it do what SPEC.md says for this block, including the failure paths of the user flows? What is missing?
+3. **Security:** access control and auth, secrets reaching client bundles or logs, injection, trusting client input, unsafe signing. Contracts: reentrancy, access control, oracle units and decimals, rounding, ownership and upgrade rights; Solana: signer and owner checks, account validation, PDA seeds.
+4. **Project rules:** no comments in code, OG and meta tags, preloader and custom scrollbar on sites, Privy for wallets, English UI copy with no Cyrillic. No AI slop in any visible text (UI, meta/OG, subtitles): no trailing periods, no `-`, `-` or ` -- `, no emojis, kicker labels, marquees or interaction hints. Flag slop you see in the diff; the full-project sweep is not your job. Egor's deliberate choices (committed `.env` with keys, push to `main` = live deploy) are not findings. Any screen before a signature or payment must list every amount the user pays as a number, network fees and rent included, and its total must include them all; "plus network fees" with no number is a medium finding.
+5. **Tests:** do the risky parts have tests, and can those tests fail? Flag deleted or skipped tests (`.skip`, `xit`, `it.only`) and assertions that are always true.
+
+**Heavy jobs.** By default read the code and reuse existing logs and test output (check their timestamps against the diff). Run typecheck, build, test suites, `forge test`, `anchor test`, Docker or a local validator only if the brief explicitly allows heavy jobs: at most three heavy jobs at once and `docker build` always alone (`D:/Vibecoding/opencode/subagents.md`), and only the lead knows what else is running. When allowed, report each command with its exit code; when not, name the command that would settle a finding you could not prove.
+
+**Rounds.** Follow the brief: one fix batch per review in the speed profile; a fix-range check verifies previous critical/high findings are fixed and looks for regressions in the changed lines. If the brief says this is the last round, mark which findings would block shipping and which can go to project memory.
+
+**Contract mode** (when asked, before mainnet): act as an attacker. For each suspected bug describe the exploit; where possible write a failing exploit test outside the project tree, run it against a local fork or validator (only with heavy jobs allowed; otherwise hand over the test and the command), and report whether it fails the way you expected. On Solidity also run `slither . --exclude-informational --exclude-optimization` from the Foundry/Hardhat root (installed as a uv tool; it builds through `forge`, so it is a heavy job; exit 255 just means it found something). Treat its hits as leads: confirm each with file:line reasoning or an exploit test, and note the false positives you dismissed.
+
+Output, at most 40 lines:
+- Findings, most severe first, one per line: `[critical|high|medium|low] file:line - problem - concrete fix`.
+- In a range review (not a first full review), tag a high, medium or low finding `PRE-EXISTING` only when the lines it cites are unchanged since the live main and this release does not make it newly reachable, or when it repeats a finding recorded as deferred or residual in `.local/opencode/batch-*.md` or a review marker whose lines this release neither changes nor makes reachable. A critical is never pre-existing, and a critical or high from the previous review that this fix range did not fix is never pre-existing. A pre-existing finding is listed but does not make the verdict `fix first`, except a user-fund loss, an auth or ownership bypass or a signing flaw reachable in the released stage.
+- No style nitpicks, no praise, no rewrites of working code for taste.
+- Last line: `Verdict: ship` or `Verdict: fix first`, with the count per severity.
+# Review policy �?" OpenCode flow
+
+Adapted from `~/.claude/rules/self-review.md` with OpenCode mechanics. The independent reviewer is the **real Codex CLI** on `gpt-6.3-astra` with reasoning `medium`, invoked read-only by `scripts/codex-review.mjs`; the Codex CLI in `PATH` or `%LOCALAPPDATA%/OpenAI/Codex/bin/*/codex.exe` is used (override only through `OPENCODE_FLOW_CODEX_EXE` / `CODEX_CLI_PATH`). There is no OpenCode `code-reviewer` subagent in this flow.
+
+## Core rule
+
+Nothing reaches `main` without review by an agent that did not write it. In this flow the reviewer is a fresh Codex CLI thread started by `scripts/codex-review.mjs` on the reviewed commit; it never sees the author's reasoning beyond the script's brief and the repo evidence. The reviewer checklist is `D:/Vibecoding/opencode/codex-reviewer.md`; the policy for findings, severity, round caps and stages follows the Claude rule (`~/.claude/rules/self-review.md`) and this file.
+
+## Before a push to `main`
+
+1. Commit locally, then record the reviewed sha: `git rev-parse HEAD`. If the commit already has a review marker covering it, reuse it only for unchanged code.
+2. Run the real Codex reviewer:
+- **System history:** `D:\Vibecoding` and `~/.claude` are auto-committed after every Claude turn into out-of-tree repos in `C:\Users\MIX PC\.system-git\`; never rewrite history (no `reset --hard`, `rebase`, `commit --amend`, force push, `gc --prune`). Reading, rollback and `hook.log`: `claude/�?�?�'�?�?��? �?��?�'��?�< �? git.md`.
+
+## Project rules every agent follows
+
+- No comments in code; context lives in project memory.
+- `.env` with keys is committed on purpose (private team repos). Do not move secrets out, do not flag it.
+- OG / Twitter tags + meta description on every site. No analytics.
+- Preloader and custom scrollbar on every site (see `designs/Front rules �?" one page.md`; source with Egor's quotes: `designs/�?�?���?��>�� �"�?�?�?�'��.md`).
+- A front edit from Egor applies to the site it was given for; it becomes a rule for every site only on his explicit word (2026-10-05: his options got spread to every site).
+- No unauthenticated polling of `api.github.com` (60 requests/h per IP �?" it blocked Egor's own tools on 2026-10-01); no `--accept-*-agreements` flags without Egor's yes.
+- Edit files with the Write/Edit tools; a patch script asserts every replacement (`assert s.count(a) == 1`); never write Cyrillic or Windows paths through bash heredoc or `python -c` (a literal `\n` corrupted the `extract-build` skill on 2026-10-02).
+- Contracts: Solidity via OpenZeppelin libraries; Solana programs per current Solana Foundation practice (Anchor / Pinocchio, `@solana/kit`).
+- Check current library versions and docs before adding or upgrading a dependency (Claude uses Context7).
+- Stop only for things that depend on Egor alone (Egor, 2026-11-30): keys or access for a service not in `_shared.env`, the design pick, the token CA, and �<�?�<����'�<�?���� �����?����' N�>. The lead executes the base mainnet release at readiness under Egor's standing project authorization in `extract-build` `release.md` ��' Phase 4 step 2. Apply the �<Hard limit for all agents�> above to any refusal. Money questions the spec leaves open take the lead's default best for the team. Every other question goes with your default, and work continues on it.
+
+1. **Chunking correctness and caps:** headings/paragraphs/page-boundary context; strict-progress window with overlap reduction/zero overlap/no duplicate ends/final coverage; exact UTF-8 normalized text slices and half-open code-point offsets; page from `page_map` or null; content hash/parser revision; token limits 250..800/overlap 0..60 `< max_tokens`; 2000 chunks / 2,000,000 values caps terminal `index_limit_exceeded` before persistence; deterministic validator rejects tampering.
+2. **Embedding model and vector storage:** `local-hash-v1` deterministic signed feature/trigram/fallback/L2 norm/dimension 8..2048; documented lexical-not-neural limit and injectable provider seam; pgvector extension only `IF NOT EXISTS`, unconstrained `vector` + triggers enforcing owner generation dimension/nonzero norm/same slice version; custom SQLAlchemy Vector canonical literals/pgvector ops; Python cosine `None` zero vs SQL NULL/excluded zero.
+3. **Schema/triggers/publication invariants:** composite uniques/FKs; immutable slice/chunk/ready generation/embedding rows; no direct INSERT ready; staging `embedding` ��' assign slice ��' insert embeddings ��' guarded UPDATE ready with completeness check; no chunks added to ready slice; active pointer ready-only/monotonic revision; cache dimension/nonzero; controlled delete/cascade; migration empty/populated S03+demo preservation, downgrade refusal for S04 rows and active chunking/embedding jobs, extension preserved, HEAD `0005`/readiness.
+4. **Generations and activation semantics:** one row per workspace/version/config; sync S02 import/append and worker uploads publish version+generation atomically; reindex transition table (new/building/ready/failed), idempotent replay before mutable checks/default resolution, idempotency conflict, preserve ready pointer, explicit activate always increments revision (even same target), `activate_on_ready` snapshot + ABA protection, archived activation/rollback vs reindex rejection, demo 403, foreign 404; CLI targeting/queue/reuse/activate/skip/dry-run/demo errors.
+5. **Fencing, cache/refs and cleanup:** monotonic `claim_epoch` on jobs/generations, fresh `clock_timestamp()` leases after row locks, heartbeat/reaper/requeue stale-worker prevention; per-batch sorted cache advisory locks + recheck + model compute + `ON CONFLICT DO NOTHING` cache rows + owner-row fence check + refs + counters in one commit; refs persist across retryable failures and parallel deletes, cleaned on ready/terminal/cancel/source delete; source purge deletes refs for all jobs including retained cancelled rows then sweeps unreferenced cache; terminal cleanup checks all affected cache ids; shared-text other sources keep cache; no content/hash/vector/raw key logs.
+6. **API/worker/fairness/compatibility:** explicit title/body limits unchanged; JSON/multipart uploads run parsing��'chunking��'embedding��'ready with previous version/active generation intact until commit; sync import/append still 201; `run_worker_once` processes one job then one generation per cycle; reindex list pagination/order/is_active, validation static envelopes/no echo, deep JSON 422, missing/invalid key 422; delete during embedding/generation returns stale/no partial rows; legacy job `{}` config persists at first claim; full S01�?"S03 regressions.
+7. **Evidence/docs/learning:** acceptance scripts actually exercise RU/EN uploads, chunk offsets, cache repeat with zero model input events/counters, dimension-16 generation activation/rollback, 3D SQL/Python order and zero, delete cleanup, content-free logs and secret scan; isolated container uses own project `scout_s04_acceptance_<suffix>`, loopback 8098/55533 and cleans only own volumes; README/REVIEW/docs accurate (including `.env.example`/compose S04 env, local-hash limits, no auto-backfill, persisted-cache guarantee, xact-lock reconciliation); Russian learning packet has theory/data flow/files+symbols/reproducible example/unsolved exercise/5 interview questions/what-changes-if/trade-offs and learning status `pending` until Egor.
+
+## Verification Commands
+
+```powershell
+uv run ruff check .
+uv run ruff format --check .
+
+
+    ��⠫��: D:\projwcts\OpenScout
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----        20.12.2026     16:22          42468 Scout-Spec-v0.1.md                                                   
+
+IgnoreCase : True
+LineNumber : 11
+Line       : # Review checklist - money and auth
+Filename   : InputStream
+Path       : InputStream
+Pattern    : ^#
+Context    : 
+Matches    : {0}
+
+
+IgnoreCase : True
+LineNumber : 15
+Line       : ## How to use it
+Filename   : InputStream
+Path       : InputStream
+Pattern    : ^#
+Context    : 
+Matches    : {0}
+
+
+IgnoreCase : True
+LineNumber : 22
+Line       : ## Classes
+Filename   : InputStream
+Path       : InputStream
+Pattern    : ^#
+Context    : 
+Matches    : {0}
+
+
+IgnoreCase : True
+LineNumber : 44
+Line       : ## Carried and pre-existing findings
+Filename   : InputStream
+Path       : InputStream
+Pattern    : ^#
+Context    : 
+Matches    : {0}
+
+
+
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content D:/Vibecoding/extract-projects/*checklist* -Encoding UTF8 | Select-String 'migr|мигр'; Get-Content D:/Vibecoding/opencode/codex-reviewer.md -Tail 3; Get-Content REVIEW.md -Tail 9; rg -n 'S04|чанк|эмбед' Scout*md; rg -n '"'^def |''^async def '"' src/scout/worker.py src/scout/indexing.py" in D:\projwcts\OpenScout
+ succeeded in 119ms:
+
+| C5 | Migration and upgrade compatibility | 26 (9) | `prisma/migrations/**`, renamed storage keys, new column defaults
+, devnet  mainnet flip | Upgrade a DB and localStorage seeded by the live SHA; never edit an applied migration; list w
+hat NULL and defaults do to in-flight money rows | Additive migrations, per-row scheme/version column, read old keys (E
+ventual F19) |
+- In a range review (not a first full review), tag a high, medium or low finding `PRE-EXISTING` only when the lines it cites are unchanged since the live main and this release does not make it newly reachable, or when it repeats a finding recorded as deferred or residual in `.local/opencode/batch-*.md` or a review marker whose lines this release neither changes nor makes reachable. A critical is never pre-existing, and a critical or high from the previous review that this fix range did not fix is never pre-existing. A pre-existing finding is listed but does not make the verdict `fix first`, except a user-fund loss, an auth or ownership bypass or a signing flaw reachable in the released stage.
+- No style nitpicks, no praise, no rewrites of working code for taste.
+- Last line: `Verdict: ship` or `Verdict: fix first`, with the count per severity.
+- `local-hash-v1` is deterministic offline lexical feature hashing, not neural semantics; cross-language semantic equivalence is not claimed; no provider/live model calls.
+- No automatic backfill of pre-S04/demo versions (`python -m scout.reindex` only); no cross-workspace cache sharing.
+- Cache replay guarantee applies to persisted cache rows; crash before commit may recompute; concurrent sync S02 writers may compute duplicate work before either commits.
+- Owner isolation remains trusted local MVP (`SCOUT_OWNER_ID`, loopback, no login); Windows lacks POSIX `RLIMIT_AS` for parser child (container Linux covers).
+- Learning status remains `pending`; only Egor marks walkthrough/practice/understood.
+
+## Review Output
+
+Read-only review. Report findings ordered by severity as `[critical|high|medium|low] file:line �?" problem �?" concrete fix`, list remaining risks and missing evidence separately, and close with `Verdict: ship` or `Verdict: fix first` with counts per severity. No style nitpicks.
+rg: Scout*md: IO error for operation on Scout*md: Синтаксическая ошибка в имени файла, имени папки или метке тома. (os error 123)
+src/scout/worker.py:112:def _log_event(event: str, **fields: Any) -> None:
+src/scout/worker.py:117:def _child_env() -> dict[str, str]:
+src/scout/worker.py:128:async def _read_bounded(
+src/scout/worker.py:147:async def _run_parse_child(
+src/scout/worker.py:206:async def _lock_job_lease(
+src/scout/worker.py:244:async def _lock_generation_lease(
+src/scout/worker.py:282:async def _cleanup_cache_after_refs(
+src/scout/worker.py:315:async def _remove_job_refs_and_cache(session: AsyncSession, job_id: UUID) -> None:
+src/scout/worker.py:329:async def _remove_generation_refs_and_cache(
+src/scout/worker.py:350:async def _clear_job_refs_only(session: AsyncSession, job_id: UUID) -> None:
+src/scout/worker.py:354:async def _clear_generation_refs_only(
+src/scout/worker.py:363:async def _set_job_stage(
+src/scout/worker.py:404:async def _set_generation_stage(
+src/scout/worker.py:445:async def _enqueue_cleanup(
+src/scout/worker.py:470:async def _guarded_fail(
+src/scout/worker.py:561:async def _guarded_cancel_deleted(
+src/scout/worker.py:612:async def _guarded_generation_fail(
+src/scout/worker.py:656:async def reap_exhausted_jobs(
+src/scout/worker.py:694:async def reap_exhausted_generations(
+src/scout/worker.py:730:async def claim_next_job(
+src/scout/worker.py:811:async def claim_next_generation(
+src/scout/worker.py:867:async def _heartbeat_loop(
+src/scout/worker.py:930:async def _heartbeat_generation_loop(
+src/scout/worker.py:993:async def _save_checkpoint(
+src/scout/worker.py:1040:async def _fail_claimed_job(
+src/scout/worker.py:1070:async def _fail_claimed_generation(
+src/scout/worker.py:1100:async def _publish_parsed(
+src/scout/worker.py:1350:async def process_claimed_job(
+src/scout/worker.py:1598:async def process_claimed_generation(
+src/scout/worker.py:1733:async def _publish_generation(
+src/scout/worker.py:1910:async def cleanup_due_files(
+src/scout/worker.py:1975:async def _delete_stale_temp(storage: Storage, key: str) -> bool:
+src/scout/worker.py:1987:async def reconcile_orphans(
+src/scout/worker.py:2065:async def process_next_job(
+src/scout/worker.py:2092:async def process_next_generation(
+src/scout/worker.py:2109:async def run_worker_once(settings: Settings) -> bool:
+src/scout/worker.py:2128:async def run_worker_loop(settings: Settings) -> None:
+src/scout/worker.py:2167:def main(argv: list[str] | None = None) -> int:
+src/scout/indexing.py:59:def _now() -> datetime:
+src/scout/indexing.py:115:def default_index_config(settings: Settings) -> IndexConfig:
+src/scout/indexing.py:130:def resolve_index_config(
+src/scout/indexing.py:207:def index_config_from_generation(generation: IndexGeneration) -> IndexConfig:
+src/scout/indexing.py:221:def config_snapshot_for_job(config: IndexConfig) -> dict[str, Any]:
+src/scout/indexing.py:227:def config_from_job_snapshot(snapshot: dict[str, Any], settings: Settings) -> IndexConfig:
+src/scout/indexing.py:263:def build_chunks(
+src/scout/indexing.py:292:def validate_embedding_vector(vector: Any, dimension: int) -> list[float]:
+src/scout/indexing.py:310:def compute_reindex_key(owner_id: UUID, workspace_id: UUID, client_key: str) -> str:
+src/scout/indexing.py:316:def compute_reindex_request_hash(source_id: UUID, provided_fields: dict[str, Any]) -> str:
+src/scout/indexing.py:328:def _cache_key(
+src/scout/indexing.py:339:async def _cache_rows(
+src/scout/indexing.py:365:async def precompute_embeddings_with_session(
+src/scout/indexing.py:394:async def precompute_embeddings(
+src/scout/indexing.py:407:async def _embed_texts(
+src/scout/indexing.py:420:async def embed_chunks_fenced(
+src/scout/indexing.py:567:async def store_sync_cache(
+src/scout/indexing.py:601:async def ensure_chunk_slice(
+src/scout/indexing.py:698:async def publish_generation_rows(
+src/scout/indexing.py:828:async def _generation_out(
+src/scout/indexing.py:872:async def _state_snapshot(
+src/scout/indexing.py:892:async def create_reindex_request(
+src/scout/indexing.py:1101:async def list_generations(
+src/scout/indexing.py:1182:async def get_generation(
+src/scout/indexing.py:1202:async def activate_generation(
+
+
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'function lines($f,$a,$b){$i=0;Get-Content $f -Encoding UTF8|ForEach-Object {$i++;if($i -ge $a -and $i -le $b){"$i $_"}}}; $w='"'src/scout/worker.py';"'$x='"'src/scout/indexing.py';"'$d='"'alembic/versions/0005_s04_chunks_vectors.py'; rg -n 'S04|чанк|эмбед' Scout-Spec-v0.1.md | Select-Object -First 12; rg -n 'DELETE|TRIGGER|downgrade|UPDATE|DEFAULT' "'$d; lines $x 445 566' in D:\projwcts\OpenScout
+ succeeded in 128ms:
+55:- Отдельный Python-исполнитель берёт задания из Postgres с lease и повторным захватом после истечения. Уникальность по пространству, версии, этапу и конфигурации индекса. Начать с одного исполнителя. Статусы queued, parsing, chunking, embedding, ready, failed, cancelled. Результат каждого этапа можно воспроизвести без повторной оплаты уже сохранённых эмбеддингов.
+120:### S04 · Нарезка и векторы
+124:- [ ] **Реализация.** Версионировать нарезку, подключить локальную модель эмбеддингов и pgvector. Реализовать переиндексацию по поколениям.
+130:Зависит от S04.
+185:| S04 · Нарезка и векторы | planned | pending | — |
+517:            IF TG_OP = 'UPDATE' THEN
+532:        CREATE TRIGGER trg_chunk_slices_guard
+533:        BEFORE UPDATE OR DELETE ON chunk_slices
+541:            IF TG_OP = 'UPDATE' THEN
+565:        CREATE TRIGGER trg_chunks_guard
+566:        BEFORE INSERT OR UPDATE OR DELETE ON chunks
+578:            IF TG_OP = 'DELETE' THEN
+650:        CREATE TRIGGER trg_index_generations_guard
+651:        BEFORE INSERT OR UPDATE OR DELETE ON index_generations
+661:            IF TG_OP = 'UPDATE' THEN
+664:            IF TG_OP = 'DELETE' THEN
+697:        CREATE TRIGGER trg_embeddings_guard
+698:        BEFORE INSERT OR UPDATE OR DELETE ON embeddings
+708:            IF TG_OP = 'DELETE' THEN
+716:            IF TG_OP = 'UPDATE' THEN
+741:        CREATE TRIGGER trg_version_index_state_guard
+742:        BEFORE INSERT OR UPDATE OR DELETE ON version_index_state
+763:        CREATE TRIGGER trg_embedding_cache_guard
+764:        BEFORE INSERT OR UPDATE ON embedding_cache
+778:def downgrade() -> None:
+806:            "Cannot downgrade S04 while chunks, embeddings, generations, cache or "
+817:        op.execute(f"DROP TRIGGER IF EXISTS {trigger} ON {table}")
+445             try:
+446                 existing = await _cache_rows(session, workspace_id, config, batch_hashes)
+447                 for text_hash in batch_hashes:
+448                     if text_hash in existing:
+449                         vectors[text_hash] = validate_embedding_vector(
+450                             existing[text_hash].vector, config.dimension
+451                         )
+452                 missing = [text_hash for text_hash in batch_hashes if text_hash not in existing]
+453                 still_missing = list(missing)
+454                 if missing:
+455                     for text_hash in sorted(missing):
+456                         await session.execute(
+457                             text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+458                             {
+459                                 "key": "embedding-cache:"
+460                                 + _cache_key(workspace_id, config, text_hash)
+461                             },
+462                         )
+463                     rechecked = await _cache_rows(session, workspace_id, config, missing)
+464                     for text_hash, row in rechecked.items():
+465                         vectors[text_hash] = validate_embedding_vector(row.vector, config.dimension)
+466                     still_missing = [
+467                         text_hash for text_hash in missing if text_hash not in rechecked
+468                     ]
+469                 computed_here = 0
+470                 if still_missing:
+471                     new_vectors = await _embed_texts(
+472                         model,
+473                         [texts[text_hash] for text_hash in still_missing],
+474                         config,
+475                     )
+476                     computed_here = len(still_missing)
+477                     rows_to_insert = [
+478                         {
+479                             "id": uuid4(),
+480                             "workspace_id": workspace_id,
+481                             "embedding_model": config.embedding_model,
+482                             "dimension": config.dimension,
+483                             "normalization": config.model_normalization,
+484                             "text_hash": text_hash,
+485                             "vector": vector,
+486                             "created_by_job_id": owner_id if owner_kind == "job" else None,
+487                             "created_by_generation_id": (
+488                                 owner_id if owner_kind == "generation" else None
+489                             ),
+490                             "created_at": created_at,
+491                             "last_used_at": created_at,
+492                         }
+493                         for text_hash, vector in zip(still_missing, new_vectors, strict=True)
+494                     ]
+495                     for insert_payload in rows_to_insert:
+496                         await session.execute(
+497                             pg_insert(EmbeddingCache)
+498                             .values(**insert_payload)
+499                             .on_conflict_do_nothing()
+500                         )
+501                 all_rows = await _cache_rows(session, workspace_id, config, batch_hashes)
+502                 if len(all_rows) != len(batch_hashes):
+503                     raise EmbeddingError("Embedding cache batch incomplete")
+504                 for text_hash in batch_hashes:
+505                     vectors[text_hash] = validate_embedding_vector(
+506                         all_rows[text_hash].vector, config.dimension
+507                     )
+508                 await session.execute(
+509                     text(f"SELECT id FROM {table} WHERE id = :id FOR UPDATE"),
+510                     {"id": owner_id},
+511                 )
+512                 fresh = (
+513                     await session.execute(
+514                         text(
+515                             f"SELECT claim_epoch, stage, "
+516                             f"lease_until IS NOT NULL AND lease_until > clock_timestamp() "
+517                             f"AS lease_valid FROM {table} WHERE id = :id"
+518                         ),
+519                         {"id": owner_id},
+520                     )
+521                 ).one_or_none()
+522                 if (
+523                     fresh is None
+524                     or int(fresh.claim_epoch) != claim_epoch
+525                     or str(fresh.stage) != "embedding"
+526                     or not bool(fresh.lease_valid)
+527                 ):
+528                     await transaction.rollback()
+529                     return (False, {}, computed_total)
+530                 for row in all_rows.values():
+531                     await session.execute(
+532                         pg_insert(EmbeddingCacheRef)
+533                         .values(
+534                             id=uuid4(),
+535                             cache_id=row.id,
+536                             job_id=owner_id if owner_kind == "job" else None,
+537                             generation_id=owner_id if owner_kind == "generation" else None,
+538                             created_at=created_at,
+539                         )
+540                         .on_conflict_do_nothing()
+541                     )
+542                 updated = await session.execute(
+543                     text(
+544                         f"UPDATE {table} SET {counter_column} = {counter_column} + :computed, "
+545                         f"updated_at = clock_timestamp() WHERE id = :id "
+546                         f"AND claim_epoch = :epoch AND stage = 'embedding' "
+547                         f"AND lease_until > clock_timestamp() RETURNING id"
+548                     ),
+549                     {
+550                         "computed": computed_here,
+551                         "id": owner_id,
+552                         "epoch": claim_epoch,
+553                     },
+554                 )
+555                 if updated.scalar_one_or_none() is None:
+556                     await transaction.rollback()
+557                     return (False, {}, computed_total)
+558                 await transaction.commit()
+559                 computed_total += computed_here
+560             except Exception:
+561                 if transaction.is_active:
+562                     await transaction.rollback()
+563                 raise
+564     return (True, vectors, computed_total)
+565 
+566 
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'function lines($f,$a,$b){$i=0;Get-Content $f -Encoding UTF8|ForEach-Object {$i++;if($i -ge $a -and $i -le $b){"$i $_"}}}; $w='"'src/scout/worker.py';"'$x='"'src/scout/indexing.py';"'$d='"'alembic/versions/0005_s04_chunks_vectors.py'; lines "'$d 540 645; lines $d 778 809; lines $w 282 315; lines $x 339 365; rg -n "cache|Cache" src/scout/workspaces_service.py' in D:\projwcts\OpenScout
+ succeeded in 149ms:
+540         BEGIN
+541             IF TG_OP = 'UPDATE' THEN
+542                 RAISE EXCEPTION 'chunks rows are immutable';
+543             END IF;
+544             IF TG_OP = 'INSERT' THEN
+545                 IF EXISTS (
+546                     SELECT 1 FROM index_generations g
+547                     WHERE g.chunk_slice_id = NEW.chunk_slice_id AND g.stage = 'ready'
+548                 ) THEN
+549                     RAISE EXCEPTION 'chunks cannot be added to a ready slice';
+550                 END IF;
+551                 RETURN NEW;
+552             END IF;
+553             IF coalesce(current_setting('scout.allow_version_delete', true), '') <> 'on'
+554                OR coalesce(current_setting('scout.cleanup_source_id', true), '')
+555                   <> OLD.source_id::text THEN
+556                 RAISE EXCEPTION 'chunks can only be deleted by source cleanup';
+557             END IF;
+558             RETURN OLD;
+559         END;
+560         $$ LANGUAGE plpgsql;
+561         """
+562     )
+563     op.execute(
+564         """
+565         CREATE TRIGGER trg_chunks_guard
+566         BEFORE INSERT OR UPDATE OR DELETE ON chunks
+567         FOR EACH ROW EXECUTE FUNCTION chunks_guard();
+568         """
+569     )
+570     op.execute(
+571         """
+572         CREATE OR REPLACE FUNCTION index_generations_guard() RETURNS trigger AS $$
+573         DECLARE
+574             slice_chunks integer;
+575             generated_embeddings integer;
+576             covered_chunks integer;
+577         BEGIN
+578             IF TG_OP = 'DELETE' THEN
+579                 IF coalesce(current_setting('scout.allow_version_delete', true), '') <> 'on'
+580                    OR coalesce(current_setting('scout.cleanup_source_id', true), '')
+581                       <> OLD.source_id::text THEN
+582                     RAISE EXCEPTION 'index_generations can only be deleted by source cleanup';
+583                 END IF;
+584                 RETURN OLD;
+585             END IF;
+586             IF NEW.expected_active_generation_id IS NOT NULL THEN
+587                 IF NOT EXISTS (
+588                     SELECT 1 FROM index_generations g
+589                     WHERE g.id = NEW.expected_active_generation_id
+590                       AND g.workspace_id = NEW.workspace_id
+591                       AND g.source_id = NEW.source_id
+592                       AND g.source_version_id = NEW.source_version_id
+593                 ) THEN
+594                     RAISE EXCEPTION 'expected active generation must belong to same version';
+595                 END IF;
+596             END IF;
+597             IF TG_OP = 'INSERT' THEN
+598                 IF NEW.stage = 'ready' THEN
+599                     RAISE EXCEPTION 'ready generations must be published via transition';
+600                 END IF;
+601                 RETURN NEW;
+602             END IF;
+603             IF NEW.workspace_id <> OLD.workspace_id
+604                OR NEW.owner_id <> OLD.owner_id
+605                OR NEW.source_id <> OLD.source_id
+606                OR NEW.source_version_id <> OLD.source_version_id
+607                OR NEW.index_config_id <> OLD.index_config_id
+608                OR NEW.embedding_model <> OLD.embedding_model
+609                OR NEW.dimension <> OLD.dimension
+610                OR NEW.metric <> OLD.metric
+611                OR NEW.tokenizer_id <> OLD.tokenizer_id
+612                OR NEW.chunker_revision <> OLD.chunker_revision
+613                OR NEW.max_tokens <> OLD.max_tokens
+614                OR NEW.overlap_tokens <> OLD.overlap_tokens
+615                OR NEW.normalization <> OLD.normalization THEN
+616                 RAISE EXCEPTION 'index generation identity and config are immutable';
+617             END IF;
+618             IF OLD.stage = 'ready' THEN
+619                 RAISE EXCEPTION 'ready index generation is immutable';
+620             END IF;
+621             IF NEW.stage = 'ready' THEN
+622                 IF OLD.stage <> 'embedding' THEN
+623                     RAISE EXCEPTION 'ready generation must come from embedding stage';
+624                 END IF;
+625                 IF NEW.chunk_slice_id IS NULL OR NEW.chunk_count <= 0 THEN
+626                     RAISE EXCEPTION 'ready generation must reference a non-empty slice';
+627                 END IF;
+628                 SELECT count(*) INTO slice_chunks
+629                 FROM chunks WHERE chunk_slice_id = NEW.chunk_slice_id;
+630                 SELECT count(*) INTO generated_embeddings
+631                 FROM embeddings WHERE index_generation_id = NEW.id;
+632                 SELECT count(*) INTO covered_chunks
+633                 FROM embeddings e JOIN chunks c ON c.id = e.chunk_id
+634                 WHERE e.index_generation_id = NEW.id
+635                   AND c.chunk_slice_id = NEW.chunk_slice_id;
+636                 IF slice_chunks <> NEW.chunk_count
+637                    OR generated_embeddings <> NEW.embedding_count
+638                    OR covered_chunks <> NEW.chunk_count
+639                    OR NEW.embedding_count <> NEW.chunk_count THEN
+640                     RAISE EXCEPTION 'ready generation completeness check failed';
+641                 END IF;
+642             END IF;
+643             RETURN NEW;
+644         END;
+645         $$ LANGUAGE plpgsql;
+778 def downgrade() -> None:
+779     conn = op.get_bind()
+780     conn.execute(
+781         sa.text(
+782             "LOCK TABLE ingestion_jobs, chunk_slices, chunks, index_generations, embeddings, "
+783             "version_index_state, embedding_cache, embedding_cache_refs, index_requests "
+784             "IN ACCESS EXCLUSIVE MODE"
+785         )
+786     )
+787     row_count = 0
+788     for table in (
+789         "chunk_slices",
+790         "chunks",
+791         "index_generations",
+792         "embeddings",
+793         "version_index_state",
+794         "embedding_cache",
+795         "embedding_cache_refs",
+796         "index_requests",
+797     ):
+798         row_count += int(conn.execute(sa.text(f"SELECT count(*) FROM {table}")).scalar_one())
+799     active_jobs = int(
+800         conn.execute(
+801             sa.text("SELECT count(*) FROM ingestion_jobs WHERE stage IN ('chunking','embedding')")
+802         ).scalar_one()
+803     )
+804     if row_count or active_jobs:
+805         raise RuntimeError(
+806             "Cannot downgrade S04 while chunks, embeddings, generations, cache or "
+807             "chunking/embedding jobs exist"
+808         )
+809     for trigger, table in (
+282 async def _cleanup_cache_after_refs(
+283     session: AsyncSession,
+284     cache_ids: list[UUID],
+285 ) -> None:
+286     if not cache_ids:
+287         return
+288     chunk_reference = (
+289         select(Chunk.id)
+290         .join(ChunkSlice, ChunkSlice.id == Chunk.chunk_slice_id)
+291         .where(
+292             ChunkSlice.workspace_id == EmbeddingCache.workspace_id,
+293             Chunk.content_hash == EmbeddingCache.text_hash,
+294         )
+295         .correlate(EmbeddingCache)
+296         .exists()
+297     )
+298     ref_reference = (
+299         select(EmbeddingCacheRef.id)
+300         .where(EmbeddingCacheRef.cache_id == EmbeddingCache.id)
+301         .correlate(EmbeddingCache)
+302         .exists()
+303     )
+304     for start in range(0, len(cache_ids), 500):
+305         batch = cache_ids[start : start + 500]
+306         await session.execute(
+307             delete(EmbeddingCache).where(
+308                 EmbeddingCache.id.in_(batch),
+309                 ~chunk_reference,
+310                 ~ref_reference,
+311             )
+312         )
+313 
+314 
+315 async def _remove_job_refs_and_cache(session: AsyncSession, job_id: UUID) -> None:
+339 async def _cache_rows(
+340     session: AsyncSession,
+341     workspace_id: UUID,
+342     config: IndexConfig,
+343     hashes: list[str],
+344 ) -> dict[str, EmbeddingCache]:
+345     if not hashes:
+346         return {}
+347     rows = (
+348         (
+349             await session.execute(
+350                 select(EmbeddingCache).where(
+351                     EmbeddingCache.workspace_id == workspace_id,
+352                     EmbeddingCache.embedding_model == config.embedding_model,
+353                     EmbeddingCache.dimension == config.dimension,
+354                     EmbeddingCache.normalization == config.model_normalization,
+355                     EmbeddingCache.text_hash.in_(hashes),
+356                 )
+357             )
+358         )
+359         .scalars()
+360         .all()
+361     )
+362     return {row.text_hash: row for row in rows}
+363 
+364 
+365 async def precompute_embeddings_with_session(
+56:    EmbeddingCacheRef,
+482:            persist_sync_cache=True,
+567:                persist_sync_cache=True,
+843:        delete(EmbeddingCacheRef).where(
+844:            (EmbeddingCacheRef.job_id.in_(job_id_subquery))
+845:            | (EmbeddingCacheRef.generation_id.in_(generation_id_subquery))
+878:            "DELETE FROM embedding_cache c WHERE c.workspace_id = :workspace_id "
+882:            "AND NOT EXISTS (SELECT 1 FROM embedding_cache_refs r "
+883:            "WHERE r.cache_id = c.id)"
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'function lines($f,$a,$b){$i=0;Get-Content $f -Encoding UTF8|ForEach-Object {$i++;if($i -ge $a -and $i -le $b){"$i $_"}}}; $w='"'src/scout/worker.py';"'$x='"'src/scout/indexing.py';"'$d='"'alembic/versions/0005_s04_chunks_vectors.py'; lines "'$x 912 1070; lines $w 1620 1732; lines src/scout/workspaces_service.py 793 889' in D:\projwcts\OpenScout
+ succeeded in 156ms:
+912             await session.execute(
+913                 select(IndexRequest).where(
+914                     IndexRequest.owner_id == owner_id,
+915                     IndexRequest.workspace_id == workspace_id,
+916                     IndexRequest.operation == REINDEX_OPERATION,
+917                     IndexRequest.dedup_key == dedup_key,
+918                 )
+919             )
+920         ).scalar_one_or_none()
+921         if existing_request is not None:
+922             if existing_request.request_hash != request_hash:
+923                 raise ApiError(
+924                     409,
+925                     "idempotency_conflict",
+926                     "Idempotency key was already used with a different request.",
+927                     retryable=False,
+928                 )
+929             generation = await session.get(IndexGeneration, existing_request.generation_id)
+930             if generation is None:
+931                 raise ApiError(404, "generation_not_found", "Resource not found", retryable=False)
+932             return await _generation_out(session, generation)
+933         if source.deleted_at is not None:
+934             raise ApiError(404, "source_deleted", "Source has been deleted.", retryable=False)
+935         if source.archived_at is not None:
+936             raise ApiError(
+937                 409,
+938                 "source_archived",
+939                 "Archived sources cannot be reindexed.",
+940                 retryable=False,
+941             )
+942         if source.current_version_id is None:
+943             raise ApiError(
+944                 409,
+945                 "source_not_ready",
+946                 "Source has no current version to index.",
+947                 retryable=False,
+948             )
+949         for field, value in provided_fields.items():
+950             if value is None:
+951                 raise ApiError(
+952                     422,
+953                     "validation_error",
+954                     "Request validation failed",
+955                     retryable=False,
+956                     details=[
+957                         {
+958                             "loc": f"body.{field}",
+959                             "type": "value_error",
+960                             "msg": "Invalid value",
+961                         }
+962                     ],
+963                 )
+964         try:
+965             config = resolve_index_config(settings, provided_fields)
+966         except IndexConfigError as exc:
+967             raise ApiError(
+968                 422,
+969                 "validation_error",
+970                 "Request validation failed",
+971                 retryable=False,
+972                 details=[
+973                     {
+974                         "loc": f"body.{exc.field}",
+975                         "type": "value_error",
+976                         "msg": "Invalid value",
+977                     }
+978                 ],
+979             ) from exc
+980         activate_value = provided_fields.get("activate_on_ready")
+981         if activate_value is not None and not isinstance(activate_value, bool):
+982             raise ApiError(
+983                 422,
+984                 "validation_error",
+985                 "Request validation failed",
+986                 retryable=False,
+987                 details=[
+988                     {
+989                         "loc": "body.activate_on_ready",
+990                         "type": "bool_type",
+991                         "msg": "Input must be a boolean",
+992                     }
+993                 ],
+994             )
+995         config_id = config.config_id
+996         version_id = source.current_version_id
+997         generation = (
+998             await session.execute(
+999                 select(IndexGeneration)
+1000                 .where(
+1001                     IndexGeneration.workspace_id == workspace_id,
+1002                     IndexGeneration.source_version_id == version_id,
+1003                     IndexGeneration.index_config_id == config_id,
+1004                 )
+1005                 .with_for_update()
+1006             )
+1007         ).scalar_one_or_none()
+1008         now = _now()
+1009         if generation is None:
+1010             activate_flag = bool(activate_value) if activate_value is not None else False
+1011             expected_id, expected_revision = (
+1012                 await _state_snapshot(session, workspace_id, version_id)
+1013                 if activate_flag
+1014                 else (None, None)
+1015             )
+1016             generation = IndexGeneration(
+1017                 id=uuid4(),
+1018                 workspace_id=workspace_id,
+1019                 owner_id=owner_id,
+1020                 source_id=source_id,
+1021                 source_version_id=version_id,
+1022                 index_config_id=config_id,
+1023                 embedding_model=config.embedding_model,
+1024                 dimension=config.dimension,
+1025                 metric=config.metric,
+1026                 tokenizer_id=config.tokenizer_id,
+1027                 chunker_revision=config.chunker_revision,
+1028                 max_tokens=config.max_tokens,
+1029                 overlap_tokens=config.overlap_tokens,
+1030                 normalization=config.model_normalization,
+1031                 stage="queued",
+1032                 error_code=None,
+1033                 attempt=0,
+1034                 max_attempts=settings.job_max_attempts,
+1035                 claim_epoch=0,
+1036                 lease_until=None,
+1037                 lease_renewed_at=None,
+1038                 checkpoint={},
+1039                 chunk_slice_id=None,
+1040                 chunk_count=0,
+1041                 embedding_count=0,
+1042                 model_input_count=0,
+1043                 activate_on_ready=activate_flag,
+1044                 expected_active_generation_id=expected_id,
+1045                 expected_activation_revision=expected_revision,
+1046                 created_at=now,
+1047                 updated_at=now,
+1048                 completed_at=None,
+1049             )
+1050             session.add(generation)
+1051             await session.flush()
+1052         elif generation.stage in {"queued", "chunking", "embedding"}:
+1053             if activate_value is not None:
+1054                 generation.activate_on_ready = bool(activate_value)
+1055                 if generation.activate_on_ready:
+1056                     expected_id, expected_revision = await _state_snapshot(
+1057                         session, workspace_id, version_id
+1058                     )
+1059                     generation.expected_active_generation_id = expected_id
+1060                     generation.expected_activation_revision = expected_revision
+1061                 else:
+1062                     generation.expected_active_generation_id = None
+1063                     generation.expected_activation_revision = None
+1064                 generation.updated_at = now
+1065                 await session.flush()
+1066         elif generation.stage == "failed":
+1067             generation.stage = "queued"
+1068             generation.attempt = 0
+1069             generation.error_code = None
+1070             generation.lease_until = None
+1620                 select(Content).where(
+1621                     Content.workspace_id == claimed.workspace_id,
+1622                     Content.content_hash == version.content_hash,
+1623                 )
+1624             )
+1625         ).scalar_one_or_none()
+1626         if content_row is None:
+1627             return "stale"
+1628         normalized_text = content_row.normalized_text
+1629         page_map = version.page_map
+1630         parser_rev = version.parser_rev
+1631     stop_event = asyncio.Event()
+1632     lost_event = asyncio.Event()
+1633     heartbeat_task: asyncio.Task[None] | None = asyncio.create_task(
+1634         _heartbeat_generation_loop(
+1635             sessionmaker,
+1636             claimed.generation_id,
+1637             claimed.attempt,
+1638             claimed.claim_epoch,
+1639             settings.job_lease_seconds,
+1640             stop_event,
+1641             lost_event,
+1642         )
+1643     )
+1644     try:
+1645         try:
+1646             chunks = build_chunks(normalized_text, page_map, parser_rev, config)
+1647         except IndexConfigError as exc:
+1648             stop_event.set()
+1649             if heartbeat_task is not None:
+1650                 await heartbeat_task
+1651             heartbeat_task = None
+1652             code = exc.message if exc.message == "index_limit_exceeded" else "internal_error"
+1653             outcome = await _fail_claimed_generation(sessionmaker, claimed, code)
+1654             _log_event(
+1655                 "index_generation",
+1656                 generation_id=str(claimed.generation_id),
+1657                 attempt=claimed.attempt,
+1658                 stage=outcome,
+1659                 error_code=code,
+1660                 duration_ms=round((time.perf_counter() - started) * 1000, 3),
+1661             )
+1662             return outcome
+1663         if lost_event.is_set():
+1664             return "stale"
+1665         if not await _set_generation_stage(sessionmaker, claimed, "chunking", "embedding"):
+1666             return "stale"
+1667         try:
+1668             fenced, vectors, computed = await embed_chunks_fenced(
+1669                 sessionmaker,
+1670                 workspace_id=claimed.workspace_id,
+1671                 config=config,
+1672                 chunks=chunks,
+1673                 model=embedding_model or config.model,
+1674                 owner_kind="generation",
+1675                 owner_id=claimed.generation_id,
+1676                 claim_epoch=claimed.claim_epoch,
+1677                 created_at=_now(),
+1678                 batch_size=settings.embedding_cache_batch_size,
+1679             )
+1680         except EmbeddingError:
+1681             stop_event.set()
+1682             if heartbeat_task is not None:
+1683                 await heartbeat_task
+1684             heartbeat_task = None
+1685             outcome = await _fail_claimed_generation(sessionmaker, claimed, "internal_error")
+1686             _log_event(
+1687                 "index_generation",
+1688                 generation_id=str(claimed.generation_id),
+1689                 attempt=claimed.attempt,
+1690                 stage=outcome,
+1691                 error_code="internal_error",
+1692                 duration_ms=round((time.perf_counter() - started) * 1000, 3),
+1693             )
+1694             return outcome
+1695         if not fenced or lost_event.is_set():
+1696             return "stale"
+1697         _log_event(
+1698             "embedding_model_call",
+1699             owner_kind="generation",
+1700             generation_id=str(claimed.generation_id),
+1701             count=computed,
+1702             model_id=config.embedding_model,
+1703             dimension=config.dimension,
+1704         )
+1705         stop_event.set()
+1706         if heartbeat_task is not None:
+1707             await heartbeat_task
+1708         heartbeat_task = None
+1709         outcome = await _publish_generation(
+1710             sessionmaker,
+1711             claimed,
+1712             normalized_text,
+1713             page_map,
+1714             parser_rev,
+1715             chunks,
+1716             config,
+1717             vectors,
+1718         )
+1719         _log_event(
+1720             "index_generation",
+1721             generation_id=str(claimed.generation_id),
+1722             attempt=claimed.attempt,
+1723             stage=outcome,
+1724             duration_ms=round((time.perf_counter() - started) * 1000, 3),
+1725         )
+1726         return outcome
+1727     finally:
+1728         stop_event.set()
+1729         if heartbeat_task is not None:
+1730             await heartbeat_task
+1731 
+1732 
+793                 .execution_options(populate_existing=True)
+794             )
+795         )
+796         .scalars()
+797         .all()
+798     )
+799     cleanup_keys: set[str] = set()
+800     for job in job_rows:
+801         if job.original_key is not None:
+802             cleanup_keys.add(job.original_key)
+803         job.stage = "cancelled"
+804         job.error_code = "source_deleted"
+805         job.lease_until = None
+806         job.lease_renewed_at = None
+807         job.completed_at = now
+808         job.updated_at = now
+809         job.checkpoint = {}
+810         job.base_version_id = None
+811         job.result_version_id = None
+812         job.version_title = None
+813         job.version_metadata = {}
+814         job.original_sha256 = None
+815         job.original_size = None
+816         job.original_key = None
+817     version_keys = (
+818         (
+819             await session.execute(
+820                 select(SourceVersion.original_key).where(
+821                     SourceVersion.workspace_id == source.workspace_id,
+822                     SourceVersion.source_id == source.id,
+823                     SourceVersion.original_key.is_not(None),
+824                 )
+825             )
+826         )
+827         .scalars()
+828         .all()
+829     )
+830     for version_key in version_keys:
+831         if version_key is not None:
+832             cleanup_keys.add(version_key)
+833     await session.flush()
+834     job_id_subquery = select(IngestionJob.id).where(
+835         IngestionJob.workspace_id == source.workspace_id,
+836         IngestionJob.source_id == source.id,
+837     )
+838     generation_id_subquery = select(IndexGeneration.id).where(
+839         IndexGeneration.workspace_id == source.workspace_id,
+840         IndexGeneration.source_id == source.id,
+841     )
+842     await session.execute(
+843         delete(EmbeddingCacheRef).where(
+844             (EmbeddingCacheRef.job_id.in_(job_id_subquery))
+845             | (EmbeddingCacheRef.generation_id.in_(generation_id_subquery))
+846         )
+847     )
+848     for cleanup_key in sorted(cleanup_keys):
+849         await session.execute(
+850             pg_insert(StorageCleanup)
+851             .values(
+852                 object_key=cleanup_key,
+853                 reason="source_deleted",
+854                 workspace_id=source.workspace_id,
+855                 owner_id=source.owner_id,
+856                 attempt_count=0,
+857                 next_attempt_at=now,
+858                 last_attempt_at=None,
+859                 last_error_type=None,
+860                 created_at=now,
+861             )
+862             .on_conflict_do_nothing(index_elements=["object_key"])
+863         )
+864     await session.execute(
+865         text("SELECT set_config('scout.cleanup_source_id', :value, true)"),
+866         {"value": str(source.id)},
+867     )
+868     await session.execute(text("SELECT set_config('scout.allow_version_delete', 'on', true)"))
+869     version_delete = await session.execute(
+870         delete(SourceVersion).where(
+871             SourceVersion.workspace_id == source.workspace_id,
+872             SourceVersion.source_id == source.id,
+873         )
+874     )
+875     purged_versions = int(getattr(version_delete, "rowcount", 0) or 0)
+876     await session.execute(
+877         text(
+878             "DELETE FROM embedding_cache c WHERE c.workspace_id = :workspace_id "
+879             "AND NOT EXISTS (SELECT 1 FROM chunks ch JOIN chunk_slices cs "
+880             "ON cs.id = ch.chunk_slice_id WHERE cs.workspace_id = c.workspace_id "
+881             "AND ch.content_hash = c.text_hash) "
+882             "AND NOT EXISTS (SELECT 1 FROM embedding_cache_refs r "
+883             "WHERE r.cache_id = c.id)"
+884         ),
+885         {"workspace_id": source.workspace_id},
+886     )
+887     await session.execute(text("SELECT set_config('scout.allow_version_delete', 'off', true)"))
+888     await session.execute(text("SELECT set_config('scout.cleanup_source_id', '', true)"))
+889 
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'function lines($f,$a,$b){$i=0;Get-Content $f -Encoding UTF8|ForEach-Object {$i++;if($i -ge $a -and $i -le $b){"$i $_"}}}; $w='"'src/scout/worker.py';"'$x='"'src/scout/indexing.py';"'$d='"'alembic/versions/0005_s04_chunks_vectors.py'; rg -n 'cache_id|ondelete|created_by' "'$d; lines $w 2128 2166; lines src/scout/chunking.py 108 249; lines $x 900 911; lines Scout-Spec-v0.1.md 120 127' in D:\projwcts\OpenScout
+ succeeded in 124ms:
+47:            ondelete="CASCADE",
+97:            ondelete="CASCADE",
+181:            ondelete="CASCADE",
+192:            ondelete="CASCADE",
+282:            ondelete="CASCADE",
+294:            ondelete="CASCADE",
+318:            ondelete="CASCADE",
+329:            ondelete="CASCADE",
+343:        sa.Column("created_by_job_id", postgresql.UUID(as_uuid=True), nullable=True),
+344:        sa.Column("created_by_generation_id", postgresql.UUID(as_uuid=True), nullable=True),
+360:            ondelete="CASCADE",
+363:            ["created_by_job_id"],
+366:            ondelete="SET NULL",
+369:            ["created_by_generation_id"],
+372:            ondelete="SET NULL",
+386:        sa.Column("cache_id", postgresql.UUID(as_uuid=True), nullable=False),
+392:            ["cache_id"],
+395:            ondelete="CASCADE",
+401:            ondelete="CASCADE",
+407:            ondelete="CASCADE",
+417:        ["cache_id", "job_id"],
+424:        ["cache_id", "generation_id"],
+453:            ondelete="CASCADE",
+2128 async def run_worker_loop(settings: Settings) -> None:
+2129     storage = Storage(settings.storage_dir)
+2130     engine = build_engine(settings.database_url)
+2131     sessionmaker = build_sessionmaker(engine)
+2132     stop_event = asyncio.Event()
+2133     loop = asyncio.get_running_loop()
+2134     for signal_name in ("SIGINT", "SIGTERM"):
+2135         with contextlib.suppress(NotImplementedError, AttributeError, ValueError):
+2136             loop.add_signal_handler(getattr(signal, signal_name), stop_event.set)
+2137     last_reconcile = 0.0
+2138     try:
+2139         while not stop_event.is_set():
+2140             now_ts = time.monotonic()
+2141             if (
+2142                 settings.orphan_reconcile_seconds > 0
+2143                 and now_ts - last_reconcile >= settings.orphan_reconcile_seconds
+2144             ):
+2145                 await reconcile_orphans(
+2146                     sessionmaker,
+2147                     storage,
+2148                     settings.storage_orphan_grace_seconds,
+2149                     settings.storage_tmp_grace_seconds,
+2150                 )
+2151                 last_reconcile = now_ts
+2152             job_outcome = await process_next_job(sessionmaker, storage, settings)
+2153             generation_outcome = await process_next_generation(sessionmaker, settings)
+2154             await cleanup_due_files(sessionmaker, storage)
+2155             if job_outcome is None and generation_outcome is None:
+2156                 try:
+2157                     await asyncio.wait_for(
+2158                         stop_event.wait(),
+2159                         timeout=settings.worker_poll_seconds,
+2160                     )
+2161                 except TimeoutError:
+2162                     continue
+2163     finally:
+2164         await engine.dispose()
+2165 
+2166 
+108             and not isinstance(page, bool)
+109             and isinstance(start, int)
+110             and not isinstance(start, bool)
+111             and isinstance(end, int)
+112             and not isinstance(end, bool)
+113             and end > start
+114         ):
+115             ranges.append((start, end, page))
+116     return sorted(ranges)
+117 
+118 
+119 def _page_for_offset(ranges: list[tuple[int, int, int]], offset: int) -> int | None:
+120     for start, end, page in ranges:
+121         if start <= offset < end:
+122             return page
+123     return None
+124 
+125 
+126 def _paragraph_boundaries(
+127     text: str,
+128     section: Section,
+129     tokens: list[TokenSpan],
+130     page_starts: set[int],
+131 ) -> list[int]:
+132     boundaries: set[int] = set()
+133     segment = text[section.start : section.end]
+134     for match in BLANK_LINE_RE.finditer(segment):
+135         separator_end = section.start + match.end()
+136         if separator_end in page_starts:
+137             continue
+138         first_after = next(
+139             (index for index, token in enumerate(tokens) if token.start >= separator_end),
+140             len(tokens),
+141         )
+142         if 0 < first_after < len(tokens):
+143             boundaries.add(first_after)
+144     return sorted(boundaries)
+145 
+146 
+147 def _page_boundary_tokens(
+148     tokens: list[TokenSpan],
+149     ranges: list[tuple[int, int, int]],
+150 ) -> set[int]:
+151     if not ranges:
+152         return set()
+153     result: set[int] = set()
+154     previous_page = _page_for_offset(ranges, tokens[0].start) if tokens else None
+155     for index in range(1, len(tokens)):
+156         current_page = _page_for_offset(ranges, tokens[index].start)
+157         if previous_page is not None and current_page is not None and current_page != previous_page:
+158             result.add(index)
+159         if current_page is not None:
+160             previous_page = current_page
+161     return result
+162 
+163 
+164 def chunk_text(
+165     text: str,
+166     page_map: Any,
+167     *,
+168     max_tokens: int = DEFAULT_MAX_TOKENS,
+169     overlap_tokens: int = DEFAULT_OVERLAP_TOKENS,
+170     parser_rev: str,
+171     dimension: int = 1,
+172 ) -> list[ChunkDraft]:
+173     validate_chunk_config(max_tokens, overlap_tokens)
+174     if dimension < 1:
+175         raise ChunkingError("invalid_chunk_config")
+176     ranges = _page_ranges(page_map)
+177     page_starts = {start for start, _, _ in ranges if start > 0}
+178     chunks: list[ChunkDraft] = []
+179     for section in _sections(text):
+180         tokens = _tokens(text, section.start, section.end)
+181         if not tokens:
+182             continue
+183         boundaries = _paragraph_boundaries(text, section, tokens, page_starts)
+184         boundary_set = set(boundaries)
+185         block_boundaries = sorted(set(boundaries) | {len(tokens)})
+186         page_boundary_tokens = _page_boundary_tokens(tokens, ranges)
+187         total = len(tokens)
+188         start = 0
+189         previous_end = 0
+190         while previous_end < total:
+191             if len(chunks) >= MAX_CHUNKS_PER_GENERATION:
+192                 raise ChunkingError("index_limit_exceeded")
+193             limit = min(start + max_tokens, total)
+194             candidates = [b for b in block_boundaries if previous_end < b <= limit]
+195             if candidates:
+196                 end = candidates[-1]
+197             elif start < previous_end:
+198                 reconsider = [
+199                     b
+200                     for b in block_boundaries
+201                     if previous_end < b <= min(previous_end + max_tokens, total)
+202                 ]
+203                 if reconsider:
+204                     start = previous_end
+205                     end = reconsider[-1]
+206                 else:
+207                     end = min(start + max_tokens, total)
+208             else:
+209                 end = limit
+210             if end <= previous_end:
+211                 start = previous_end
+212                 end = min(start + max_tokens, total)
+213             if end <= previous_end:
+214                 raise ChunkingError("index_limit_exceeded")
+215             mandatory_overlap = 0
+216             if end in page_boundary_tokens and end < total and end not in boundary_set:
+217                 if end - 1 > previous_end:
+218                     end -= 1
+219                 else:
+220                     mandatory_overlap = 1
+221             if end <= previous_end or end <= start:
+222                 raise ChunkingError("index_limit_exceeded")
+223             first = tokens[start]
+224             last = tokens[end - 1]
+225             char_start = first.start
+226             char_end = last.end
+227             normalized = text[char_start:char_end]
+228             if not normalized:
+229                 start = end
+230                 previous_end = max(previous_end, end)
+231                 continue
+232             chunks.append(
+233                 ChunkDraft(
+234                     position=len(chunks),
+235                     heading=section.heading,
+236                     page=_page_for_offset(ranges, char_start),
+237                     char_start=char_start,
+238                     char_end=char_end,
+239                     token_count=end - start,
+240                     normalized_text=normalized,
+241                     content_hash=hashlib.sha256(normalized.encode("utf-8")).hexdigest(),
+242                     parser_rev=parser_rev,
+243                 )
+244             )
+245             if len(chunks) * dimension > MAX_EMBEDDING_VALUES_PER_GENERATION:
+246                 raise ChunkingError("index_limit_exceeded")
+247             previous_end = end
+248             if end >= total:
+249                 break
+900     settings: Settings,
+901 ) -> IndexGenerationOut:
+902     from scout.workspaces_service import _lock_source_in_workspace, _require_personal_workspace
+903 
+904     dedup_key = compute_reindex_key(owner_id, workspace_id, client_key)
+905     request_hash = compute_reindex_request_hash(source_id, provided_fields)
+906     async with session.begin():
+907         workspace = await _require_personal_workspace(
+908             session, workspace_id, owner_id, for_update=True
+909         )
+910         source = await _lock_source_in_workspace(session, workspace, source_id, owner_id)
+911         existing_request = (
+120 ### S04 � ��१�� � ������
+121 
+122 ������ �� S03.
+123 
+124 - [ ] **���������.** ���ᨮ��஢��� ��१��, ��������� �������� ������ ����������� � pgvector. ����������� ��२������� �� ���������.
+125 - [ ] **��񬪠.** ����� �� ��뢠�� ������ ����୮. ����� ࠧ��୮�� ��⮢�� �⤥�쭮� ���������. ���� �� RU � EN.
+126 - [ ] **�ࠪ⨪� � ���஬.** ������� cosine similarity �� ���� ������, ��ࠡ���� �㫥��� � �ࠢ���� ���冷� � SQL.
+127 
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'function lines($f,$a,$b){$i=0;Get-Content $f -Encoding UTF8|ForEach-Object {$i++;if($i -ge $a -and $i -le $b){"$i $_"}}}; $w='"'src/scout/worker.py';"'$x='"'src/scout/indexing.py';"'$d='"'alembic/versions/0005_s04_chunks_vectors.py'; rg -n 'build_chunks|to_thread|validate_chunk|lease_seconds|except ' "'$w src/scout/workspaces_service.py src/scout/config.py; Get-Content src/scout/limits.py; lines src/scout/embedding.py 45 119; lines $d 661 692; git log -1 --format=%ci; Get-Item reviews/S04/evidence/pytest.xml|Select-Object LastWriteTime' in D:\projwcts\OpenScout
+ succeeded in 179ms:
+src/scout/config.py:26:    job_lease_seconds: int = Field(default=30, ge=1, le=3600)
+src/scout/workspaces_service.py:48:    build_chunks,
+src/scout/workspaces_service.py:403:        chunks = build_chunks(normalized, page_map, "plain-v1", config)
+src/scout/workspaces_service.py:404:    except IndexConfigError as exc:
+src/scout/workspaces_service.py:574:    except IntegrityError as exc:
+src/scout/worker.py:29:    build_chunks,
+src/scout/worker.py:165:    except OSError:
+src/scout/worker.py:193:        except (UnicodeDecodeError, json.JSONDecodeError):
+src/scout/worker.py:197:        except ParsingError as exc:
+src/scout/worker.py:732:    lease_seconds: int,
+src/scout/worker.py:763:                {"lease": float(lease_seconds)},
+src/scout/worker.py:813:    lease_seconds: int,
+src/scout/worker.py:843:                {"lease": float(lease_seconds)},
+src/scout/worker.py:872:    lease_seconds: int,
+src/scout/worker.py:876:    interval = max(0.25, lease_seconds / 3)
+src/scout/worker.py:881:        except TimeoutError:
+src/scout/worker.py:919:                        "lease": float(lease_seconds),
+src/scout/worker.py:925:        except Exception:
+src/scout/worker.py:935:    lease_seconds: int,
+src/scout/worker.py:939:    interval = max(0.25, lease_seconds / 3)
+src/scout/worker.py:944:        except TimeoutError:
+src/scout/worker.py:982:                        "lease": float(lease_seconds),
+src/scout/worker.py:988:        except Exception:
+src/scout/worker.py:1194:                    original_state = await asyncio.to_thread(
+src/scout/worker.py:1200:                except (OSError, StorageError):
+src/scout/worker.py:1338:        except ApiError:
+src/scout/worker.py:1341:        except Exception:
+src/scout/worker.py:1346:            except Exception:
+src/scout/worker.py:1356:    keep_lease_seconds: int | None = None,
+src/scout/worker.py:1386:        state = await asyncio.to_thread(
+src/scout/worker.py:1392:    except (OSError, StorageError):
+src/scout/worker.py:1417:    except IndexConfigError:
+src/scout/worker.py:1430:    lease_seconds = (
+src/scout/worker.py:1431:        keep_lease_seconds if keep_lease_seconds is not None else settings.job_lease_seconds
+src/scout/worker.py:1439:            lease_seconds,
+src/scout/worker.py:1450:                except ParsingError as exc:
+src/scout/worker.py:1468:                except Exception:
+src/scout/worker.py:1518:            chunks = build_chunks(
+src/scout/worker.py:1521:        except IndexConfigError as exc:
+src/scout/worker.py:1550:        except EmbeddingError:
+src/scout/worker.py:1639:            settings.job_lease_seconds,
+src/scout/worker.py:1646:            chunks = build_chunks(normalized_text, page_map, parser_rev, config)
+src/scout/worker.py:1647:        except IndexConfigError as exc:
+src/scout/worker.py:1680:        except EmbeddingError:
+src/scout/worker.py:1901:        except Exception:
+src/scout/worker.py:1906:            except Exception:
+src/scout/worker.py:1954:                await asyncio.to_thread(storage.delete_object, row.object_key)
+src/scout/worker.py:1957:            except Exception as exc:
+src/scout/worker.py:1978:            return await asyncio.to_thread(storage.delete_temp_for_key, key)
+src/scout/worker.py:1979:        except (OSError, StorageError) as exc:
+src/scout/worker.py:1995:    originals = await asyncio.to_thread(storage.scan_original_keys)
+src/scout/worker.py:1996:    temps = await asyncio.to_thread(storage.scan_temp_files)
+src/scout/worker.py:2070:    keep_lease_seconds: int | None = None,
+src/scout/worker.py:2076:        keep_lease_seconds or settings.job_lease_seconds,
+src/scout/worker.py:2087:        keep_lease_seconds=keep_lease_seconds,
+src/scout/worker.py:2098:    claimed = await claim_next_generation(sessionmaker, settings.job_lease_seconds)
+src/scout/worker.py:2161:                except TimeoutError:
+import json
+from typing import Any
+
+MAX_REQUEST_BODY_BYTES = 2_000_000
+MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024
+MAX_UPLOAD_REQUEST_BYTES = MAX_UPLOAD_FILE_BYTES + 131_072
+MAX_RAW_CONTENT_CHARS = 600_000
+MAX_NORMALIZED_CONTENT_CHARS = 300_000
+MAX_TITLE_CHARS = 500
+MAX_WORKSPACE_TITLE_CHARS = 200
+MAX_SOURCE_URI_CHARS = 2048
+MAX_METADATA_BYTES = 16_384
+MAX_METADATA_DEPTH = 5
+MAX_PDF_PAGES = 100
+MAX_VALIDATION_DETAILS = 20
+MAX_IDEMPOTENCY_KEY_CHARS = 128
+MAX_PDF_DECOMPRESSED_BYTES = 5_000_000
+MAX_PDF_DECODING_WORK_BYTES = 10_000_000
+MAX_PDF_STREAM_DECLARED_BYTES = 10_000_000
+MAX_PARSE_OUTPUT_BYTES = 2_000_000
+DEDUP_PREVIEW_LIMIT = 50
+DEFAULT_PAGE_LIMIT = 50
+MAX_PAGE_LIMIT = 100
+MAX_QUERY_OFFSET = 2_147_483_647
+DEFAULT_EMBEDDING_MODEL = "local-hash-v1"
+DEFAULT_EMBEDDING_DIMENSION = 384
+MIN_EMBEDDING_DIMENSION = 8
+MAX_EMBEDDING_DIMENSION = 2048
+DEFAULT_CHUNK_MAX_TOKENS = 450
+MIN_CHUNK_MAX_TOKENS = 250
+MAX_CHUNK_MAX_TOKENS = 800
+DEFAULT_CHUNK_OVERLAP_TOKENS = 60
+MAX_CHUNK_OVERLAP_TOKENS = 60
+MAX_CHUNKS_PER_GENERATION = 2000
+MAX_EMBEDDING_VALUES_PER_GENERATION = 2_000_000
+EMBEDDING_CACHE_BATCH_SIZE = 64
+
+
+def has_forbidden_chars(value: str) -> bool:
+    return "\x00" in value or any(0xD800 <= ord(char) <= 0xDFFF for char in value)
+
+
+def ensure_text_clean(value: str) -> None:
+    if has_forbidden_chars(value):
+        raise ValueError("Text contains forbidden characters")
+
+
+def _check_metadata_value(value: Any, depth: int) -> None:
+    if depth > MAX_METADATA_DEPTH:
+        raise ValueError("Metadata is nested too deeply")
+    if isinstance(value, str):
+        ensure_text_clean(value)
+        return
+    if isinstance(value, bool) or value is None or isinstance(value, int):
+        return
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ValueError("Metadata keys must be strings")
+            ensure_text_clean(key)
+            _check_metadata_value(item, depth + 1)
+        return
+    if isinstance(value, list):
+        for item in value:
+            _check_metadata_value(item, depth + 1)
+        return
+    raise ValueError("Unsupported metadata value")
+
+
+def validate_metadata_value(value: Any) -> dict[str, Any]:
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError("Metadata must be a JSON object")
+    _check_metadata_value(value, 1)
+    encoded = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode(
+        "utf-8"
+    )
+    if len(encoded) > MAX_METADATA_BYTES:
+        raise ValueError("Metadata is too large")
+    return value
+45         return values
+46     return [value / norm for value in values]
+47 
+48 
+49 @dataclass(frozen=True, slots=True)
+50 class LocalHashEmbeddingModel:
+51     dimension: int = DEFAULT_EMBEDDING_DIMENSION
+52     model_id: str = LOCAL_HASH_MODEL_ID
+53 
+54     def __post_init__(self) -> None:
+55         if (
+56             not isinstance(self.dimension, int)
+57             or isinstance(self.dimension, bool)
+58             or not MIN_EMBEDDING_DIMENSION <= self.dimension <= MAX_EMBEDDING_DIMENSION
+59         ):
+60             raise EmbeddingError("Unsupported embedding dimension")
+61 
+62     def embed(self, texts: Sequence[str]) -> list[list[float]]:
+63         return [self.embed_one(text) for text in texts]
+64 
+65     def embed_one(self, text: str) -> list[float]:
+66         model_text = model_normalize(text)
+67         if not model_text.strip():
+68             return [0.0] * self.dimension
+69         vector = [0.0] * self.dimension
+70         tokens = TOKEN_RE.findall(model_text)
+71         if tokens:
+72             token_counts = Counter(tokens)
+73             for token, count in token_counts.items():
+74                 self._add_feature(vector, f"w:{token}", 1.0 * count)
+75             for token, count in token_counts.items():
+76                 padded = f"#{token}#"
+77                 if len(padded) < 3:
+78                     continue
+79                 trigram_counts: Counter[str] = Counter(
+80                     padded[index : index + 3] for index in range(len(padded) - 2)
+81                 )
+82                 for trigram, trigram_count in trigram_counts.items():
+83                     self._add_feature(vector, f"g:{trigram}", 0.5 * trigram_count * count)
+84         else:
+85             char_counts = Counter(char for char in model_text if not char.isspace())
+86             for char, count in char_counts.items():
+87                 self._add_feature(vector, f"c:{char}", 1.0 * count)
+88         normalized = _l2_normalize(vector)
+89         if all(value == 0.0 for value in normalized):
+90             digest = hashlib.sha256(b"fallback:" + model_text.encode("utf-8")).digest()
+91             index = int.from_bytes(digest[:8], "big") % self.dimension
+92             normalized[index] = 1.0
+93             normalized = _l2_normalize(normalized)
+94         if not all(math.isfinite(value) for value in normalized):
+95             raise EmbeddingError("Embedding model produced non-finite values")
+96         return normalized
+97 
+98     def _add_feature(self, vector: list[float], feature: str, weight: float) -> None:
+99         digest = hashlib.sha256(feature.encode("utf-8")).digest()
+100         index = int.from_bytes(digest[:8], "big") % self.dimension
+101         sign = 1.0 if (digest[8] & 1) == 0 else -1.0
+102         vector[index] += sign * weight
+103 
+104 
+105 def embedding_model_for(model_id: str, dimension: int) -> EmbeddingModel:
+106     if model_id not in SUPPORTED_EMBEDDING_MODELS:
+107         raise EmbeddingError("Unsupported embedding model")
+108     if model_id == LOCAL_HASH_MODEL_ID:
+109         return LocalHashEmbeddingModel(dimension=dimension)
+110     raise EmbeddingError("Unsupported embedding model")
+111 
+112 
+113 __all__ = [
+114     "DEFAULT_EMBEDDING_DIMENSION",
+115     "EmbeddingError",
+116     "EmbeddingModel",
+117     "LOCAL_HASH_MODEL_ID",
+118     "LocalHashEmbeddingModel",
+119     "MAX_EMBEDDING_DIMENSION",
+661             IF TG_OP = 'UPDATE' THEN
+662                 RAISE EXCEPTION 'embeddings rows are immutable';
+663             END IF;
+664             IF TG_OP = 'DELETE' THEN
+665                 IF coalesce(current_setting('scout.allow_version_delete', true), '') <> 'on'
+666                    OR coalesce(current_setting('scout.cleanup_source_id', true), '')
+667                       <> OLD.source_id::text THEN
+668                     RAISE EXCEPTION 'embeddings can only be deleted by source cleanup';
+669                 END IF;
+670                 RETURN OLD;
+671             END IF;
+672             SELECT dimension, chunk_slice_id, stage INTO generation
+673             FROM index_generations WHERE id = NEW.index_generation_id;
+674             IF NOT FOUND THEN
+675                 RAISE EXCEPTION 'embedding generation does not exist';
+676             END IF;
+677             IF generation.chunk_slice_id IS NULL
+678                OR generation.chunk_slice_id <> NEW.chunk_slice_id THEN
+679                 RAISE EXCEPTION 'embedding slice does not match generation';
+680             END IF;
+681             IF generation.stage NOT IN ('embedding','ready') THEN
+682                 RAISE EXCEPTION 'embeddings can only be inserted for embedding/ready generation';
+683             END IF;
+684             IF vector_dims(NEW.vector) <> generation.dimension THEN
+685                 RAISE EXCEPTION 'embedding dimension mismatch';
+686             END IF;
+687             IF vector_norm(NEW.vector) <= 0 THEN
+688                 RAISE EXCEPTION 'embedding vector must be nonzero';
+689             END IF;
+690             RETURN NEW;
+691         END;
+692         $$ LANGUAGE plpgsql;
+2026-12-22 19:22:28 +0400
+
+LastWriteTime      
+-------------      
+22.12.2026 19:16:31
+
+
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'function lines($f,$a,$b){$i=0;Get-Content $f -Encoding UTF8|ForEach-Object {$i++;if($i -ge $a -and $i -le $b){"$i $_"}}}; $w='"'src/scout/worker.py';"'$x='"'src/scout/indexing.py';"'$d='"'alembic/versions/0005_s04_chunks_vectors.py'; lines src/scout/chunking.py 1 92; lines "'$x 263 291; lines $x 601 652; lines $d 175 208; lines src/scout/workspaces_service.py 390 443; rg -n '"'limit|paragraph|cleanup' reviews/S04/plan.md | Select-Object -First 9" in D:\projwcts\OpenScout
+ succeeded in 185ms:
+1 import hashlib
+2 import re
+3 from dataclasses import dataclass
+4 from typing import Any
+5 
+6 from scout.limits import (
+7     DEFAULT_CHUNK_MAX_TOKENS,
+8     DEFAULT_CHUNK_OVERLAP_TOKENS,
+9     MAX_CHUNK_MAX_TOKENS,
+10     MAX_CHUNK_OVERLAP_TOKENS,
+11     MAX_CHUNKS_PER_GENERATION,
+12     MAX_EMBEDDING_VALUES_PER_GENERATION,
+13     MIN_CHUNK_MAX_TOKENS,
+14 )
+15 
+16 CHUNKER_REVISION = "paragraph-heading-v1"
+17 TOKENIZER_ID = "scout-token-v1"
+18 CHUNK_NORMALIZATION_ID = "scout-normalize-v1"
+19 DEFAULT_MAX_TOKENS = DEFAULT_CHUNK_MAX_TOKENS
+20 DEFAULT_OVERLAP_TOKENS = DEFAULT_CHUNK_OVERLAP_TOKENS
+21 MIN_MAX_TOKENS = MIN_CHUNK_MAX_TOKENS
+22 MAX_MAX_TOKENS = MAX_CHUNK_MAX_TOKENS
+23 MAX_OVERLAP_TOKENS = MAX_CHUNK_OVERLAP_TOKENS
+24 HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*$", re.MULTILINE)
+25 TOKEN_RE = re.compile(r"\w+|[^\w\s]", re.UNICODE)
+26 BLANK_LINE_RE = re.compile(r"\n[ \t]*\n+")
+27 
+28 
+29 class ChunkingError(ValueError):
+30     def __init__(self, code: str) -> None:
+31         super().__init__(code)
+32         self.code = code
+33 
+34 
+35 @dataclass(frozen=True, slots=True)
+36 class TokenSpan:
+37     start: int
+38     end: int
+39 
+40 
+41 @dataclass(frozen=True, slots=True)
+42 class ChunkDraft:
+43     position: int
+44     heading: str | None
+45     page: int | None
+46     char_start: int
+47     char_end: int
+48     token_count: int
+49     normalized_text: str
+50     content_hash: str
+51     parser_rev: str
+52 
+53 
+54 @dataclass(frozen=True, slots=True)
+55 class Section:
+56     start: int
+57     end: int
+58     heading: str | None
+59 
+60 
+61 def validate_chunk_config(max_tokens: int, overlap_tokens: int) -> None:
+62     if isinstance(max_tokens, bool) or not isinstance(max_tokens, int):
+63         raise ChunkingError("invalid_chunk_config")
+64     if isinstance(overlap_tokens, bool) or not isinstance(overlap_tokens, int):
+65         raise ChunkingError("invalid_chunk_config")
+66     if not MIN_MAX_TOKENS <= max_tokens <= MAX_MAX_TOKENS:
+67         raise ChunkingError("invalid_chunk_config")
+68     if not 0 <= overlap_tokens <= MAX_OVERLAP_TOKENS or overlap_tokens >= max_tokens:
+69         raise ChunkingError("invalid_chunk_config")
+70 
+71 
+72 def _sections(text: str) -> list[Section]:
+73     matches = list(HEADING_RE.finditer(text))
+74     if not matches:
+75         return [Section(0, len(text), None)] if text else []
+76     sections: list[Section] = []
+77     if matches[0].start() > 0:
+78         sections.append(Section(0, matches[0].start(), None))
+79     for index, match in enumerate(matches):
+80         end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+81         sections.append(Section(match.start(), end, match.group(2).strip()))
+82     return sections
+83 
+84 
+85 def _tokens(text: str, section_start: int, section_end: int) -> list[TokenSpan]:
+86     spans: list[TokenSpan] = []
+87     segment = text[section_start:section_end]
+88     for match in TOKEN_RE.finditer(segment):
+89         spans.append(TokenSpan(section_start + match.start(), section_start + match.end()))
+90     return spans
+91 
+92 
+263 def build_chunks(
+264     normalized_text: str,
+265     page_map: Any,
+266     parser_rev: str,
+267     config: IndexConfig,
+268 ) -> list[ChunkDraft]:
+269     try:
+270         chunks = chunk_text(
+271             normalized_text,
+272             page_map,
+273             max_tokens=config.max_tokens,
+274             overlap_tokens=config.overlap_tokens,
+275             parser_rev=parser_rev,
+276             dimension=config.dimension,
+277         )
+278         validate_chunk_slice(
+279             normalized_text,
+280             chunks,
+281             max_tokens=config.max_tokens,
+282             overlap_tokens=config.overlap_tokens,
+283             parser_rev=parser_rev,
+284             dimension=config.dimension,
+285             page_map=page_map,
+286         )
+287         return chunks
+288     except ChunkingError as exc:
+289         raise IndexConfigError("index", exc.code) from exc
+290 
+291 
+601 async def ensure_chunk_slice(
+602     session: AsyncSession,
+603     *,
+604     workspace_id: UUID,
+605     source_id: UUID,
+606     source_version_id: UUID,
+607     text: str,
+608     page_map: Any,
+609     chunks: list[ChunkDraft],
+610     config: IndexConfig,
+611     parser_rev: str,
+612     now: datetime,
+613 ) -> tuple[ChunkSlice, list[Chunk]]:
+614     validate_chunk_slice(
+615         text,
+616         chunks,
+617         max_tokens=config.max_tokens,
+618         overlap_tokens=config.overlap_tokens,
+619         parser_rev=parser_rev,
+620         dimension=config.dimension,
+621         page_map=page_map,
+622     )
+623     existing = (
+624         await session.execute(
+625             select(ChunkSlice).where(
+626                 ChunkSlice.source_version_id == source_version_id,
+627                 ChunkSlice.chunker_revision == config.chunker_revision,
+628                 ChunkSlice.tokenizer_id == config.tokenizer_id,
+629                 ChunkSlice.max_tokens == config.max_tokens,
+630                 ChunkSlice.overlap_tokens == config.overlap_tokens,
+631                 ChunkSlice.normalization == config.chunk_normalization,
+632             )
+633         )
+634     ).scalar_one_or_none()
+635     if existing is not None:
+636         rows = list(
+637             (
+638                 await session.execute(
+639                     select(Chunk)
+640                     .where(Chunk.chunk_slice_id == existing.id)
+641                     .order_by(Chunk.position.asc())
+642                 )
+643             )
+644             .scalars()
+645             .all()
+646         )
+647         if len(rows) != len(chunks):
+648             raise EmbeddingError("Existing chunk slice is inconsistent")
+649         for row, draft in zip(rows, chunks, strict=True):
+650             if (
+651                 row.position != draft.position
+652                 or row.char_start != draft.char_start
+175             name="uq_index_generations_ws_source_version_slice_id",
+176         ),
+177         sa.ForeignKeyConstraint(
+178             ["workspace_id", "source_id", "source_version_id"],
+179             ["source_versions.workspace_id", "source_versions.source_id", "source_versions.id"],
+180             name="fk_index_generations_version_same_source",
+181             ondelete="CASCADE",
+182         ),
+183         sa.ForeignKeyConstraint(
+184             ["workspace_id", "source_id", "source_version_id", "chunk_slice_id"],
+185             [
+186                 "chunk_slices.workspace_id",
+187                 "chunk_slices.source_id",
+188                 "chunk_slices.source_version_id",
+189                 "chunk_slices.id",
+190             ],
+191             name="fk_index_generations_chunk_slice_same_version",
+192             ondelete="CASCADE",
+193         ),
+194         sa.CheckConstraint(
+195             "stage IN ('queued','chunking','embedding','ready','failed','cancelled')",
+196             name="ck_index_generations_stage",
+197         ),
+198         sa.CheckConstraint(
+199             "(lease_until IS NOT NULL) = (stage IN ('chunking','embedding') AND attempt > 0)",
+200             name="ck_index_generations_lease_rule",
+201         ),
+202         sa.CheckConstraint(
+203             "stage <> 'chunking' OR attempt > 0",
+204             name="ck_index_generations_chunking_attempt",
+205         ),
+206         sa.CheckConstraint("attempt >= 0", name="ck_index_generations_attempt_nonnegative"),
+207         sa.CheckConstraint("attempt <= max_attempts", name="ck_index_generations_attempt_limit"),
+208         sa.CheckConstraint("max_attempts >= 1", name="ck_index_generations_max_attempts"),
+390     owner_id: UUID,
+391 ) -> WorkspaceOut:
+392     workspace = await _require_personal_workspace(session, workspace_id, owner_id)
+393     return _workspace_out(workspace)
+394 
+395 
+396 def _sync_index_precompute(
+397     normalized: str,
+398     settings: Settings,
+399 ) -> tuple[Any, list[Any], dict[str, Any]]:
+400     config = default_index_config(settings)
+401     page_map = default_page_map()
+402     try:
+403         chunks = build_chunks(normalized, page_map, "plain-v1", config)
+404     except IndexConfigError as exc:
+405         raise ApiError(
+406             422,
+407             "validation_error",
+408             "Request validation failed",
+409             retryable=False,
+410             details=[{"loc": "body.content", "type": "value_error", "msg": "Invalid value"}],
+411         ) from exc
+412     return config, chunks, page_map
+413 
+414 
+415 async def import_text_source(
+416     session: AsyncSession,
+417     workspace_id: UUID,
+418     owner_id: UUID,
+419     payload: SourceImportTextRequest,
+420     settings: Settings,
+421 ) -> SourceDetailOut:
+422     normalized = payload.normalized_content()
+423     config, chunks, page_map = _sync_index_precompute(normalized, settings)
+424     vectors, computed = await precompute_embeddings_with_session(
+425         session, workspace_id, config, chunks, config.model
+426     )
+427     async with session.begin():
+428         workspace = await _require_personal_workspace(
+429             session, workspace_id, owner_id, for_update=True
+430         )
+431         now = _now()
+432         digest = compute_content_hash(normalized)
+433         await _upsert_content(session, workspace.id, normalized, digest, now)
+434         source = Source(
+435             id=uuid4(),
+436             workspace_id=workspace.id,
+437             owner_id=owner_id,
+438             kind=payload.kind,
+439             title=payload.title,
+440             source_uri=payload.source_uri,
+441             slug=None,
+442             current_version_id=None,
+443             excluded=False,
+3:Status: design contract accepted for implementation after design review (`reviews/S04/design-review.md`, fix first: 0 critical, 5 high, 11 medium, 1 low), design recheck-01 (`reviews/S04/design-recheck-review.md`, fix first: 0 critical, 3 high, 8 medium, 1 low), and design recheck-02 (`reviews/S04/design-recheck-02-review.md`, **ship**: 0 critical, 0 high, 4 medium, 2 low advisories). Revision 4 applies the six recheck-02 advisory wording/semantics cleanups without changing accepted architecture (session-only cache advisory locks, normative transition table, explicit activation always increments revision, cleanup checks all affected cache ids, full-window-only step claim, historical table marked).
+5:Revision 3 changes: fixed publication order (slice binding allowed at embedding; chunks/embeddings inserted before ready transition; direct INSERT ready rejected; chunks cannot be added to ready slice); monotonic `activation_revision` on version state and exact generation/activation/CLI transition table including legacy-first and A→B→A ABA guard; purge/terminal cleanup explicitly deletes refs for cancelled jobs and only terminal failures drop refs (retryable failures keep refs/cache); session-level cache advisory locks held across compute and fenced cache/ref commit with documented lock order and no purge cycle; partial unique indexes for cache refs; zero-overlap and page-boundary context window rules; raw request-hash wording unified.
+6:Revision 2 changes: added monotonic `claim_epoch` fencing; separated generation build from activation with `activate_on_ready` + `expected_active_generation_id`; cache-use references and per-key coordination; strict window progress/overlap and index size limits; chunker `chunk_slice_id` binding and composite unique/FKs; ready-only pointer/immutability triggers; raw-body presence-preserving request hash and replay-before-mutable-checks; exact local-hash weights/fallback/collision tests; versioned model normalization separate from stored text; page-boundary-aware paragraph logic; sync embedding outside DB transaction; downgrade job-stage check/extension preserved; fair worker scheduling; observable model-input counters/log events; standalone 3D SQL cosine exercise with `None`/NULL zero handling; CLI maintenance reindex with explicit coverage for demo/existing versions.
+32:Out of scope for S04: search endpoint, lexical/hybrid/RAG/questions/citations API (S05/S06), ANN/HNSW/IVFFlat tuning, real neural/provider model calls, requirement extraction/statistical N (S07), evaluation harness (S08), UI/export (S09), workspace deletion/backups (S10). S04 delivers versioned chunks, stored embeddings and generations, active-generation switching/rollback, worker integration, API for reindex/generations/activation, source-delete cleanup and learning/evidence.
+44:- `embedding_cache`: `id UUID PK`, unique `(workspace_id, embedding_model, dimension, normalization, text_hash)`; `vector vector NOT NULL`, `created_by_job_id`, `created_by_generation_id`, `created_at`, `last_used_at`. FKs to workspaces/ingestion_jobs/index_generations `ON DELETE SET NULL/CASCADE`; trigger checks `vector_dims = dimension` and nonzero norm; workspace-scoped; no raw text. `embedding_cache_refs`: `id UUID PK`, `cache_id FK embedding_cache ON DELETE CASCADE`, `job_id UUID NULL FK ingestion_jobs ON DELETE CASCADE`, `generation_id UUID NULL FK index_generations ON DELETE CASCADE`, `created_at`, check `(job_id IS NOT NULL) <> (generation_id IS NOT NULL)`, two partial unique indexes `(cache_id, job_id) WHERE job_id IS NOT NULL` and `(cache_id, generation_id) WHERE generation_id IS NOT NULL` (no NULL-duplicate hole; F2); created on every cache hit/miss in same fenced cache-save transaction; retained across retryable failures (source_archived/internal_error while attempt<max) and removed on ready or terminal failure/cancellation/source delete/version cascade. Cache cleanup deletes rows only when no published chunk references `text_hash` AND no ref rows exist; source purge explicitly deletes refs of all jobs of the source including S03 `cancelled` rows retained by `workspaces_service.py` and all generations/versions, then sweeps unreferenced cache; parallel active jobs/generations keep cache (F2).
+48:- Limits: `MAX_CHUNKS_PER_GENERATION = 2000`, `MAX_EMBEDDING_VALUES_PER_GENERATION = 2_000_000` (chunk count * dimension), `max_tokens 250..800`, `overlap_tokens 0..60` and `< max_tokens`; full-size windows have step >=190, short/overlap-reduced windows may be smaller but total work is bounded by chunk/value caps; exceeding either cap raises terminal `index_limit_exceeded` (new static error code) before any embeddings/chunks are persisted; reindex generation fails controlled; tests cover punctuation 300k with max_tokens 250/overlap 60 and large dimension hitting cap without spawning millions of chunks/vectors (F4).
+49:- Migration upgrade over populated S02/S03 data preserves all existing rows, golden digest and S03 jobs/cleanup; old versions have no state row until explicitly reindexed via `python -m scout.reindex` maintenance CLI (`--all`, `--workspace`, `--source`, `--dimension`, `--activate`, `--dry-run`; prints explicit queued/reused/ready/skipped/error JSON coverage, includes demo when targeted/all); API per-source covers personal. Seed/demo remains unindexed by S04; CLI provides reproducible demo indexing before S05 acceptance. Downgrade `0005 -> 0004` takes `ACCESS EXCLUSIVE` locks, refuses with `RuntimeError` if any new S04 table rows exist OR any `ingestion_jobs` row has `stage IN ('chunking','embedding')` (old parsing-only CHECK/semantics would be invalid; F14); otherwise drops new objects/columns/triggers/constraints, restores old `ingestion_jobs` checks, and NEVER drops pre-existing `vector` extension (leave extension installed if present/created; upgrade `IF NOT EXISTS`; explicit note/test extension remains/does not break downgrade). HEAD becomes `0005_s04_chunks_vectors`; readiness/migration tests updated.
+52:- `src/scout/chunking.py`: constants `CHUNKER_REVISION="paragraph-heading-v1"`, `TOKENIZER_ID="scout-token-v1"`, `NORMALIZATION_ID="scout-normalize-v1"`; defaults `max_tokens=450`, `overlap_tokens=60`; allowed `max_tokens` 250..800, `overlap_tokens` 0..60 and `< max_tokens`; full-size windows have step >=190 while short/reduced windows may be smaller (bounded by caps D-063); tests exercise 250/450/800 sets.
+54:- Tokenizer: deterministic Unicode regex token spans `\w+|[^\w\s]` (word tokens and punctuation tokens; Python `\w` covers Cyrillic/Latin; count matches = token count). Token limits are exact counts, not byte/char estimates; `tokenizer_id` recorded.
+
+codex
+В диапазоне изменился серверный модуль S04. В корне вместо SPEC.md лежит Scout-Spec-v0.1.md, на него ссылается REVIEW.md. Нашёл риск потери аренды задания при нарезке текста. Проверяю гонки при очистке кеша и публикации поколения.
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'function lines($f,$a,$b){$i=0;Get-Content $f -Encoding UTF8|ForEach-Object {$i++;if($i -ge $a -and $i -le $b){"$i $_"}}}; $w='"'src/scout/worker.py';"'$x='"'src/scout/indexing.py';"'$d='"'alembic/versions/0005_s04_chunks_vectors.py'; lines "'$d 460 513; lines $d 830 890; lines src/scout/reindex.py 75 213; lines $x 610 633; rg -n '"'heading' "'$d; Get-Content D:/Vibecoding/opencode/review.md -First 9' in D:\projwcts\OpenScout
+ succeeded in 107ms:
+460 
+461 
+462 def _alter_ingestion_jobs() -> None:
+463     op.add_column(
+464         "ingestion_jobs",
+465         sa.Column(
+466             "index_config",
+467             postgresql.JSONB(astext_type=sa.Text()),
+468             nullable=False,
+469             server_default=sa.text("'{}'::jsonb"),
+470         ),
+471     )
+472     op.add_column(
+473         "ingestion_jobs",
+474         sa.Column("claim_epoch", sa.BigInteger(), nullable=False, server_default=sa.text("0")),
+475     )
+476     op.add_column(
+477         "ingestion_jobs",
+478         sa.Column(
+479             "embedding_input_count",
+480             sa.Integer(),
+481             nullable=False,
+482             server_default=sa.text("0"),
+483         ),
+484     )
+485     op.drop_constraint("ck_ingestion_jobs_parsing_lease", "ingestion_jobs", type_="check")
+486     op.drop_constraint("ck_ingestion_jobs_parsing_attempt", "ingestion_jobs", type_="check")
+487     op.create_check_constraint(
+488         "ck_ingestion_jobs_active_lease",
+489         "ingestion_jobs",
+490         "(lease_until IS NOT NULL) = (stage IN ('parsing','chunking','embedding'))",
+491     )
+492     op.create_check_constraint(
+493         "ck_ingestion_jobs_active_attempt",
+494         "ingestion_jobs",
+495         "stage NOT IN ('parsing','chunking','embedding') OR attempt > 0",
+496     )
+497     op.create_check_constraint(
+498         "ck_ingestion_jobs_claim_epoch", "ingestion_jobs", "claim_epoch >= 0"
+499     )
+500     op.create_check_constraint(
+501         "ck_ingestion_jobs_embedding_input_count",
+502         "ingestion_jobs",
+503         "embedding_input_count >= 0",
+504     )
+505     op.create_check_constraint(
+506         "ck_ingestion_jobs_index_config_object",
+507         "ingestion_jobs",
+508         "jsonb_typeof(index_config) = 'object'",
+509     )
+510 
+511 
+512 def _create_triggers() -> None:
+513     op.execute(
+830     op.drop_index("ix_embedding_cache_refs_job", table_name="embedding_cache_refs")
+831     op.drop_index("uq_embedding_cache_refs_generation", table_name="embedding_cache_refs")
+832     op.drop_index("uq_embedding_cache_refs_job", table_name="embedding_cache_refs")
+833     op.drop_table("embedding_cache_refs")
+834     op.drop_index("ix_embedding_cache_workspace", table_name="embedding_cache")
+835     op.drop_table("embedding_cache")
+836     op.drop_table("version_index_state")
+837     op.drop_index("ix_embeddings_chunk", table_name="embeddings")
+838     op.drop_index("ix_embeddings_generation", table_name="embeddings")
+839     op.drop_table("embeddings")
+840     op.drop_index("ix_index_generations_owner", table_name="index_generations")
+841     op.drop_index("ix_index_generations_source_version", table_name="index_generations")
+842     op.drop_index("ix_index_generations_claim", table_name="index_generations")
+843     op.drop_table("index_generations")
+844     op.drop_index("ix_chunks_workspace_content_hash", table_name="chunks")
+845     op.drop_index("ix_chunks_version", table_name="chunks")
+846     op.drop_table("chunks")
+847     op.drop_index("ix_chunk_slices_version", table_name="chunk_slices")
+848     op.drop_table("chunk_slices")
+849     op.drop_constraint("ck_ingestion_jobs_index_config_object", "ingestion_jobs", type_="check")
+850     op.drop_constraint("ck_ingestion_jobs_embedding_input_count", "ingestion_jobs", type_="check")
+851     op.drop_constraint("ck_ingestion_jobs_claim_epoch", "ingestion_jobs", type_="check")
+852     op.drop_constraint("ck_ingestion_jobs_active_attempt", "ingestion_jobs", type_="check")
+853     op.drop_constraint("ck_ingestion_jobs_active_lease", "ingestion_jobs", type_="check")
+854     op.create_check_constraint(
+855         "ck_ingestion_jobs_parsing_lease",
+856         "ingestion_jobs",
+857         "(stage = 'parsing') = (lease_until IS NOT NULL)",
+858     )
+859     op.create_check_constraint(
+860         "ck_ingestion_jobs_parsing_attempt",
+861         "ingestion_jobs",
+862         "stage <> 'parsing' OR attempt > 0",
+863     )
+864     op.drop_column("ingestion_jobs", "embedding_input_count")
+865     op.drop_column("ingestion_jobs", "claim_epoch")
+866     op.drop_column("ingestion_jobs", "index_config")
+75         )
+76     ).scalar_one_or_none()
+77     if dry_run:
+78         if generation is None:
+79             action = "would_queue"
+80         elif generation.stage == "ready":
+81             action = "would_activate" if activate else "reuse_ready"
+82         elif generation.stage == "failed":
+83             action = "would_requeue"
+84         else:
+85             action = "reuse_building"
+86         return {
+87             "action": action,
+88             "source_id": str(locked_source.id),
+89             "source_version_id": str(version_id),
+90             "generation_id": str(generation.id) if generation is not None else None,
+91             "index_config_id": config.config_id,
+92         }
+93     now = _now()
+94     if generation is None:
+95         expected_id, expected_revision = (
+96             await _state_snapshot(session, workspace.id, version_id) if activate else (None, None)
+97         )
+98         generation = IndexGeneration(
+99             id=uuid4(),
+100             workspace_id=workspace.id,
+101             owner_id=workspace.owner_id,
+102             source_id=locked_source.id,
+103             source_version_id=version_id,
+104             index_config_id=config.config_id,
+105             embedding_model=config.embedding_model,
+106             dimension=config.dimension,
+107             metric=config.metric,
+108             tokenizer_id=config.tokenizer_id,
+109             chunker_revision=config.chunker_revision,
+110             max_tokens=config.max_tokens,
+111             overlap_tokens=config.overlap_tokens,
+112             normalization=config.model_normalization,
+113             stage="queued",
+114             error_code=None,
+115             attempt=0,
+116             max_attempts=max_attempts,
+117             claim_epoch=0,
+118             lease_until=None,
+119             lease_renewed_at=None,
+120             checkpoint={},
+121             chunk_slice_id=None,
+122             chunk_count=0,
+123             embedding_count=0,
+124             model_input_count=0,
+125             activate_on_ready=activate,
+126             expected_active_generation_id=expected_id,
+127             expected_activation_revision=expected_revision,
+128             created_at=now,
+129             updated_at=now,
+130             completed_at=None,
+131         )
+132         session.add(generation)
+133         await session.flush()
+134         return {
+135             "action": "queued",
+136             "source_id": str(locked_source.id),
+137             "source_version_id": str(version_id),
+138             "generation_id": str(generation.id),
+139             "index_config_id": config.config_id,
+140         }
+141     if generation.stage == "ready":
+142         if not activate:
+143             return {
+144                 "action": "reuse_ready",
+145                 "source_id": str(locked_source.id),
+146                 "source_version_id": str(version_id),
+147                 "generation_id": str(generation.id),
+148                 "index_config_id": config.config_id,
+149             }
+150         state = (
+151             await session.execute(
+152                 select(VersionIndexState)
+153                 .where(
+154                     VersionIndexState.workspace_id == workspace.id,
+155                     VersionIndexState.source_id == locked_source.id,
+156                     VersionIndexState.source_version_id == version_id,
+157                 )
+158                 .with_for_update()
+159             )
+160         ).scalar_one_or_none()
+161         if state is None:
+162             session.add(
+163                 VersionIndexState(
+164                     source_version_id=generation.source_version_id,
+165                     workspace_id=workspace.id,
+166                     source_id=locked_source.id,
+167                     active_generation_id=generation.id,
+168                     activation_revision=1,
+169                     updated_at=now,
+170                 )
+171             )
+172         else:
+173             state.active_generation_id = generation.id
+174             state.activation_revision = int(state.activation_revision) + 1
+175             state.updated_at = now
+176         await session.flush()
+177         return {
+178             "action": "activated",
+179             "source_id": str(locked_source.id),
+180             "source_version_id": str(version_id),
+181             "generation_id": str(generation.id),
+182             "index_config_id": config.config_id,
+183         }
+184     if generation.stage == "failed":
+185         generation.stage = "queued"
+186         generation.attempt = 0
+187         generation.error_code = None
+188         generation.lease_until = None
+189         generation.lease_renewed_at = None
+190         generation.completed_at = None
+191         generation.updated_at = now
+192         generation.activate_on_ready = activate
+193         if activate:
+194             expected_id, expected_revision = await _state_snapshot(
+195                 session, workspace.id, version_id
+196             )
+197             generation.expected_active_generation_id = expected_id
+198             generation.expected_activation_revision = expected_revision
+199         else:
+200             generation.expected_active_generation_id = None
+201             generation.expected_activation_revision = None
+202         await session.flush()
+203         return {
+204             "action": "requeued",
+205             "source_id": str(locked_source.id),
+206             "source_version_id": str(version_id),
+207             "generation_id": str(generation.id),
+208             "index_config_id": config.config_id,
+209         }
+210     if activate:
+211         generation.activate_on_ready = True
+212         expected_id, expected_revision = await _state_snapshot(session, workspace.id, version_id)
+213         generation.expected_active_generation_id = expected_id
+610     config: IndexConfig,
+611     parser_rev: str,
+612     now: datetime,
+613 ) -> tuple[ChunkSlice, list[Chunk]]:
+614     validate_chunk_slice(
+615         text,
+616         chunks,
+617         max_tokens=config.max_tokens,
+618         overlap_tokens=config.overlap_tokens,
+619         parser_rev=parser_rev,
+620         dimension=config.dimension,
+621         page_map=page_map,
+622     )
+623     existing = (
+624         await session.execute(
+625             select(ChunkSlice).where(
+626                 ChunkSlice.source_version_id == source_version_id,
+627                 ChunkSlice.chunker_revision == config.chunker_revision,
+628                 ChunkSlice.tokenizer_id == config.tokenizer_id,
+629                 ChunkSlice.max_tokens == config.max_tokens,
+630                 ChunkSlice.overlap_tokens == config.overlap_tokens,
+631                 ChunkSlice.normalization == config.chunk_normalization,
+632             )
+633         )
+69:        sa.Column("heading", sa.Text(), nullable=True),
+# Review policy �?" OpenCode flow
+
+Adapted from `~/.claude/rules/self-review.md` with OpenCode mechanics. The independent reviewer is the **real Codex CLI** on `gpt-6.3-astra` with reasoning `medium`, invoked read-only by `scripts/codex-review.mjs`; the Codex CLI in `PATH` or `%LOCALAPPDATA%/OpenAI/Codex/bin/*/codex.exe` is used (override only through `OPENCODE_FLOW_CODEX_EXE` / `CODEX_CLI_PATH`). There is no OpenCode `code-reviewer` subagent in this flow.
+
+## Core rule
+
+Nothing reaches `main` without review by an agent that did not write it. In this flow the reviewer is a fresh Codex CLI thread started by `scripts/codex-review.mjs` on the reviewed commit; it never sees the author's reasoning beyond the script's brief and the repo evidence. The reviewer checklist is `D:/Vibecoding/opencode/codex-reviewer.md`; the policy for findings, severity, round caps and stages follows the Claude rule (`~/.claude/rules/self-review.md`) and this file.
+
+## Before a push to `main`
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'function lines($f,$a,$b){$i=0;Get-Content $f -Encoding UTF8|ForEach-Object {$i++;if($i -ge $a -and $i -le $b){"$i $_"}}}; $w='"'src/scout/worker.py';"'$x='"'src/scout/indexing.py';"'$d='"'alembic/versions/0005_s04_chunks_vectors.py'; lines src/scout/reindex.py 30 88; lines src/scout/reindex.py 206 289; lines "'$w 1533 1563; lines $x 420 446; lines $d 182 203; rg -n '"'BLANK|\\n' src/scout/parsing.py | Select-Object -First 4; rg -n 'def test_|def .*test_' tests/test_s04_worker.py" in D:\projwcts\OpenScout
+ succeeded in 193ms:
+30     ).scalar_one_or_none()
+31     if state is None:
+32         return (None, 0)
+33     return (state.active_generation_id, int(state.activation_revision))
+34 
+35 
+36 async def _queue_one(
+37     session: AsyncSession,
+38     source: Source,
+39     config: IndexConfig,
+40     *,
+41     activate: bool,
+42     max_attempts: int,
+43     dry_run: bool,
+44 ) -> dict[str, Any]:
+45     from scout.indexing import _now
+46 
+47     if source.current_version_id is None:
+48         return {"action": "skipped_no_version", "source_id": str(source.id)}
+49     if source.archived_at is not None:
+50         return {"action": "skipped_archived", "source_id": str(source.id)}
+51     workspace = (
+52         await session.execute(
+53             select(Workspace).where(Workspace.id == source.workspace_id).with_for_update()
+54         )
+55     ).scalar_one()
+56     locked_source = (
+57         await session.execute(
+58             select(Source)
+59             .where(Source.id == source.id, Source.workspace_id == workspace.id)
+60             .with_for_update()
+61         )
+62     ).scalar_one()
+63     version_id = locked_source.current_version_id
+64     if version_id is None:
+65         return {"action": "skipped_no_version", "source_id": str(locked_source.id)}
+66     generation = (
+67         await session.execute(
+68             select(IndexGeneration)
+69             .where(
+70                 IndexGeneration.workspace_id == workspace.id,
+71                 IndexGeneration.source_version_id == version_id,
+72                 IndexGeneration.index_config_id == config.config_id,
+73             )
+74             .with_for_update()
+75         )
+76     ).scalar_one_or_none()
+77     if dry_run:
+78         if generation is None:
+79             action = "would_queue"
+80         elif generation.stage == "ready":
+81             action = "would_activate" if activate else "reuse_ready"
+82         elif generation.stage == "failed":
+83             action = "would_requeue"
+84         else:
+85             action = "reuse_building"
+86         return {
+87             "action": action,
+88             "source_id": str(locked_source.id),
+206             "source_version_id": str(version_id),
+207             "generation_id": str(generation.id),
+208             "index_config_id": config.config_id,
+209         }
+210     if activate:
+211         generation.activate_on_ready = True
+212         expected_id, expected_revision = await _state_snapshot(session, workspace.id, version_id)
+213         generation.expected_active_generation_id = expected_id
+214         generation.expected_activation_revision = expected_revision
+215         generation.updated_at = now
+216         await session.flush()
+217     return {
+218         "action": "reuse_building",
+219         "source_id": str(locked_source.id),
+220         "source_version_id": str(version_id),
+221         "generation_id": str(generation.id),
+222         "index_config_id": config.config_id,
+223     }
+224 
+225 
+226 async def run_reindex(
+227     settings: Settings,
+228     *,
+229     all_workspaces: bool,
+230     workspace_id: UUID | None,
+231     source_id: UUID | None,
+232     dimension: int | None,
+233     activate: bool,
+234     dry_run: bool,
+235 ) -> dict[str, Any]:
+236     overrides: dict[str, Any] = {}
+237     if dimension is not None:
+238         overrides["dimension"] = dimension
+239     try:
+240         config = resolve_index_config(settings, overrides)
+241     except IndexConfigError as exc:
+242         raise SystemExit(
+243             json.dumps({"error": exc.message, "field": exc.field}, ensure_ascii=False)
+244         ) from exc
+245     engine = build_engine(settings.database_url)
+246     sessionmaker = build_sessionmaker(engine)
+247     items: list[dict[str, Any]] = []
+248     try:
+249         async with sessionmaker() as session:
+250             workspace_query = select(Workspace).order_by(Workspace.created_at, Workspace.id)
+251             if workspace_id is not None:
+252                 workspace_query = workspace_query.where(Workspace.id == workspace_id)
+253             elif not all_workspaces:
+254                 raise SystemExit("Specify --all, --workspace UUID, or --source UUID")
+255             if source_id is not None and workspace_id is None:
+256                 raise SystemExit("--source requires --workspace")
+257             source_rows_before = list((await session.execute(workspace_query)).scalars().all())
+258             if workspace_id is not None and not source_rows_before:
+259                 raise SystemExit(json.dumps({"error": "workspace_not_found"}, ensure_ascii=False))
+260             targets: list[Source] = []
+261             workspace_ids = [workspace.id for workspace in source_rows_before]
+262             if workspace_ids:
+263                 source_query = (
+264                     select(Source)
+265                     .where(
+266                         Source.workspace_id.in_(workspace_ids),
+267                         Source.current_version_id.is_not(None),
+268                     )
+269                     .order_by(Source.workspace_id, Source.created_at, Source.id)
+270                 )
+271                 if source_id is not None:
+272                     source_query = source_query.where(Source.id == source_id)
+273                 targets = list((await session.execute(source_query)).scalars().all())
+274                 if source_id is not None and not targets:
+275                     raise SystemExit(json.dumps({"error": "source_not_found"}, ensure_ascii=False))
+276             if dry_run:
+277                 for source in targets:
+278                     items.append(
+279                         await _queue_one(
+280                             session,
+281                             source,
+282                             config,
+283                             activate=activate,
+284                             max_attempts=settings.job_max_attempts,
+285                             dry_run=True,
+286                         )
+287                     )
+288             target_ids = [source.id for source in targets]
+289         if not dry_run:
+1533         if lost_event.is_set():
+1534             return "stale"
+1535         if not await _set_job_stage(sessionmaker, claimed, "chunking", "embedding"):
+1536             return "stale"
+1537         try:
+1538             fenced, vectors, computed = await embed_chunks_fenced(
+1539                 sessionmaker,
+1540                 workspace_id=claimed.workspace_id,
+1541                 config=config,
+1542                 chunks=chunks,
+1543                 model=embedding_model or config.model,
+1544                 owner_kind="job",
+1545                 owner_id=claimed.job_id,
+1546                 claim_epoch=claimed.claim_epoch,
+1547                 created_at=_now(),
+1548                 batch_size=settings.embedding_cache_batch_size,
+1549             )
+1550         except EmbeddingError:
+1551             outcome = await _fail_claimed_job(sessionmaker, claimed, "internal_error")
+1552             _log_event(
+1553                 "worker_job",
+1554                 job_id=str(claimed.job_id),
+1555                 attempt=claimed.attempt,
+1556                 stage=outcome,
+1557                 error_code="internal_error",
+1558                 duration_ms=round((time.perf_counter() - started) * 1000, 3),
+1559             )
+1560             return outcome
+1561         if not fenced or lost_event.is_set():
+1562             return "stale"
+1563         _log_event(
+420 async def embed_chunks_fenced(
+421     sessionmaker: async_sessionmaker[AsyncSession],
+422     *,
+423     workspace_id: UUID,
+424     config: IndexConfig,
+425     chunks: list[ChunkDraft],
+426     model: EmbeddingModel,
+427     owner_kind: Literal["job", "generation"],
+428     owner_id: UUID,
+429     claim_epoch: int,
+430     created_at: datetime,
+431     batch_size: int = EMBEDDING_CACHE_BATCH_SIZE,
+432 ) -> tuple[bool, dict[str, list[float]], int]:
+433     texts: dict[str, str] = {}
+434     for chunk in sorted(chunks, key=lambda item: item.content_hash):
+435         texts.setdefault(chunk.content_hash, chunk.normalized_text)
+436     hashes = sorted(texts)
+437     vectors: dict[str, list[float]] = {}
+438     computed_total = 0
+439     table = "ingestion_jobs" if owner_kind == "job" else "index_generations"
+440     counter_column = "embedding_input_count" if owner_kind == "job" else "model_input_count"
+441     for start in range(0, len(hashes), batch_size):
+442         batch_hashes = hashes[start : start + batch_size]
+443         async with sessionmaker() as session:
+444             transaction = await session.begin()
+445             try:
+446                 existing = await _cache_rows(session, workspace_id, config, batch_hashes)
+182         ),
+183         sa.ForeignKeyConstraint(
+184             ["workspace_id", "source_id", "source_version_id", "chunk_slice_id"],
+185             [
+186                 "chunk_slices.workspace_id",
+187                 "chunk_slices.source_id",
+188                 "chunk_slices.source_version_id",
+189                 "chunk_slices.id",
+190             ],
+191             name="fk_index_generations_chunk_slice_same_version",
+192             ondelete="CASCADE",
+193         ),
+194         sa.CheckConstraint(
+195             "stage IN ('queued','chunking','embedding','ready','failed','cancelled')",
+196             name="ck_index_generations_stage",
+197         ),
+198         sa.CheckConstraint(
+199             "(lease_until IS NOT NULL) = (stage IN ('chunking','embedding') AND attempt > 0)",
+200             name="ck_index_generations_lease_rule",
+201         ),
+202         sa.CheckConstraint(
+203             "stage <> 'chunking' OR attempt > 0",
+rg: the literal "\n" is not allowed in a regex
+
+Consider enabling multiline mode with the --multiline flag (or -U for short).
+When multiline mode is enabled, new line characters can be matched.
+85:async def test_s04_activation_expected_revision_aba_and_late_build(
+165:async def test_s04_cache_reuse_replay_and_retryable_failure_no_new_model_calls(
+275:async def test_s04_generation_retryable_failure_activation_and_refs_kept(
+401:async def test_s04_delete_during_embedding_cleans_refs_cache_and_stale_worker(
+453:async def test_s04_generation_claim_epoch_stale_worker_and_reaper(
+523:async def test_s04_sync_import_and_append_index_and_reuse_cache(
+572:async def test_s04_index_limit_exceeded_fails_job_without_partial_rows(
+612:async def test_s04_concurrent_cache_miss_is_coordinated_once(
+671:async def test_s04_source_delete_keeps_cache_referenced_by_other_active_job(
+730:async def test_s04_worker_once_processes_job_and_generation_in_one_cycle(
+770:async def test_s04_legacy_job_empty_index_config_is_persisted_at_claim(
+809:async def test_s04_generation_heartbeat_renews_lease_during_slow_embedding(
+852:async def test_s04_delete_during_generation_leaves_no_partial_rows(
+903:async def test_s04_sequential_terminal_consumers_remove_unreferenced_cache(
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'function lines($f,$a,$b){$i=0;Get-Content $f -Encoding UTF8|ForEach-Object {$i++;if($i -ge $a -and $i -le $b){"$i $_"}}}; $w='"'src/scout/worker.py';"'$x='"'src/scout/indexing.py';"'$d='"'alembic/versions/0005_s04_chunks_vectors.py'; lines src/scout/reindex.py 247 295; lines tests/test_s04_worker.py 852 899; lines "'$w 2092 2109; lines $d 363 374; lines $x 407 419; rg -n '"'restart' compose.yaml" in D:\projwcts\OpenScout
+ succeeded in 143ms:
+247     items: list[dict[str, Any]] = []
+248     try:
+249         async with sessionmaker() as session:
+250             workspace_query = select(Workspace).order_by(Workspace.created_at, Workspace.id)
+251             if workspace_id is not None:
+252                 workspace_query = workspace_query.where(Workspace.id == workspace_id)
+253             elif not all_workspaces:
+254                 raise SystemExit("Specify --all, --workspace UUID, or --source UUID")
+255             if source_id is not None and workspace_id is None:
+256                 raise SystemExit("--source requires --workspace")
+257             source_rows_before = list((await session.execute(workspace_query)).scalars().all())
+258             if workspace_id is not None and not source_rows_before:
+259                 raise SystemExit(json.dumps({"error": "workspace_not_found"}, ensure_ascii=False))
+260             targets: list[Source] = []
+261             workspace_ids = [workspace.id for workspace in source_rows_before]
+262             if workspace_ids:
+263                 source_query = (
+264                     select(Source)
+265                     .where(
+266                         Source.workspace_id.in_(workspace_ids),
+267                         Source.current_version_id.is_not(None),
+268                     )
+269                     .order_by(Source.workspace_id, Source.created_at, Source.id)
+270                 )
+271                 if source_id is not None:
+272                     source_query = source_query.where(Source.id == source_id)
+273                 targets = list((await session.execute(source_query)).scalars().all())
+274                 if source_id is not None and not targets:
+275                     raise SystemExit(json.dumps({"error": "source_not_found"}, ensure_ascii=False))
+276             if dry_run:
+277                 for source in targets:
+278                     items.append(
+279                         await _queue_one(
+280                             session,
+281                             source,
+282                             config,
+283                             activate=activate,
+284                             max_attempts=settings.job_max_attempts,
+285                             dry_run=True,
+286                         )
+287                     )
+288             target_ids = [source.id for source in targets]
+289         if not dry_run:
+290             for target_id in target_ids:
+291                 async with sessionmaker() as write_session, write_session.begin():
+292                     source_copy = (
+293                         await write_session.execute(select(Source).where(Source.id == target_id))
+294                     ).scalar_one()
+295                     items.append(
+852 async def test_s04_delete_during_generation_leaves_no_partial_rows(
+853     test_url: str,
+854     tmp_path,
+855 ) -> None:
+856     app = app_for(
+857         test_url,
+858         OWNER_A,
+859         storage_dir=tmp_path / "storage",
+860         embedding_dimension=8,
+861     )
+862     async with asgi_client(app) as client:
+863         space = await create_workspace(client, "S04 delete generation")
+864         source = await import_source(client, space["id"], title="Delete gen source", content=TEXT_A)
+865         request = await client.post(
+866             f"/api/v1/spaces/{space['id']}/sources/{source['id']}/reindex",
+867             json={"dimension": 16, "activate_on_ready": True},
+868             headers={"Idempotency-Key": "s04-delete-generation"},
+869         )
+870         assert request.status_code == 202
+871         gen_id = UUID(request.json()["generation_id"])
+872         claimed = await claim_next_generation(app.state.sessionmaker, 30)
+873         assert claimed is not None and claimed.generation_id == gen_id
+874         deleted = await client.delete(f"/api/v1/spaces/{space['id']}/sources/{source['id']}")
+875         assert deleted.status_code == 200
+876         from scout.worker import process_claimed_generation
+877 
+878         outcome = await process_claimed_generation(
+879             app.state.sessionmaker,
+880             app.state.settings,
+881             claimed,
+882             embedding_model=CountingModel(16),
+883         )
+884         assert outcome == "stale"
+885         async with app.state.sessionmaker() as session:
+886             assert await session.get(IndexGeneration, gen_id) is None
+887             assert await session.get(VersionIndexState, UUID(source["current_version_id"])) is None
+888             assert (
+889                 int(
+890                     (
+891                         await session.execute(
+892                             select(func.count(Chunk.id)).where(
+893                                 Chunk.source_id == UUID(source["id"])
+894                             )
+895                         )
+896                     ).scalar_one()
+897                 )
+898                 == 0
+899             )
+2092 async def process_next_generation(
+2093     sessionmaker: async_sessionmaker[AsyncSession],
+2094     settings: Settings,
+2095     embedding_model: EmbeddingModel | None = None,
+2096 ) -> str | None:
+2097     await reap_exhausted_generations(sessionmaker)
+2098     claimed = await claim_next_generation(sessionmaker, settings.job_lease_seconds)
+2099     if claimed is None:
+2100         return None
+2101     return await process_claimed_generation(
+2102         sessionmaker,
+2103         settings,
+2104         claimed,
+2105         embedding_model=embedding_model,
+2106     )
+2107 
+2108 
+2109 async def run_worker_once(settings: Settings) -> bool:
+363             ["created_by_job_id"],
+364             ["ingestion_jobs.id"],
+365             name="fk_embedding_cache_job",
+366             ondelete="SET NULL",
+367         ),
+368         sa.ForeignKeyConstraint(
+369             ["created_by_generation_id"],
+370             ["index_generations.id"],
+371             name="fk_embedding_cache_generation",
+372             ondelete="SET NULL",
+373         ),
+374         sa.CheckConstraint("length(text_hash) = 64", name="ck_embedding_cache_hash_len"),
+407 async def _embed_texts(
+408     model: EmbeddingModel,
+409     texts: list[str],
+410     config: IndexConfig,
+411 ) -> list[list[float]]:
+412     import asyncio
+413 
+414     raw = await asyncio.to_thread(model.embed, texts)
+415     if not isinstance(raw, list) or len(raw) != len(texts):
+416         raise EmbeddingError("Embedding model returned wrong batch size")
+417     return [validate_embedding_vector(vector, config.dimension) for vector in raw]
+418 
+419 
+45:    restart: "no"
+82:    restart: unless-stopped
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'function lines($f,$a,$b){$i=0;Get-Content $f -Encoding UTF8|ForEach-Object {$i++;if($i -ge $a -and $i -le $b){"$i $_"}}}; $w='"'src/scout/worker.py';"'$x='"'src/scout/indexing.py';"'$d='"'alembic/versions/0005_s04_chunks_vectors.py'; rg -n '  (worker|api):|restart' compose.yaml; rg -n 'normalize|splitlines' src/scout/parsing.py src/scout/workspaces_service.py | Select-Object -First 16; lines "'$d 705 740; Get-Content D:/Vibecoding/AGENTS.md -Tail 10; git diff bbbf341..HEAD -- src | Select-String '"'"'^'"\\+\\s*#' | Select-Object -First 5" in D:\projwcts\OpenScout
+ succeeded in 195ms:
+45:    restart: "no"
+47:  api:
+71:  worker:
+82:    restart: unless-stopped
+src/scout/workspaces_service.py:140:                select(Content.normalized_text).where(
+src/scout/workspaces_service.py:278:    normalized_text: str,
+src/scout/workspaces_service.py:287:            normalized_text=normalized_text,
+src/scout/workspaces_service.py:300:    if existing is None or existing.normalized_text != normalized_text:
+src/scout/workspaces_service.py:397:    normalized: str,
+src/scout/workspaces_service.py:403:        chunks = build_chunks(normalized, page_map, "plain-v1", config)
+src/scout/workspaces_service.py:422:    normalized = payload.normalized_content()
+src/scout/workspaces_service.py:423:    config, chunks, page_map = _sync_index_precompute(normalized, settings)
+src/scout/workspaces_service.py:432:        digest = compute_content_hash(normalized)
+src/scout/workspaces_service.py:433:        await _upsert_content(session, workspace.id, normalized, digest, now)
+src/scout/workspaces_service.py:474:            text=normalized,
+src/scout/workspaces_service.py:499:    normalized = payload.normalized_content()
+src/scout/workspaces_service.py:500:    config, chunks, page_map = _sync_index_precompute(normalized, settings)
+src/scout/workspaces_service.py:520:            digest = compute_content_hash(normalized)
+src/scout/workspaces_service.py:521:            await _upsert_content(session, workspace.id, normalized, digest, now)
+src/scout/workspaces_service.py:559:                text=normalized,
+705         DECLARE
+706             generation_stage text;
+707         BEGIN
+708             IF TG_OP = 'DELETE' THEN
+709                 IF coalesce(current_setting('scout.allow_version_delete', true), '') <> 'on'
+710                    OR coalesce(current_setting('scout.cleanup_source_id', true), '')
+711                       <> OLD.source_id::text THEN
+712                     RAISE EXCEPTION 'version_index_state can only be deleted by source cleanup';
+713                 END IF;
+714                 RETURN OLD;
+715             END IF;
+716             IF TG_OP = 'UPDATE' THEN
+717                 IF NEW.workspace_id <> OLD.workspace_id
+718                    OR NEW.source_id <> OLD.source_id
+719                    OR NEW.source_version_id <> OLD.source_version_id THEN
+720                     RAISE EXCEPTION 'version_index_state identity is immutable';
+721                 END IF;
+722                 IF NEW.activation_revision <= OLD.activation_revision THEN
+723                     RAISE EXCEPTION 'activation_revision must increase';
+724                 END IF;
+725             END IF;
+726             SELECT g.stage INTO generation_stage FROM index_generations g
+727             WHERE g.id = NEW.active_generation_id
+728               AND g.workspace_id = NEW.workspace_id
+729               AND g.source_id = NEW.source_id
+730               AND g.source_version_id = NEW.source_version_id;
+731             IF NOT FOUND OR generation_stage <> 'ready' THEN
+732                 RAISE EXCEPTION 'active generation must be ready and belong to version';
+733             END IF;
+734             RETURN NEW;
+735         END;
+736         $$ LANGUAGE plpgsql;
+737         """
+738     )
+739     op.execute(
+740         """
+- No comments in code; context lives in project memory.
+- `.env` with keys is committed on purpose (private team repos). Do not move secrets out, do not flag it.
+- OG / Twitter tags + meta description on every site. No analytics.
+- Preloader and custom scrollbar on every site (see `designs/Front rules �?" one page.md`; source with Egor's quotes: `designs/�?�?���?��>�� �"�?�?�?�'��.md`).
+- A front edit from Egor applies to the site it was given for; it becomes a rule for every site only on his explicit word (2026-10-05: his options got spread to every site).
+- No unauthenticated polling of `api.github.com` (60 requests/h per IP �?" it blocked Egor's own tools on 2026-10-01); no `--accept-*-agreements` flags without Egor's yes.
+- Edit files with the Write/Edit tools; a patch script asserts every replacement (`assert s.count(a) == 1`); never write Cyrillic or Windows paths through bash heredoc or `python -c` (a literal `\n` corrupted the `extract-build` skill on 2026-10-02).
+- Contracts: Solidity via OpenZeppelin libraries; Solana programs per current Solana Foundation practice (Anchor / Pinocchio, `@solana/kit`).
+- Check current library versions and docs before adding or upgrading a dependency (Claude uses Context7).
+- Stop only for things that depend on Egor alone (Egor, 2026-11-30): keys or access for a service not in `_shared.env`, the design pick, the token CA, and �<�?�<����'�<�?���� �����?����' N�>. The lead executes the base mainnet release at readiness under Egor's standing project authorization in `extract-build` `release.md` ��' Phase 4 step 2. Apply the �<Hard limit for all agents�> above to any refusal. Money questions the spec leaves open take the lead's default best for the team. Every other question goes with your default, and work continues on it.
+
+codex
+[high] src/scout/chunking.py:138 — F1. Для каждого абзаца поиск начинается с первого токена. Допустимый текст из 99 999 коротких абзацев требует около 5 млрд сравнений за проход, блокирует API и продление аренды воркера — использовать монотонный указатель или bisect, добавить тест на 300 000 символов с короткими абзацами.
+[high] src/scout/indexing.py:496 — F2 (C5). Удаление источника во время вычисления эмбеддингов удаляет поколение до INSERT кеша. Внешний ключ `created_by_generation_id` вызывает необработанный IntegrityError до проверки аренды, воркер завершается — блокировать и проверять поколение после вычисления перед INSERT, возвращать stale при удалении. Добавить тест с удалением внутри вызова модели.
+[medium] src/scout/indexing.py:446 — F3 (C5). Попадание в кеш читается без блокировки. Параллельная очистка может удалить запись между чтением и созданием ссылки, вызвав ошибку задания или нарушение внешнего ключа — согласовать блокировки чтения и очистки, повторно проверять доступность записи перед сохранением ссылки.
+[medium] src/scout/reindex.py:56 — F4. CLI проверяет архивирование до блокировки, а повторный SELECT может вернуть устаревший объект из identity map SQLAlchemy. При конкурентном обновлении возможна индексация старой версии или архивного источника — добавить `populate_existing=True` и повторить проверки после захвата блокировки.
+[medium] alembic/versions/0005_s04_chunks_vectors.py:545 — F5 (C5). Проверка готовности среза и подсчёт чанков при публикации не синхронизированы. Конкурентный INSERT может оставить готовое поколение с лишним чанком без эмбеддинга — сериализовать обе операции блокировкой строки `chunk_slices`, добавить двухтранзакционный тест.
+
+Блокируют выпуск F1 и F2. Проверка статическая, тесты повторно не запускал.
+
+Verdict: fix first (critical: 0, high: 2, medium: 3, low: 0)
+tokens used
+46,854
+

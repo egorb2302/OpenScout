@@ -975,3 +975,174 @@ async def test_s04_sequential_terminal_consumers_remove_unreferenced_cache(
     async with app.state.sessionmaker() as session:
         assert await session.get(EmbeddingCache, cache_id) is None
     await app.state.engine.dispose()
+
+
+async def test_s04_delete_generation_during_model_call_returns_stale(
+    test_url: str,
+    tmp_path,
+) -> None:
+    from scout.worker import process_claimed_generation
+
+    app = app_for(
+        test_url,
+        OWNER_A,
+        storage_dir=tmp_path / "storage",
+        embedding_dimension=8,
+    )
+
+    class BlockingModel(CountingModel):
+        def __init__(self, dimension: int) -> None:
+            super().__init__(dimension)
+            self.entered = threading.Event()
+            self.release = threading.Event()
+
+        def embed(self, texts: Sequence[str]) -> list[list[float]]:
+            self.entered.set()
+            assert self.release.wait(timeout=10)
+            return super().embed(texts)
+
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S04 delete during model")
+        source = await import_source(client, space["id"], title="Model delete", content=TEXT_A)
+        request = await client.post(
+            f"/api/v1/spaces/{space['id']}/sources/{source['id']}/reindex",
+            json={"dimension": 16, "activate_on_ready": True},
+            headers={"Idempotency-Key": "s04-model-delete-generation"},
+        )
+        assert request.status_code == 202
+        gen_id = UUID(request.json()["generation_id"])
+        claimed = await claim_next_generation(app.state.sessionmaker, 30)
+        assert claimed is not None and claimed.generation_id == gen_id
+        model = BlockingModel(16)
+        task = asyncio.create_task(
+            process_claimed_generation(
+                app.state.sessionmaker,
+                app.state.settings,
+                claimed,
+                embedding_model=model,
+            )
+        )
+        assert await asyncio.to_thread(model.entered.wait, 10)
+        deleted = await client.delete(f"/api/v1/spaces/{space['id']}/sources/{source['id']}")
+        assert deleted.status_code == 200
+        model.release.set()
+        outcome = await task
+        assert outcome == "stale"
+        async with app.state.sessionmaker() as session:
+            for model_cls in (
+                Chunk,
+                ChunkSlice,
+                Embedding,
+                IndexGeneration,
+                EmbeddingCache,
+                EmbeddingCacheRef,
+            ):
+                count = int(
+                    (
+                        await session.execute(select(func.count()).select_from(model_cls))
+                    ).scalar_one()
+                )
+                assert count == 0, model_cls.__name__
+    await app.state.engine.dispose()
+
+
+async def test_s04_vanished_cache_hit_is_rechecked_and_recomputed_before_refs(
+    test_url: str,
+    tmp_path,
+) -> None:
+    app = app_for(
+        test_url,
+        OWNER_A,
+        storage_dir=tmp_path / "storage",
+        embedding_dimension=8,
+    )
+
+    class BlockingModel(CountingModel):
+        def __init__(self, dimension: int) -> None:
+            super().__init__(dimension)
+            self.entered = threading.Event()
+            self.release = threading.Event()
+
+        def embed(self, texts: Sequence[str]) -> list[list[float]]:
+            self.entered.set()
+            assert self.release.wait(timeout=10)
+            return super().embed(texts)
+
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S04 cache hit race")
+        first_content = "# One\n\nShared cache text"
+        first = await import_source(
+            client, space["id"], title="Cache source A", content=first_content
+        )
+        async with app.state.sessionmaker() as session:
+            cached_hash = (
+                await session.execute(
+                    select(Chunk.content_hash).where(Chunk.source_id == UUID(first["id"]))
+                )
+            ).scalar_one()
+        second = await upload_source_file(
+            client,
+            space["id"],
+            filename="two.txt",
+            data=(b"# One\n\nShared cache text\n\n# Two\n\nNew text"),
+            title="Cache source B",
+            idempotency_key="s04-cache-hit-race-b",
+        )
+        assert second.status_code == 202
+        job_id = UUID(second.json()["job_id"])
+        second_source_id = second.json()["source_id"]
+        model = BlockingModel(8)
+        async with app.state.sessionmaker() as blocker:
+            locked_id = (
+                await blocker.execute(
+                    text(
+                        "SELECT id FROM embedding_cache WHERE workspace_id = :w "
+                        "AND text_hash = :h FOR UPDATE"
+                    ),
+                    {"w": UUID(space["id"]), "h": cached_hash},
+                )
+            ).scalar_one()
+            task = asyncio.create_task(_process_one_job(app, model))
+            assert await asyncio.to_thread(model.entered.wait, 10)
+            await blocker.execute(
+                text("DELETE FROM embedding_cache WHERE id = :id"),
+                {"id": locked_id},
+            )
+            await blocker.commit()
+        model.release.set()
+        outcome = await task
+        assert outcome == "ready"
+        assert model.calls == 2
+        assert model.texts == 2
+        async with app.state.sessionmaker() as session:
+            job = await session.get(IngestionJob, job_id)
+            assert job is not None and job.stage == "ready"
+            assert job.embedding_input_count == 2
+            cache_rows = int(
+                (await session.execute(select(func.count(EmbeddingCache.id)))).scalar_one()
+            )
+            assert cache_rows == 2
+            refs = int(
+                (await session.execute(select(func.count(EmbeddingCacheRef.id)))).scalar_one()
+            )
+            assert refs == 0
+            chunks = int(
+                (
+                    await session.execute(
+                        select(func.count(Chunk.id)).where(
+                            Chunk.source_id == UUID(second_source_id)
+                        )
+                    )
+                ).scalar_one()
+            )
+            embeddings = int(
+                (
+                    await session.execute(
+                        select(func.count(Embedding.id)).where(
+                            Embedding.source_id == UUID(second_source_id)
+                        )
+                    )
+                ).scalar_one()
+            )
+            assert chunks == 2 and embeddings == 2
+    await app.state.engine.dispose()

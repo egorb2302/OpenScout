@@ -1,8 +1,16 @@
+import asyncio
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
+
 import pytest
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from scout.config import Settings
 from scout.corpus.ids import DEMO_WORKSPACE_ID
+from scout.embedding import LocalHashEmbeddingModel
+from scout.indexing import build_chunks, ensure_chunk_slice, resolve_index_config
+from scout.models import Embedding, IndexGeneration
 from scout.reindex import run_reindex
 from scout.seed import check_database, seed_database
 from tests.s02_support import OWNER_A, TEXT_A, app_for, create_workspace, import_source
@@ -433,3 +441,142 @@ async def test_migration_0005_triggers_reject_immutability_and_incomplete_ready(
         assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM index_generations") == 2
     finally:
         await app.state.engine.dispose()
+
+
+async def test_ready_transition_serializes_with_concurrent_chunk_insert(
+    test_url: str,
+    main_url: str,
+    tmp_path,
+) -> None:
+    app = app_for(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S04 slice lock race")
+        source = await import_source(client, space["id"], title="Slice race", content=TEXT_A)
+        detail = (await client.get(f"/api/v1/spaces/{space['id']}/sources/{source['id']}")).json()
+        version_id = UUID(detail["current_version_id"])
+        version = detail["current_version"]
+        normalized_text = detail["current_content"]
+        parser_rev = version["parser_rev"]
+        page_map = version["page_map"]
+        config = resolve_index_config(app.state.settings, {"max_tokens": 250})
+        drafts = build_chunks(normalized_text, page_map, parser_rev, config)
+        model = LocalHashEmbeddingModel(config.dimension)
+        now = datetime.now(UTC)
+        async with app.state.sessionmaker() as session, session.begin():
+            slice_row, chunk_rows = await ensure_chunk_slice(
+                session,
+                workspace_id=UUID(space["id"]),
+                source_id=UUID(source["id"]),
+                source_version_id=version_id,
+                text=normalized_text,
+                page_map=page_map,
+                chunks=drafts,
+                config=config,
+                parser_rev=parser_rev,
+                now=now,
+            )
+            generation = IndexGeneration(
+                id=uuid4(),
+                workspace_id=UUID(space["id"]),
+                owner_id=OWNER_A,
+                source_id=UUID(source["id"]),
+                source_version_id=version_id,
+                index_config_id=config.config_id,
+                embedding_model=config.embedding_model,
+                dimension=config.dimension,
+                metric=config.metric,
+                tokenizer_id=config.tokenizer_id,
+                chunker_revision=config.chunker_revision,
+                max_tokens=config.max_tokens,
+                overlap_tokens=config.overlap_tokens,
+                normalization=config.model_normalization,
+                stage="embedding",
+                error_code=None,
+                attempt=0,
+                max_attempts=1,
+                claim_epoch=0,
+                lease_until=None,
+                lease_renewed_at=None,
+                checkpoint={},
+                chunk_slice_id=slice_row.id,
+                chunk_count=0,
+                embedding_count=0,
+                model_input_count=0,
+                activate_on_ready=False,
+                expected_active_generation_id=None,
+                expected_activation_revision=None,
+                created_at=now,
+                updated_at=now,
+                completed_at=None,
+            )
+            session.add(generation)
+            await session.flush()
+            for chunk_row in chunk_rows:
+                session.add(
+                    Embedding(
+                        id=uuid4(),
+                        workspace_id=UUID(space["id"]),
+                        source_id=UUID(source["id"]),
+                        source_version_id=version_id,
+                        chunk_slice_id=slice_row.id,
+                        index_generation_id=generation.id,
+                        chunk_id=chunk_row.id,
+                        vector=model.embed_one(chunk_row.normalized_text),
+                        created_at=now,
+                    )
+                )
+            await session.flush()
+            generation_id = generation.id
+            slice_id = slice_row.id
+            chunk_count = len(chunk_rows)
+            workspace_id = UUID(space["id"])
+            source_id = UUID(source["id"])
+
+        async def ready_update() -> SQLAlchemyError | None:
+            try:
+                async with app.state.sessionmaker() as session, session.begin():
+                    await session.execute(
+                        text(
+                            "UPDATE index_generations SET stage = 'ready', error_code = NULL, "
+                            "chunk_count = :count, embedding_count = :count, lease_until = NULL, "
+                            "lease_renewed_at = NULL, completed_at = clock_timestamp(), "
+                            "updated_at = clock_timestamp() WHERE id = :id"
+                        ),
+                        {"count": chunk_count, "id": generation_id},
+                    )
+            except SQLAlchemyError as exc:
+                return exc
+            return None
+
+        async with app.state.sessionmaker() as inserter:
+            await inserter.execute(
+                text(
+                    "INSERT INTO chunks (id, workspace_id, source_id, source_version_id, "
+                    "chunk_slice_id, position, heading, page, char_start, char_end, token_count, "
+                    "normalized_text, content_hash, parser_rev, created_at) VALUES "
+                    "(gen_random_uuid(), :w, :s, :v, :slice, :position, NULL, NULL, 0, 1, 1, "
+                    "'x', repeat('f', 64), :parser_rev, clock_timestamp())"
+                ),
+                {
+                    "w": workspace_id,
+                    "s": source_id,
+                    "v": version_id,
+                    "slice": slice_id,
+                    "position": chunk_count + 5,
+                    "parser_rev": parser_rev,
+                },
+            )
+            task = asyncio.create_task(ready_update())
+            await asyncio.sleep(0.3)
+            await inserter.commit()
+            outcome = await task
+        assert isinstance(outcome, SQLAlchemyError)
+        async with app.state.sessionmaker() as session:
+            generation = await session.get(IndexGeneration, generation_id)
+            assert generation is not None and generation.stage == "embedding"
+        assert fetch_test_scalar(
+            test_url,
+            main_url,
+            f"SELECT count(*) FROM chunks WHERE chunk_slice_id = '{slice_id}'",
+        ) == (chunk_count + 1)
+    await app.state.engine.dispose()

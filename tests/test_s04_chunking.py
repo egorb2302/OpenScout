@@ -1,4 +1,5 @@
 import hashlib
+import time
 
 import pytest
 
@@ -225,3 +226,21 @@ def test_embedding_model_ru_en_determinism_dimension_and_fallback() -> None:
             break
     else:
         pytest.fail("no collision pair found")
+
+
+def test_chunk_text_short_paragraphs_300k_chars_is_linear() -> None:
+    text = "a\n\n" * 99_999
+    started = time.perf_counter()
+    chunks = chunk_text(
+        text,
+        None,
+        parser_rev="plain-v1",
+        max_tokens=800,
+        overlap_tokens=0,
+    )
+    elapsed = time.perf_counter() - started
+    assert len(chunks) == 125
+    assert all(chunk.token_count <= 800 for chunk in chunks)
+    assert sum(chunk.token_count for chunk in chunks) == 99_999
+    assert chunks[-1].normalized_text.endswith("a")
+    assert elapsed < 5.0
