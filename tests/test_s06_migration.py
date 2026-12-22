@@ -28,7 +28,7 @@ assert _SPEC is not None and _SPEC.loader is not None
 migration_0007 = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(migration_0007)
 
-HEAD = "0008_s07_career_matrix"
+HEAD = "0009_s07_hardening"
 PREVIOUS = "0006_s05_search_rag"
 GOLDEN_DIGEST = "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8"
 

@@ -1,5 +1,6 @@
 import json
 import re
+from bisect import bisect_right
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Literal, cast
@@ -499,16 +500,29 @@ LEVEL_BOUNDARY_RE = re.compile(
 )
 
 
-def _extract_mention_level(line: str, match_start: int, match_end: int) -> Level:
-    left = 0
-    right = len(line)
+def _level_segments(line: str) -> tuple[list[tuple[int, int]], list[int]]:
+    segments: list[tuple[int, int]] = []
+    start = 0
     for boundary in LEVEL_BOUNDARY_RE.finditer(line):
-        if boundary.end() <= match_start:
-            left = max(left, boundary.end())
-        elif boundary.start() >= match_end:
-            right = min(right, boundary.start())
-            break
-    return _extract_level(line[left:right])
+        if boundary.start() > start:
+            segments.append((start, boundary.start()))
+        start = boundary.end()
+    if start < len(line):
+        segments.append((start, len(line)))
+    if not segments:
+        segments.append((0, len(line)))
+    return segments, [item[0] for item in segments]
+
+
+def _extract_mention_level(
+    line: str,
+    segments: list[tuple[int, int]],
+    segment_starts: list[int],
+    match_start: int,
+) -> Level:
+    index = max(0, bisect_right(segment_starts, match_start) - 1)
+    start, end = segments[index]
+    return _extract_level(line[start:end])
 
 
 def _quote_span(
@@ -716,8 +730,14 @@ def _parse_expression(tokens: list[_Token], atoms: list[_Atom]) -> _Node:
     return root
 
 
-def _build_mentions(line_content: str, line_start: int) -> list[dict[str, Any]]:
+def _build_mentions(
+    line_content: str,
+    line_start: int,
+    remaining_mentions: int,
+) -> list[dict[str, Any]]:
     raw_matches = match_skills(line_content)
+    if len(raw_matches) > remaining_mentions:
+        raise ExtractionLimitError("Too many requirement mentions")
     atoms = [
         _Atom(
             start=match.start,
@@ -730,9 +750,10 @@ def _build_mentions(line_content: str, line_start: int) -> list[dict[str, Any]]:
     if not atoms:
         return []
     _parse_and_mark_expression(line_content, atoms)
+    segments, segment_starts = _level_segments(line_content)
     mentions: list[dict[str, Any]] = []
     for atom in atoms:
-        level = _extract_mention_level(line_content, atom.start, atom.end)
+        level = _extract_mention_level(line_content, segments, segment_starts, atom.start)
         quote_start, quote_end = _quote_span(line_content, line_start, atom.start, atom.end)
         quote = line_content[quote_start - line_start : quote_end - line_start]
         mentions.append(
@@ -836,7 +857,11 @@ def parse_vacancy_text(text: str) -> TextFacts:
         line_content = text[content_start:content_end]
         if not line_content:
             continue
-        line_mentions = _build_mentions(line_content, content_start)
+        line_mentions = _build_mentions(
+            line_content,
+            content_start,
+            MAX_EXTRACTION_MENTIONS - len(mentions),
+        )
         if line_mentions:
             recognized += 1
             for mention in line_mentions:

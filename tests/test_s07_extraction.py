@@ -4,6 +4,7 @@ from scout.career import classify_profile_evidence
 from scout.career_extract import (
     EXTRACTION_CHAIN,
     EvidenceSpan,
+    ExtractionLimitError,
     RequirementMention,
     SalaryRange,
     extract_vacancy,
@@ -143,6 +144,16 @@ def test_deep_nested_parentheses_become_review_required_not_recursion_error() ->
     assert all(item.skill_id == "python" for item in mentions)
     assert all(item.review_required for item in mentions)
     assert all(item.evidence.quote for item in mentions)
+
+
+def test_requirement_mention_limit_is_checked_before_line_parsing() -> None:
+    text = (
+        "Many Co is hiring a Backend Engineer for services.\n\n"
+        "Requirements (required):\n"
+        "- " + ", ".join(["Python"] * 501) + ".\n"
+    )
+    with pytest.raises(ExtractionLimitError):
+        extract_vacancy(text, title="Many Engineer — Many Co", metadata={})
 
 
 def test_profile_classification_clause_action_and_guards() -> None:

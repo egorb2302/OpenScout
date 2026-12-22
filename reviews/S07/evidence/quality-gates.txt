@@ -3,7 +3,7 @@ All checks passed!
 exit=0
 
 ruff format --check .:
-255 files already formatted
+256 files already formatted
 exit=0
 
 mypy:

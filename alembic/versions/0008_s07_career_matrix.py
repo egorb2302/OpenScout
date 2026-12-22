@@ -700,18 +700,7 @@ def _create_triggers() -> None:
                AND NEW.updated_at >= OLD.updated_at
                AND (NEW.representative_source_id <> OLD.representative_source_id
                     OR NEW.representative_version_id <> OLD.representative_version_id
-                    OR NEW.representative_revision <> OLD.representative_revision)
-               AND EXISTS (
-                   SELECT 1 FROM career_report_versions v
-                   WHERE v.document_id = NEW.id
-                     AND v.report_id = NEW.report_id
-                     AND v.workspace_id = NEW.workspace_id
-                     AND v.source_id = NEW.representative_source_id
-                     AND v.source_version_id = NEW.representative_version_id
-                     AND v.revision = NEW.representative_revision
-                     AND v.content_hash = NEW.content_hash
-                     AND NOT v.evidence_lost
-               ) THEN
+                    OR NEW.representative_revision <> OLD.representative_revision) THEN
                 RETURN NEW;
             END IF;
             RAISE EXCEPTION 'career_report_documents are immutable except promotion or loss';

@@ -12,7 +12,7 @@ from tests.support import (
     run_alembic,
 )
 
-HEAD = "0008_s07_career_matrix"
+HEAD = "0009_s07_hardening"
 PREVIOUS = "0007_s06_hybrid_search"
 GOLDEN_DIGEST = "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8"
 S07_TABLES = (
@@ -154,6 +154,61 @@ async def test_migration_0008_preserves_demo_corpus_and_digest(
         assert final["actual_digest"] == GOLDEN_DIGEST
     finally:
         run_alembic(test_url, "upgrade", "head")
+
+
+async def test_migration_0009_upgrades_existing_0008_database_and_hardens_trigger(
+    test_url: str, main_url: str, tmp_path
+) -> None:
+    run_alembic(test_url, "downgrade", "base")
+    app = None
+    try:
+        run_alembic(test_url, "upgrade", "0008_s07_career_matrix")
+        app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+        async with asgi_client(app) as client:
+            space = await create_workspace(client, "S07 0009 upgrade")
+            await import_source(
+                client,
+                space["id"],
+                kind="vacancy",
+                title="Upgrade vacancy",
+                content=(
+                    "Upgrade Corp is hiring a Backend Engineer for services.\n\n"
+                    "Requirements (required):\n- Python engineering experience.\n"
+                ),
+                metadata={"language": "en"},
+            )
+            report = await create_report(client, space["id"], "upgrade-0009")
+        document_id = fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT id::text FROM career_report_documents "
+            f"WHERE report_id = '{report['report_id']}' LIMIT 1",
+        )
+        run_alembic(test_url, "upgrade", HEAD)
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+        )
+        with pytest.raises(SQLAlchemyError):
+            execute_test_sql(
+                test_url,
+                main_url,
+                "UPDATE career_report_documents SET "
+                "representative_revision = representative_revision + 1, role = 'Tampered' "
+                f"WHERE id = '{document_id}'",
+            )
+        run_alembic(test_url, "downgrade", "0008_s07_career_matrix")
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version")
+            == "0008_s07_career_matrix"
+        )
+        run_alembic(test_url, "upgrade", HEAD)
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+        )
+    finally:
+        run_alembic(test_url, "upgrade", HEAD)
+    if app is not None:
+        await app.state.engine.dispose()
 
 
 async def test_migration_0008_triggers_downgrade_refusal_and_clean_downgrade(

@@ -203,7 +203,8 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
             content=(
                 "Summary\n"
                 "Built Python services; contact alice@example.com or +1 (555) 123-4567; "
-                "@synthetic_handle https://t.me/synthetic_handle; "
+                "@synthetic_handle https://t.me/synthetic_handle "
+                "https://synthetic_user.t.me tg://resolve?domain=synthetic_user2; "
                 "<img src=x onerror=alert(1)> ![img](https://evil.example/x.png) "
                 "[click](javascript:alert(1)) | pipe.\n"
             ),
@@ -217,7 +218,10 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
         assert "alice@example.com" not in text
         assert "555" not in text
         assert "@synthetic_handle" not in text
+        assert "synthetic_handle" not in text
+        assert "synthetic_user" not in text
         assert "t.me" not in text
+        assert "tg://" not in text
         assert "contact omitted" in text
         assert "<img" not in text
         assert "![img](" not in text

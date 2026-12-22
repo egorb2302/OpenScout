@@ -178,10 +178,12 @@ TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9_+#.]+")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+")
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
 CONTACT_URL_RE = re.compile(
+    r"(?i)(?:https?://(?:[A-Za-z0-9_-]+\.)*(?:t\.me|telegram\.me)"
+    r"(?:/[^\s<>()\[\]\"']*)?|"
+    r"tg://resolve\?domain=[^\s<>()\[\]\"'&]+|"
     r"(?:https?://)?(?:t\.me|telegram\.me|wa\.me|wa\.link|api\.whatsapp\.com|"
     r"vk\.com|instagram\.com|facebook\.com|fb\.com|linkedin\.com/(?:in|pub)|"
-    r"discord\.gg|discord\.com/invite)/[^\s<>()\[\]\"']+",
-    re.IGNORECASE,
+    r"discord\.gg|discord\.com/invite)/[^\s<>()\[\]\"']+)"
 )
 HANDLE_RE = re.compile(r"(?<![\w.])@[A-Za-z0-9_]{2,}(?:\.[A-Za-z0-9_]+)*")
 PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{7,}\d)(?!\d)")
