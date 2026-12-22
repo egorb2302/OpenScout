@@ -200,14 +200,14 @@ def main(argv: list[str] | None = None) -> int:
     from tests.support import measure_pull_responsiveness
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--evidence-dir", default="reviews/S06/evidence")
-    parser.add_argument("--api-port", type=int, default=8100)
-    parser.add_argument("--db-port", type=int, default=55535)
+    parser.add_argument("--evidence-dir", default="reviews/S07/evidence")
+    parser.add_argument("--api-port", type=int, default=8101)
+    parser.add_argument("--db-port", type=int, default=55536)
     args = parser.parse_args(argv)
     evidence_dir = (PROJECT_ROOT / args.evidence_dir).resolve()
     api_port = _pick_port(args.api_port)
     db_port = _pick_port(args.db_port)
-    project = f"scout_s06_acceptance_{secrets.token_hex(3)}"
+    project = f"scout_s07_acceptance_{secrets.token_hex(3)}"
     password = secrets.token_urlsafe(24)
     env = os.environ.copy()
     env.update(
@@ -1413,6 +1413,264 @@ def main(argv: list[str] | None = None) -> int:
             s06_details,
         )
 
+        container_s07_sentinel = "SENTINEL_S07_CONTAINER_PRIVATE"
+        container_s07_a = (
+            "Container Seven Analytics is hiring an Applied AI Engineer for search.\n\n"
+            "Work mode: hybrid. Posted: 2026-11-03.\n\n"
+            "Requirements (required):\n"
+            "- Strong Python engineering experience in commercial projects.\n\n"
+            "Nice to have (preferred):\n"
+            "- Experience evaluating RAG pipelines (retrieval-augmented generation).\n\n"
+            f"Responsibilities:\n- Keep {container_s07_sentinel} private.\n"
+        )
+        container_s07_b = (
+            "Container Seven Search is hiring a RAG Engineer for retrieval.\n\n"
+            "Work mode: remote. Posted: 2026-11-05.\n\n"
+            "Requirements (required):\n"
+            "- Python backend development.\n"
+            "- RAG evaluation of retrieval-augmented generation pipelines.\n\n"
+            "Nice to have (preferred):\n"
+            "- PostgreSQL experience.\n"
+        )
+        container_s07_c = (
+            "Container Seven Grid is hiring a Frontend Platform Engineer for interfaces.\n\n"
+            "Work mode: remote. Posted: 2026-11-06.\n\n"
+            "Requirements (required):\n"
+            "- TypeScript web application experience.\n"
+        )
+        container_s07_resume = (
+            "Summary\n"
+            "Built Python services for internal reporting; contact alice@example.com or "
+            "+1 (555) 123-4567.\n"
+        )
+        container_s07_project = (
+            "TaskFlow Board is a personal open-source project written in TypeScript.\n"
+        )
+        container_s07_course = (
+            "Course notes\nCompleted an introductory RAG course and learned retrieval basics.\n"
+        )
+        s07_details: dict[str, Any] = {}
+        with httpx.Client(base_url=base_url, timeout=30.0) as client:
+            s07_space_resp = client.post(
+                "/api/v1/spaces",
+                json={"title": "S07 container career matrix", "template": "career_intelligence"},
+            )
+            assert s07_space_resp.status_code == 201, s07_space_resp.text
+            s07_space_id = s07_space_resp.json()["id"]
+
+            def s07_upload(
+                title: str,
+                kind: str,
+                content: str,
+                metadata: dict[str, Any],
+            ) -> dict[str, Any]:
+                response = client.post(
+                    f"/api/v1/spaces/{s07_space_id}/sources/import-text",
+                    json={"kind": kind, "title": title, "content": content, "metadata": metadata},
+                )
+                assert response.status_code == 201, response.text
+                return response.json()
+
+            s07_a = s07_upload(
+                "S07 container A",
+                "vacancy",
+                container_s07_a,
+                {
+                    "language": "en",
+                    "role": "Applied AI Engineer",
+                    "employer": "Container Seven Analytics",
+                },
+            )
+            s07_copy = s07_upload(
+                "S07 container A copy",
+                "vacancy",
+                container_s07_a,
+                {
+                    "language": "en",
+                    "role": "Applied AI Engineer",
+                    "employer": "Container Seven Analytics",
+                },
+            )
+            s07_b = s07_upload(
+                "S07 container B",
+                "vacancy",
+                container_s07_b,
+                {"language": "en", "role": "RAG Engineer", "employer": "Container Seven Search"},
+            )
+            s07_c = s07_upload(
+                "S07 container C",
+                "vacancy",
+                container_s07_c,
+                {
+                    "language": "en",
+                    "role": "Frontend Platform Engineer",
+                    "employer": "Container Seven Grid",
+                },
+            )
+            s07_resume = s07_upload(
+                "S07 container resume", "resume", container_s07_resume, {"language": "en"}
+            )
+            s07_project = s07_upload(
+                "S07 container project", "project", container_s07_project, {"language": "en"}
+            )
+            s07_course = s07_upload(
+                "S07 container course", "course", container_s07_course, {"language": "en"}
+            )
+
+            def s07_create(key: str) -> dict[str, Any]:
+                response = client.post(
+                    f"/api/v1/spaces/{s07_space_id}/career-reports",
+                    json={},
+                    headers={"Idempotency-Key": key},
+                )
+                assert response.status_code == 201, response.text
+                return response.json()
+
+            def s07_skill(report: dict[str, Any], skill_id: str) -> dict[str, Any]:
+                return next(item for item in report["skills"] if item["skill_id"] == skill_id)
+
+            s07_r1 = s07_create("container-s07-report-1")
+            s07_export = client.get(f"/api/v1/reports/{s07_r1['report_id']}/export")
+            assert s07_export.status_code == 200, s07_export.text
+            s07_python = s07_skill(s07_r1, "python")
+            s07_rag = s07_skill(s07_r1, "rag")
+            s07_ts = s07_skill(s07_r1, "typescript")
+            s07_control_ok = (
+                s07_r1["sample"]["matched_sources"] == 4
+                and s07_r1["sample"]["matched_unique_documents"] == 3
+                and s07_r1["sample"]["duplicates_removed"] == 1
+                and s07_r1["sample"]["valid_unique_vacancies"] == 3
+                and s07_python["required_count"] == 2
+                and s07_python["profile_status"] == "confirmed"
+                and s07_rag["required_count"] == 1
+                and s07_rag["preferred_count"] == 1
+                and s07_rag["profile_status"] == "not_confirmed"
+                and s07_rag["learning_only_count"] >= 1
+                and all(
+                    item["classification"] != "learning_only"
+                    for item in s07_python["profile_evidence"]
+                )
+                and s07_ts["required_count"] == 1
+                and s07_ts["profile_status"] == "confirmed"
+                and "Valid unique vacancies (N): 3" in s07_export.text
+                and "66.7%" in s07_export.text
+                and "not_confirmed" in s07_export.text
+                and "alice@example.com" not in s07_export.text
+                and "contact omitted" in s07_export.text
+            )
+            exclude_b = client.patch(
+                f"/api/v1/spaces/{s07_space_id}/sources/{s07_b['id']}",
+                json={"excluded": True},
+            )
+            assert exclude_b.status_code == 200, exclude_b.text
+            s07_r2 = s07_create("container-s07-report-2")
+            s07_rag2 = s07_skill(s07_r2, "rag")
+            s07_exclude_ok = (
+                s07_r2["sample"]["valid_unique_vacancies"] == 2
+                and s07_rag2["required_count"] == 0
+                and s07_rag2["preferred_count"] == 1
+                and s07_rag2["required_share"] == 0.0
+                and s07_rag2["preferred_share"] == 0.5
+            )
+            s07_old = client.get(f"/api/v1/reports/{s07_r1['report_id']}")
+            s07_old_ok = (
+                s07_old.status_code == 200
+                and s07_old.json()["sample"]["valid_unique_vacancies"] == 3
+                and s07_skill(s07_old.json(), "rag")["required_share"] == 1 / 3
+            )
+            s07_detail2 = client.get(
+                f"/api/v1/reports/{s07_r2['report_id']}/skills/rag?limit=50&offset=0"
+            )
+            assert s07_detail2.status_code == 200, s07_detail2.text
+            s07_req2 = s07_detail2.json()["vacancies"][0]
+            s07_patch = client.patch(
+                f"/api/v1/requirements/{s07_req2['requirement_id']}",
+                json={
+                    "reviewer_value": "required",
+                    "expected_version": 1,
+                    "expected_global_version": None,
+                },
+            )
+            assert s07_patch.status_code == 200, s07_patch.text
+            s07_stale = client.patch(
+                f"/api/v1/requirements/{s07_req2['requirement_id']}",
+                json={
+                    "reviewer_value": "preferred",
+                    "expected_version": 1,
+                    "expected_global_version": 2,
+                },
+            )
+            s07_r3 = s07_create("container-s07-report-3")
+            s07_rag3 = s07_skill(s07_r3, "rag")
+            s07_override_ok = (
+                s07_patch.json()["expected_version"] == 2
+                and bool(s07_patch.json()["evidence"])
+                and s07_stale.status_code == 409
+                and s07_stale.json()["code"] == "requirement_version_conflict"
+                and s07_rag3["required_count"] == 1
+                and s07_rag3["preferred_count"] == 0
+            )
+            s07_export_old = client.get(f"/api/v1/reports/{s07_r1['report_id']}/export")
+            s07_snapshot_ok = (
+                s07_export_old.status_code == 200 and s07_export_old.text == s07_export.text
+            )
+            s07_delete_dup = client.delete(
+                f"/api/v1/spaces/{s07_space_id}/sources/{s07_copy['id']}"
+            )
+            assert s07_delete_dup.status_code == 200, s07_delete_dup.text
+            s07_after_dup = client.get(f"/api/v1/reports/{s07_r1['report_id']}")
+            s07_delete_resume = client.delete(
+                f"/api/v1/spaces/{s07_space_id}/sources/{s07_resume['id']}"
+            )
+            assert s07_delete_resume.status_code == 200, s07_delete_resume.text
+            s07_after_resume = client.get(f"/api/v1/reports/{s07_r1['report_id']}")
+            s07_scrub_ok = (
+                s07_after_dup.status_code == 200
+                and s07_after_dup.json()["sample"]["valid_unique_vacancies"] == 3
+                and s07_after_dup.json()["sample"]["lost_unique_vacancies"] == 0
+                and s07_after_resume.status_code == 200
+                and s07_after_resume.json()["evidence_lost"] is True
+                and s07_skill(s07_after_resume.json(), "python")["profile_status"]
+                == "not_confirmed"
+            )
+            s07_details = {
+                "control_ok": s07_control_ok,
+                "exclude_ok": s07_exclude_ok,
+                "old_report_stability_ok": s07_old_ok and s07_snapshot_ok,
+                "override_ok": s07_override_ok,
+                "scrub_ok": s07_scrub_ok,
+                "metrics": {
+                    "r1_valid": s07_r1["sample"]["valid_unique_vacancies"],
+                    "r1_python_required": s07_python["required_count"],
+                    "r1_rag_required": s07_rag["required_count"],
+                    "r1_rag_preferred": s07_rag["preferred_count"],
+                    "r1_rag_profile": s07_rag["profile_status"],
+                    "r2_valid": s07_r2["sample"]["valid_unique_vacancies"],
+                    "r2_rag_required": s07_rag2["required_count"],
+                    "r3_rag_required": s07_rag3["required_count"],
+                },
+                "uploaded_sources": [
+                    s07_a["id"],
+                    s07_copy["id"],
+                    s07_b["id"],
+                    s07_c["id"],
+                    s07_resume["id"],
+                    s07_project["id"],
+                    s07_course["id"],
+                ],
+            }
+        results["steps"]["s07_career_matrix"] = s07_details
+        check(
+            "container_s07_career_matrix",
+            s07_control_ok
+            and s07_exclude_ok
+            and s07_old_ok
+            and s07_snapshot_ok
+            and s07_override_ok
+            and s07_scrub_ok,
+            s07_details,
+        )
+
         delay_env = dict(env)
         delay_env["SCOUT_DEMO_SOURCE_DELAY_MS"] = "2000"
         delay_env["SCOUT_MODE"] = "demo"
@@ -1471,6 +1729,8 @@ def main(argv: list[str] | None = None) -> int:
             "worker_has_s06_filename": container_s06_filename in worker_log_text,
             "api_has_s06_content": container_s06_sentinel in log_text,
             "api_has_s06_filename": container_s06_filename in log_text,
+            "worker_has_s07_content": container_s07_sentinel in worker_log_text,
+            "api_has_s07_content": container_s07_sentinel in log_text,
             "worker_has_question_event": "question_run_processed" in worker_log_text,
         }
         check(
@@ -1497,6 +1757,8 @@ def main(argv: list[str] | None = None) -> int:
             and container_s06_filename not in worker_log_text
             and container_s06_sentinel not in log_text
             and container_s06_filename not in log_text
+            and container_s07_sentinel not in worker_log_text
+            and container_s07_sentinel not in log_text
             and "question_run_processed" in worker_log_text,
             results["steps"]["log_privacy"],
         )

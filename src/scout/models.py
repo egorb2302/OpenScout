@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -6,6 +6,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -1243,6 +1244,535 @@ class RunClaimCitation(Base):
     citation_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
 
 
+class CareerReport(Base):
+    __tablename__ = "career_reports"
+    __table_args__ = (
+        UniqueConstraint("id", "workspace_id", name="uq_career_reports_id_workspace"),
+        UniqueConstraint(
+            "owner_id",
+            "workspace_id",
+            "operation",
+            "dedup_key",
+            name="uq_career_reports_idempotency",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["workspaces.id", "workspaces.owner_id"],
+            name="fk_career_reports_workspace_owner",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            f"workspace_id <> '{DEMO_WORKSPACE_ID_SQL}'",
+            name="ck_career_reports_personal_only",
+        ),
+        CheckConstraint("operation = 'career_report'", name="ck_career_reports_operation"),
+        CheckConstraint("length(dedup_key) = 64", name="ck_career_reports_dedup_len"),
+        CheckConstraint("length(request_hash) = 64", name="ck_career_reports_request_len"),
+        CheckConstraint("jsonb_typeof(filters) = 'object'", name="ck_career_reports_filters_obj"),
+        CheckConstraint(
+            "dictionary_rev <> '' AND extractor_rev <> '' AND schema_rev <> ''",
+            name="ck_career_reports_revisions_text",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(profile_search_config) = 'object'",
+            name="ck_career_reports_profile_config_obj",
+        ),
+        CheckConstraint(
+            "matched_sources >= 0 AND matched_unique_documents >= 0 "
+            "AND duplicates_removed >= 0 AND valid_unique_documents >= 0 "
+            "AND unrecognized_unique_documents >= 0",
+            name="ck_career_reports_counts",
+        ),
+        CheckConstraint(
+            "NOT evidence_lost OR evidence_lost_at IS NOT NULL",
+            name="ck_career_reports_lost_shape",
+        ),
+        Index("ix_career_reports_workspace_created", "workspace_id", "created_at", "id"),
+        Index("ix_career_reports_owner", "owner_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    owner_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    operation: Mapped[str] = mapped_column(Text, nullable=False, default="career_report")
+    dedup_key: Mapped[str] = mapped_column(Text, nullable=False)
+    request_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    filters: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    dictionary_rev: Mapped[str] = mapped_column(Text, nullable=False)
+    extractor_rev: Mapped[str] = mapped_column(Text, nullable=False)
+    schema_rev: Mapped[str] = mapped_column(Text, nullable=False)
+    profile_search_config: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict
+    )
+    matched_sources: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    matched_unique_documents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    duplicates_removed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    valid_unique_documents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    unrecognized_unique_documents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    evidence_lost: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    evidence_lost_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class CareerReportDocument(Base):
+    __tablename__ = "career_report_documents"
+    __table_args__ = (
+        UniqueConstraint(
+            "id",
+            "report_id",
+            "workspace_id",
+            name="uq_career_report_documents_id_report_workspace",
+        ),
+        ForeignKeyConstraint(
+            ["report_id", "workspace_id"],
+            ["career_reports.id", "career_reports.workspace_id"],
+            name="fk_career_report_documents_report",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "content_hash IS NULL OR content_hash ~ '^[0-9a-f]{64}$'",
+            name="ck_career_report_documents_hash",
+        ),
+        CheckConstraint(
+            "extraction_status IN ('validated','unrecognized','evidence_lost')",
+            name="ck_career_report_documents_status",
+        ),
+        CheckConstraint(
+            "work_mode IS NULL OR work_mode IN ('remote','hybrid','onsite','unspecified')",
+            name="ck_career_report_documents_work_mode",
+        ),
+        CheckConstraint(
+            "language IS NULL OR language IN ('en','ru','unspecified')",
+            name="ck_career_report_documents_language",
+        ),
+        CheckConstraint(
+            "role_source IS NULL OR role_source IN ('text','title','metadata','missing')",
+            name="ck_career_report_documents_role_source",
+        ),
+        CheckConstraint(
+            "employer_source IS NULL OR employer_source IN ('text','title','metadata','missing')",
+            name="ck_career_report_documents_employer_source",
+        ),
+        CheckConstraint(
+            "work_mode_source IS NULL OR work_mode_source IN ('text','title','metadata','missing')",
+            name="ck_career_report_documents_work_mode_source",
+        ),
+        CheckConstraint(
+            "language_source IS NULL OR language_source IN ('text','title','metadata','missing')",
+            name="ck_career_report_documents_language_source",
+        ),
+        CheckConstraint(
+            "posted_at_source IS NULL OR posted_at_source IN ('text','title','metadata','missing')",
+            name="ck_career_report_documents_posted_source",
+        ),
+        CheckConstraint(
+            "salary_source IS NULL OR salary_source IN ('text','title','metadata','missing')",
+            name="ck_career_report_documents_salary_source",
+        ),
+        CheckConstraint(
+            "requirement_lines_total >= 0 AND requirement_lines_recognized >= 0 "
+            "AND requirement_lines_recognized <= requirement_lines_total",
+            name="ck_career_report_documents_line_counts",
+        ),
+        CheckConstraint(
+            "NOT evidence_lost OR evidence_lost_at IS NOT NULL",
+            name="ck_career_report_documents_lost_time",
+        ),
+        Index(
+            "uq_career_report_documents_report_hash",
+            "report_id",
+            "content_hash",
+            unique=True,
+            postgresql_where=text("content_hash IS NOT NULL"),
+        ),
+        Index("ix_career_report_documents_workspace", "workspace_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    report_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    content_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
+    representative_source_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    representative_version_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    representative_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    extraction_status: Mapped[str] = mapped_column(Text, nullable=False)
+    unrecognized_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    role: Mapped[str | None] = mapped_column(Text, nullable=True)
+    employer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    work_mode: Mapped[str | None] = mapped_column(Text, nullable=True)
+    language: Mapped[str | None] = mapped_column(Text, nullable=True)
+    posted_at: Mapped[date | None] = mapped_column(Date, nullable=True)
+    salary_min: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    salary_max: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    salary_currency: Mapped[str | None] = mapped_column(Text, nullable=True)
+    role_source: Mapped[str | None] = mapped_column(Text, nullable=True)
+    employer_source: Mapped[str | None] = mapped_column(Text, nullable=True)
+    work_mode_source: Mapped[str | None] = mapped_column(Text, nullable=True)
+    language_source: Mapped[str | None] = mapped_column(Text, nullable=True)
+    posted_at_source: Mapped[str | None] = mapped_column(Text, nullable=True)
+    salary_source: Mapped[str | None] = mapped_column(Text, nullable=True)
+    requirement_lines_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    requirement_lines_recognized: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    evidence_lost: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    evidence_lost_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class CareerReportVersion(Base):
+    __tablename__ = "career_report_versions"
+    __table_args__ = (
+        UniqueConstraint("report_id", "source_version_id", name="uq_career_report_versions_src"),
+        ForeignKeyConstraint(
+            ["report_id", "workspace_id"],
+            ["career_reports.id", "career_reports.workspace_id"],
+            name="fk_career_report_versions_report",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["document_id", "report_id", "workspace_id"],
+            [
+                "career_report_documents.id",
+                "career_report_documents.report_id",
+                "career_report_documents.workspace_id",
+            ],
+            name="fk_career_report_versions_document",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("revision >= 1", name="ck_career_report_versions_revision"),
+        CheckConstraint(
+            "content_hash IS NULL OR content_hash ~ '^[0-9a-f]{64}$'",
+            name="ck_career_report_versions_hash",
+        ),
+        CheckConstraint(
+            "NOT evidence_lost OR evidence_lost_at IS NOT NULL",
+            name="ck_career_report_versions_lost_time",
+        ),
+        Index(
+            "uq_career_report_versions_representative",
+            "document_id",
+            unique=True,
+            postgresql_where=text("representative AND NOT evidence_lost"),
+        ),
+        Index("ix_career_report_versions_workspace_source", "workspace_id", "source_id"),
+        Index("ix_career_report_versions_report", "report_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    report_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    document_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_version_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    content_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
+    representative: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    evidence_lost: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    evidence_lost_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class CareerReportRequirement(Base):
+    __tablename__ = "career_report_requirements"
+    __table_args__ = (
+        UniqueConstraint("document_id", "skill_id", name="uq_career_report_requirements_skill"),
+        UniqueConstraint(
+            "id",
+            "report_id",
+            "workspace_id",
+            name="uq_career_report_requirements_id_report_workspace",
+        ),
+        ForeignKeyConstraint(
+            ["report_id", "workspace_id"],
+            ["career_reports.id", "career_reports.workspace_id"],
+            name="fk_career_report_requirements_report",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["document_id", "report_id", "workspace_id"],
+            [
+                "career_report_documents.id",
+                "career_report_documents.report_id",
+                "career_report_documents.workspace_id",
+            ],
+            name="fk_career_report_requirements_document",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "extracted_priority IS NULL OR extracted_priority IN "
+            "('required','preferred','ambiguous')",
+            name="ck_career_report_requirements_extracted_priority",
+        ),
+        CheckConstraint(
+            "extracted_level IN ('basic','working','strong','unspecified')",
+            name="ck_career_report_requirements_extracted_level",
+        ),
+        CheckConstraint(
+            "reviewer_value IS NULL OR reviewer_value IN ('required','preferred','ambiguous')",
+            name="ck_career_report_requirements_reviewer_value",
+        ),
+        CheckConstraint(
+            "effective_priority IS NULL OR effective_priority IN "
+            "('required','preferred','ambiguous')",
+            name="ck_career_report_requirements_effective_priority",
+        ),
+        CheckConstraint(
+            "(alternative_only AND (extracted_priority IS NULL OR review_required)) "
+            "OR (NOT alternative_only AND extracted_priority IS NOT NULL) "
+            "OR review_required",
+            name="ck_career_report_requirements_alternative_shape",
+        ),
+        CheckConstraint(
+            "(reviewer_value IS NULL AND applied_override_version IS NULL "
+            "AND expected_version = 1 AND effective_priority IS NOT DISTINCT FROM "
+            "extracted_priority) OR (reviewer_value IS NOT NULL "
+            "AND applied_override_version = expected_version AND expected_version >= 2 "
+            "AND effective_priority = reviewer_value)",
+            name="ck_career_report_requirements_override_shape",
+        ),
+        CheckConstraint(
+            "expected_version >= 1",
+            name="ck_career_report_requirements_expected_version",
+        ),
+        CheckConstraint(
+            "NOT evidence_lost OR evidence_lost_at IS NOT NULL",
+            name="ck_career_report_requirements_lost_time",
+        ),
+        Index("ix_career_report_requirements_report_skill", "report_id", "skill_id"),
+        Index("ix_career_report_requirements_document", "document_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    report_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    document_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    skill_id: Mapped[str] = mapped_column(Text, nullable=False)
+    skill_label: Mapped[str] = mapped_column(Text, nullable=False)
+    dictionary_rev: Mapped[str] = mapped_column(Text, nullable=False)
+    extracted_priority: Mapped[str | None] = mapped_column(Text, nullable=True)
+    extracted_level: Mapped[str] = mapped_column(Text, nullable=False)
+    alternative_only: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    priority_conflict: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    review_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    reviewer_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    effective_priority: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expected_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    applied_override_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    evidence_lost: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    evidence_lost_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class RequirementEvidence(Base):
+    __tablename__ = "requirement_evidence"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["requirement_id", "report_id", "workspace_id"],
+            [
+                "career_report_requirements.id",
+                "career_report_requirements.report_id",
+                "career_report_requirements.workspace_id",
+            ],
+            name="fk_requirement_evidence_requirement",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["document_id", "report_id", "workspace_id"],
+            [
+                "career_report_documents.id",
+                "career_report_documents.report_id",
+                "career_report_documents.workspace_id",
+            ],
+            name="fk_requirement_evidence_document",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "priority IN ('required','preferred','ambiguous')",
+            name="ck_requirement_evidence_priority",
+        ),
+        CheckConstraint(
+            "level IN ('basic','working','strong','unspecified')",
+            name="ck_requirement_evidence_level",
+        ),
+        CheckConstraint(
+            "(group_id IS NULL) = (alternative_index IS NULL)",
+            name="ck_requirement_evidence_group_pair",
+        ),
+        CheckConstraint(
+            "NOT evidence_lost OR (quote IS NULL AND char_start IS NULL AND char_end IS NULL "
+            "AND match_char_start IS NULL AND match_char_end IS NULL AND page IS NULL "
+            "AND heading IS NULL AND content_hash IS NULL AND evidence_lost_at IS NOT NULL)",
+            name="ck_requirement_evidence_lost_shape",
+        ),
+        CheckConstraint(
+            "evidence_lost OR (quote IS NOT NULL AND length(quote) BETWEEN 1 AND 1000 "
+            "AND char_start IS NOT NULL AND char_start >= 0 AND char_end IS NOT NULL "
+            "AND char_end > char_start AND length(quote) = char_end - char_start "
+            "AND match_char_start IS NOT NULL AND match_char_end IS NOT NULL "
+            "AND match_char_start >= char_start AND match_char_end <= char_end "
+            "AND match_char_end > match_char_start "
+            "AND content_hash IS NOT NULL AND content_hash ~ '^[0-9a-f]{64}$' "
+            "AND (page IS NULL OR page >= 1) "
+            "AND (heading IS NULL OR length(heading) <= 500) "
+            "AND evidence_lost_at IS NULL)",
+            name="ck_requirement_evidence_live_shape",
+        ),
+        Index("ix_requirement_evidence_requirement", "requirement_id"),
+        Index("ix_requirement_evidence_report", "report_id"),
+        Index("ix_requirement_evidence_document", "document_id"),
+        Index(
+            "ix_requirement_evidence_group",
+            "group_id",
+            postgresql_where=text("group_id IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    requirement_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    report_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    document_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    char_start: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    char_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    match_char_start: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    match_char_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    quote: Mapped[str | None] = mapped_column(Text, nullable=True)
+    page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    heading: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
+    priority: Mapped[str] = mapped_column(Text, nullable=False)
+    level: Mapped[str] = mapped_column(Text, nullable=False)
+    group_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    alternative_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    review_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    evidence_lost: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    evidence_lost_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class RequirementOverride(Base):
+    __tablename__ = "requirement_overrides"
+    __table_args__ = (
+        UniqueConstraint(
+            "workspace_id",
+            "source_id",
+            "content_hash",
+            "skill_id",
+            "dictionary_rev",
+            name="uq_requirement_overrides_key",
+        ),
+        CheckConstraint(
+            "content_hash ~ '^[0-9a-f]{64}$'",
+            name="ck_requirement_overrides_hash",
+        ),
+        CheckConstraint(
+            "reviewer_value IN ('required','preferred','ambiguous')",
+            name="ck_requirement_overrides_value",
+        ),
+        CheckConstraint("version >= 2", name="ck_requirement_overrides_version"),
+        Index("ix_requirement_overrides_workspace_source", "workspace_id", "source_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    source_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_version_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    content_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    skill_id: Mapped[str] = mapped_column(Text, nullable=False)
+    dictionary_rev: Mapped[str] = mapped_column(Text, nullable=False)
+    reviewer_value: Mapped[str] = mapped_column(Text, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class CareerReportProfileEvidence(Base):
+    __tablename__ = "career_report_profile_evidence"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["report_id", "workspace_id"],
+            ["career_reports.id", "career_reports.workspace_id"],
+            name="fk_career_report_profile_evidence_report",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "source_kind IN ('resume','project','course')",
+            name="ck_career_report_profile_evidence_kind",
+        ),
+        CheckConstraint(
+            "classification IN ('resume_experience','project_practice','learning_only',"
+            "'negative','intention','unclassified')",
+            name="ck_career_report_profile_evidence_classification",
+        ),
+        CheckConstraint(
+            "NOT evidence_lost OR (quote IS NULL AND char_start IS NULL AND char_end IS NULL "
+            "AND page IS NULL AND heading IS NULL AND content_hash IS NULL "
+            "AND evidence_lost_at IS NOT NULL)",
+            name="ck_career_report_profile_evidence_lost_shape",
+        ),
+        CheckConstraint(
+            "evidence_lost OR (quote IS NOT NULL AND length(quote) BETWEEN 1 AND 1000 "
+            "AND char_start IS NOT NULL AND char_start >= 0 AND char_end IS NOT NULL "
+            "AND char_end > char_start AND length(quote) = char_end - char_start "
+            "AND content_hash IS NOT NULL AND content_hash ~ '^[0-9a-f]{64}$' "
+            "AND (page IS NULL OR page >= 1) "
+            "AND (heading IS NULL OR length(heading) <= 500) "
+            "AND evidence_lost_at IS NULL)",
+            name="ck_career_report_profile_evidence_live_shape",
+        ),
+        Index(
+            "uq_career_report_profile_evidence_live_span",
+            "report_id",
+            "skill_id",
+            "source_version_id",
+            "char_start",
+            "char_end",
+            unique=True,
+            postgresql_where=text("NOT evidence_lost"),
+        ),
+        Index("ix_career_report_profile_evidence_report_skill", "report_id", "skill_id"),
+        Index("ix_career_report_profile_evidence_workspace_source", "workspace_id", "source_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    report_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    skill_id: Mapped[str] = mapped_column(Text, nullable=False)
+    skill_label: Mapped[str] = mapped_column(Text, nullable=False)
+    source_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_version_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    source_kind: Mapped[str] = mapped_column(Text, nullable=False)
+    classification: Mapped[str] = mapped_column(Text, nullable=False)
+    char_start: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    char_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    quote: Mapped[str | None] = mapped_column(Text, nullable=True)
+    page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    heading: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evidence_lost: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    evidence_lost_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class StorageCleanup(Base):
     __tablename__ = "storage_cleanup"
     __table_args__ = (
@@ -1269,6 +1799,11 @@ class StorageCleanup(Base):
 
 __all__ = [
     "Base",
+    "CareerReport",
+    "CareerReportDocument",
+    "CareerReportProfileEvidence",
+    "CareerReportRequirement",
+    "CareerReportVersion",
     "Chunk",
     "ChunkSlice",
     "Content",
@@ -1282,6 +1817,8 @@ __all__ = [
     "LOCAL_OWNER_ID",
     "QuestionRun",
     "QuestionRunCall",
+    "RequirementEvidence",
+    "RequirementOverride",
     "RunCitation",
     "RunClaim",
     "RunClaimCitation",

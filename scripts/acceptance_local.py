@@ -2514,6 +2514,243 @@ def _run_s06_acceptance(
     )
 
 
+def _run_s07_acceptance(
+    base_url: str,
+    env_vars: dict[str, str],
+    evidence_dir: Path,
+    checks: dict[str, Any],
+) -> None:
+    from scout.corpus.generator import load_corpus
+
+    docs = {doc.slug: doc for doc in load_corpus()}
+    evidence: dict[str, Any] = {"positives": {}, "metrics": {}}
+
+    def upload(client: httpx.Client, space_id: str, part: str) -> dict[str, Any]:
+        doc = docs[part]
+        response = client.post(
+            f"/api/v1/spaces/{space_id}/sources/import-text",
+            json={
+                "kind": doc.kind,
+                "title": doc.title,
+                "content": doc.content,
+                "metadata": dict(doc.metadata),
+            },
+        )
+        assert response.status_code == 201, response.text
+        return response.json()
+
+    def create_report(client: httpx.Client, space_id: str, key: str) -> dict[str, Any]:
+        response = client.post(
+            f"/api/v1/spaces/{space_id}/career-reports",
+            json={},
+            headers={"Idempotency-Key": key},
+        )
+        assert response.status_code == 201, response.text
+        return response.json()
+
+    def skill(report: dict[str, Any], skill_id: str) -> dict[str, Any]:
+        return next(item for item in report["skills"] if item["skill_id"] == skill_id)
+
+    with httpx.Client(base_url=base_url, timeout=30.0) as client:
+        space_resp = client.post(
+            "/api/v1/spaces",
+            json={"title": "S07 acceptance career matrix", "template": "career_intelligence"},
+        )
+        assert space_resp.status_code == 201, space_resp.text
+        space_id = space_resp.json()["id"]
+        uploaded: dict[str, dict[str, Any]] = {}
+        for part in (
+            "vacancy-control-a",
+            "vacancy-control-a-copy",
+            "vacancy-control-b",
+            "vacancy-control-c",
+            "profile-resume",
+            "profile-project-taskflow",
+            "profile-course-rag-intro",
+        ):
+            uploaded[part] = upload(client, space_id, part)
+
+        report1 = create_report(client, space_id, "acceptance-s07-report-1")
+        sample1 = report1["sample"]
+        python1 = skill(report1, "python")
+        rag1 = skill(report1, "rag")
+        typescript1 = skill(report1, "typescript")
+        metrics_ok = (
+            sample1["matched_sources"] == 4
+            and sample1["matched_unique_documents"] == 3
+            and sample1["duplicates_removed"] == 1
+            and sample1["valid_unique_vacancies"] == 3
+            and python1["required_count"] == 2
+            and python1["required_share"] == 2 / 3
+            and python1["profile_status"] == "confirmed"
+            and rag1["required_count"] == 1
+            and rag1["preferred_count"] == 1
+            and rag1["required_share"] == 1 / 3
+            and rag1["preferred_share"] == 1 / 3
+            and rag1["profile_status"] == "not_confirmed"
+            and rag1["learning_only_count"] >= 1
+            and all(
+                item["classification"] != "learning_only" for item in python1["profile_evidence"]
+            )
+            and typescript1["required_count"] == 1
+            and typescript1["profile_status"] == "confirmed"
+        )
+        export_before = client.get(f"/api/v1/reports/{report1['report_id']}/export")
+        assert export_before.status_code == 200, export_before.text
+        export_ok = (
+            "Report date (UTC)" in export_before.text
+            and "Valid unique vacancies (N): 3" in export_before.text
+            and "66.7%" in export_before.text
+            and "33.3%" in export_before.text
+            and "not_confirmed" in export_before.text
+            and "Scope: shares describe only this selected" in export_before.text
+        )
+
+        b_source_id = uploaded["vacancy-control-b"]["id"]
+        exclude_b = client.patch(
+            f"/api/v1/spaces/{space_id}/sources/{b_source_id}",
+            json={"excluded": True},
+        )
+        assert exclude_b.status_code == 200, exclude_b.text
+        report2 = create_report(client, space_id, "acceptance-s07-report-2")
+        rag2 = skill(report2, "rag")
+        python2 = skill(report2, "python")
+        excluded_ok = (
+            report2["sample"]["valid_unique_vacancies"] == 2
+            and rag2["required_count"] == 0
+            and rag2["preferred_count"] == 1
+            and rag2["required_share"] == 0.0
+            and rag2["preferred_share"] == 0.5
+            and python2["required_share"] == 0.5
+            and rag2["profile_status"] == "not_confirmed"
+        )
+        old_report = client.get(f"/api/v1/reports/{report1['report_id']}")
+        old_export = client.get(f"/api/v1/reports/{report1['report_id']}/export")
+        dated_ok = (
+            old_report.status_code == 200
+            and old_export.status_code == 200
+            and old_export.text == export_before.text
+            and old_report.json()["sample"]["valid_unique_vacancies"] == 3
+            and skill(old_report.json(), "rag")["required_share"] == 1 / 3
+            and old_report.json()["created_at"] == report1["created_at"]
+        )
+
+        detail2 = client.get(f"/api/v1/reports/{report2['report_id']}/skills/rag?limit=50&offset=0")
+        assert detail2.status_code == 200, detail2.text
+        requirement = detail2.json()["vacancies"][0]
+        patched = client.patch(
+            f"/api/v1/requirements/{requirement['requirement_id']}",
+            json={
+                "reviewer_value": "required",
+                "expected_version": 1,
+                "expected_global_version": None,
+            },
+        )
+        assert patched.status_code == 200, patched.text
+        stale = client.patch(
+            f"/api/v1/requirements/{requirement['requirement_id']}",
+            json={
+                "reviewer_value": "preferred",
+                "expected_version": 1,
+                "expected_global_version": 2,
+            },
+        )
+        report3 = create_report(client, space_id, "acceptance-s07-report-3")
+        rag3 = skill(report3, "rag")
+        detail3 = client.get(f"/api/v1/reports/{report3['report_id']}/skills/rag?limit=50&offset=0")
+        assert detail3.status_code == 200, detail3.text
+        override_ok = (
+            patched.json()["reviewer_value"] == "required"
+            and patched.json()["expected_version"] == 2
+            and patched.json()["evidence"]
+            and stale.status_code == 409
+            and stale.json()["code"] == "requirement_version_conflict"
+            and rag3["required_count"] == 1
+            and rag3["preferred_count"] == 0
+            and detail3.json()["vacancies"][0]["expected_version"] == 2
+        )
+        old_after_override = client.get(f"/api/v1/reports/{report1['report_id']}/export")
+        snapshot_ok = (
+            old_after_override.status_code == 200 and old_after_override.text == export_before.text
+        )
+
+        versions = report1["versions"]
+        representative = next(item for item in versions if item["representative"])
+        duplicate = next(
+            item
+            for item in versions
+            if not item["representative"] and item["content_hash"] == representative["content_hash"]
+        )
+        deleted_dup = client.delete(f"/api/v1/spaces/{space_id}/sources/{duplicate['source_id']}")
+        assert deleted_dup.status_code == 200, deleted_dup.text
+        after_dup = client.get(f"/api/v1/reports/{report1['report_id']}")
+        dup_ok = (
+            after_dup.status_code == 200
+            and after_dup.json()["sample"]["valid_unique_vacancies"] == 3
+            and after_dup.json()["sample"]["lost_unique_vacancies"] == 0
+            and after_dup.json()["evidence_lost"] is False
+            and any(
+                item["evidence_lost"] and item["version_id"] == duplicate["version_id"]
+                for item in after_dup.json()["versions"]
+            )
+        )
+        resume_source_id = uploaded["profile-resume"]["id"]
+        deleted_resume = client.delete(f"/api/v1/spaces/{space_id}/sources/{resume_source_id}")
+        assert deleted_resume.status_code == 200, deleted_resume.text
+        after_resume = client.get(f"/api/v1/reports/{report1['report_id']}")
+        resume_ok = (
+            after_resume.status_code == 200
+            and after_resume.json()["evidence_lost"] is True
+            and skill(after_resume.json(), "python")["profile_status"] == "not_confirmed"
+            and all(
+                item["evidence_lost"] and item["quote"] is None
+                for item in skill(after_resume.json(), "python")["profile_evidence"]
+            )
+        )
+
+    evidence["positives"] = {
+        "control_metrics": metrics_ok,
+        "export_markdown": export_ok,
+        "exclude_b_zero_two": excluded_ok,
+        "old_report_dated_reproducible": dated_ok,
+        "override_versioning_and_evidence_link": override_ok,
+        "old_export_not_mutated_by_other_report_patch": snapshot_ok,
+        "duplicate_delete_keeps_group": dup_ok,
+        "profile_source_delete_scrubs_evidence": resume_ok,
+    }
+    evidence["metrics"] = {
+        "report1": {
+            "matched_sources": sample1["matched_sources"],
+            "matched_unique_documents": sample1["matched_unique_documents"],
+            "duplicates_removed": sample1["duplicates_removed"],
+            "valid_unique_vacancies": sample1["valid_unique_vacancies"],
+            "python_required": python1["required_count"],
+            "rag_required": rag1["required_count"],
+            "rag_preferred": rag1["preferred_count"],
+            "rag_profile_status": rag1["profile_status"],
+            "rag_learning_only": rag1["learning_only_count"],
+            "typescript_required": typescript1["required_count"],
+        },
+        "report2": {
+            "valid_unique_vacancies": report2["sample"]["valid_unique_vacancies"],
+            "rag_required": rag2["required_count"],
+            "rag_preferred": rag2["preferred_count"],
+            "rag_required_share": rag2["required_share"],
+        },
+        "report3": {
+            "rag_required": rag3["required_count"],
+            "rag_preferred": rag3["preferred_count"],
+        },
+    }
+    _write_json(evidence_dir / "s07-career-matrix.json", evidence)
+    _check(
+        checks,
+        "s07_career_matrix",
+        all(evidence["positives"].values()),
+        evidence["positives"],
+    )
+
+
 def _check(checks: dict[str, Any], name: str, condition: bool, detail: Any = None) -> None:
     checks[name] = {"passed": bool(condition), "detail": detail}
     if not condition:
@@ -2907,6 +3144,7 @@ def run_acceptance(args: argparse.Namespace) -> int:
         _run_s04_acceptance(demo_url, env_vars, evidence_dir, checks)
         _run_s05_acceptance(demo_url, env_vars, evidence_dir, checks)
         _run_s06_acceptance(demo_url, env_vars, evidence_dir, checks)
+        _run_s07_acceptance(demo_url, env_vars, evidence_dir, checks)
 
         delay_log = evidence_dir / "delay-uvicorn.log"
         delay_process, delay_handle = _start_uvicorn(

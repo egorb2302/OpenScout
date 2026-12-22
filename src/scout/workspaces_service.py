@@ -868,9 +868,11 @@ async def _purge_source(
         {"value": str(source.id)},
     )
     await session.execute(text("SELECT set_config('scout.allow_version_delete', 'on', true)"))
+    from scout.career import scrub_career_reports_for_source
     from scout.rag import scrub_runs_for_source
 
     await scrub_runs_for_source(session, source.workspace_id, source.id, now)
+    await scrub_career_reports_for_source(session, source.workspace_id, source.id, now)
     version_delete = await session.execute(
         delete(SourceVersion).where(
             SourceVersion.workspace_id == source.workspace_id,

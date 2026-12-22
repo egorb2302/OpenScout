@@ -1,0 +1,166 @@
+import pytest
+
+from scout.career import classify_profile_evidence
+from scout.career_extract import (
+    EXTRACTION_CHAIN,
+    EvidenceSpan,
+    RequirementMention,
+    SalaryRange,
+    extract_vacancy,
+)
+from scout.corpus.generator import load_corpus
+from scout.skills import match_skills, skill_by_id
+
+
+def _doc(slug: str):
+    for doc in load_corpus():
+        if doc.slug == slug:
+            return doc
+    raise AssertionError(f"missing corpus document {slug}")
+
+
+def _skills(text: str) -> list[str]:
+    return [item.skill_id for item in match_skills(text)]
+
+
+def test_dictionary_boundaries_and_versioned_revision() -> None:
+    assert skill_by_id("rag") is not None
+    assert _skills("Java and JavaScript are different") == ["java", "javascript"]
+    assert _skills("LangChain and LangGraph orchestration") == ["langchain", "langgraph"]
+    assert _skills("C#, C++, .NET and Node.js") == ["csharp", "cpp", "dotnet", "nodejs"]
+    assert _skills("SQL Server queries") == ["sql_server"]
+    assert _skills("Go platform and go to market") == ["go"]
+    assert _skills("ASP.NET and VB.NET") == ["dotnet", "dotnet"]
+
+
+def test_pydantic_schema_and_langchain_chain_reject_bad_payloads() -> None:
+    span = EvidenceSpan(
+        char_start=0,
+        char_end=6,
+        match_char_start=0,
+        match_char_end=6,
+        quote="Python",
+    )
+    mention = RequirementMention(
+        skill_id="python",
+        skill_label="Python",
+        priority="required",
+        level="working",
+        evidence=span,
+    )
+    assert mention.skill_id == "python"
+    from uuid import uuid4
+
+    with pytest.raises(ValueError):
+        RequirementMention(
+            skill_id="python",
+            skill_label="Python",
+            priority="required",
+            evidence=span,
+            group_id=uuid4(),
+        )
+    with pytest.raises(ValueError):
+        EvidenceSpan(char_start=0, char_end=3, match_char_start=0, match_char_end=6, quote="Py")
+    with pytest.raises(ValueError):
+        SalaryRange(amount_min=10, amount_max=5, currency="USD")
+    assert EXTRACTION_CHAIN is not None
+
+
+def test_control_a_and_b_raw_text_extraction() -> None:
+    a = extract_vacancy(
+        _doc("vacancy-control-a").content,
+        title=_doc("vacancy-control-a").title,
+        metadata=_doc("vacancy-control-a").metadata,
+    )
+    b = extract_vacancy(
+        _doc("vacancy-control-b").content,
+        title=_doc("vacancy-control-b").title,
+        metadata=_doc("vacancy-control-b").metadata,
+    )
+    assert a.extraction.role == "Applied AI Engineer"
+    assert a.extraction.employer == "Northwind Analytics"
+    assert a.extraction.work_mode == "hybrid"
+    assert a.extraction.language == "en"
+    assert a.extraction.posted_at is not None
+    assert a.extraction.posted_at.isoformat() == "2026-11-03"
+    assert a.extraction.salary is not None
+    assert a.extraction.salary.currency == "USD"
+    assert sorted(
+        {(item.skill_id, item.priority, item.review_required) for item in a.extraction.requirements}
+    ) == [("python", "required", False), ("rag", "preferred", False)]
+    assert all(not item.review_required for item in a.extraction.requirements)
+    assert sorted(
+        {(item.skill_id, item.priority, item.review_required) for item in b.extraction.requirements}
+    ) == [
+        ("postgresql", "preferred", False),
+        ("python", "required", False),
+        ("rag", "required", False),
+    ]
+    assert all(not item.review_required for item in b.extraction.requirements)
+
+
+def test_alternatives_priority_conflict_and_review_required() -> None:
+    text = (
+        "Acme Corp is hiring a Platform Engineer for backend systems.\n\n"
+        "Work mode: remote. Posted: 2026-11-01.\n\n"
+        "Requirements (required):\n"
+        "- Java or Kotlin for backend services.\n"
+        "- Python and (Java or Kotlin) for tooling.\n"
+        "- Python engineering experience.\n"
+        "- SQL or (Java or Kotlin) legacy.\n"
+        "- Go or (Java or Kotlin malformed.\n\n"
+        "Nice to have (preferred):\n"
+        "- Java application tuning.\n"
+        "- Python scripting.\n"
+    )
+    outcome = extract_vacancy(text, title="Platform Engineer — Acme Corp", metadata={})
+    extraction = outcome.extraction
+    by_skill: dict[str, list[RequirementMention]] = {}
+    for mention in extraction.requirements:
+        by_skill.setdefault(mention.skill_id, []).append(mention)
+    java = by_skill["java"]
+    assert any(item.group_id is not None for item in java)
+    assert any(item.alternative_index == 0 for item in java)
+    kotlin = by_skill["kotlin"]
+    assert any(item.group_id is not None for item in kotlin)
+    assert any(item.review_required for item in kotlin)
+    assert all(item.review_required for item in by_skill["go"])
+    assert extraction.role == "Platform Engineer"
+    assert extraction.employer == "Acme Corp"
+    assert extraction.work_mode == "remote"
+
+
+def test_profile_classification_clause_action_and_guards() -> None:
+    def cls(sentence: str, kind: str, skill: str = "rag") -> str:
+        matches = [item for item in match_skills(sentence) if item.skill_id == skill]
+        assert matches, sentence
+        match = matches[0]
+        return classify_profile_evidence(sentence, kind, match.start, match.end)
+
+    assert (
+        cls("Retrieval-augmented generation (RAG): no commercial experience claimed.", "resume")
+        == "negative"
+    )
+    assert cls("No RAG components are used in this project.", "project") == "negative"
+    assert cls("Completed a RAG course.", "resume") == "learning_only"
+    assert cls("Built RAG prototype.", "course") == "learning_only"
+    assert cls("Interested in RAG.", "resume") == "intention"
+    assert cls("I will build a RAG pipeline.", "resume") == "intention"
+    assert cls("I failed to build a RAG pipeline.", "resume") == "negative"
+    assert cls("RAG project ideas.", "resume") == "unclassified"
+    assert cls("RAG experience required.", "resume") == "unclassified"
+    assert cls("Created a list of RAG project ideas.", "resume") == "unclassified"
+    assert cls("Built RAG evaluation pipeline.", "resume") == "resume_experience"
+    assert cls("Used RAG in production.", "project") == "project_practice"
+    assert cls("Built Python services; RAG skills.", "resume") == "unclassified"
+    assert cls("Built Python services; RAG skills.", "resume", "python") == "resume_experience"
+    assert cls("Built Python services and RAG skills.", "resume") == "unclassified"
+    assert (
+        cls("automated CSV and SQL reports with Python", "resume", "python") == "resume_experience"
+    )
+    assert cls("Python scripts that validate CSV files", "project", "python") == "project_practice"
+    assert (
+        cls("TaskFlow project written in TypeScript.", "project", "typescript")
+        == "project_practice"
+    )
+    assert cls("Создал RAG пайплайн для поиска.", "resume") == "resume_experience"

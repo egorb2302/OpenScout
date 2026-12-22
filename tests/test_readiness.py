@@ -28,7 +28,7 @@ from tests.support import (
     sync_database_url,
 )
 
-HEAD = "0007_s06_hybrid_search"
+HEAD = "0008_s07_career_matrix"
 GOLDEN_DIGEST = "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8"
 
 
@@ -282,9 +282,13 @@ async def test_two_revision_chain_behind_then_ready(
         ALEMBIC_SCRIPT_LOCATION / "versions" / "0007_s06_hybrid_search.py",
         versions_dir / "0007_s06_hybrid_search.py",
     )
-    (versions_dir / "0008_test_head.py").write_text(
-        'revision = "0008_test_head"\n'
-        'down_revision = "0007_s06_hybrid_search"\n'
+    shutil.copy(
+        ALEMBIC_SCRIPT_LOCATION / "versions" / "0008_s07_career_matrix.py",
+        versions_dir / "0008_s07_career_matrix.py",
+    )
+    (versions_dir / "0009_test_head.py").write_text(
+        'revision = "0009_test_head"\n'
+        'down_revision = "0008_s07_career_matrix"\n'
         "branch_labels = None\n"
         "depends_on = None\n\n"
         "def upgrade() -> None:\n"
@@ -306,7 +310,7 @@ async def test_two_revision_chain_behind_then_ready(
             run_alembic(test_url, "upgrade", "head", script_location=scripts_dir)
             assert fetch_test_scalar(
                 test_url, main_url, "SELECT version_num FROM alembic_version"
-            ) == ("0008_test_head")
+            ) == ("0009_test_head")
             current = await client.get("/api/v1/health/ready")
             assert current.status_code == 200
             assert current.json()["checks"] == {"database": "ok", "migrations": "ok"}

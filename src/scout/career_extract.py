@@ -1,0 +1,991 @@
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any, Literal, cast
+from uuid import UUID, uuid4
+
+from langchain_core.output_parsers import PydanticOutputParser
+from langchain_core.runnables import RunnableLambda
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from scout.limits import ensure_text_clean
+from scout.skills import SKILL_BY_ID, match_skills
+
+MAX_EXTRACTION_MENTIONS = 500
+MAX_EVIDENCE_QUOTE_CHARS = 1000
+MAX_ATTRIBUTE_CHARS = 200
+MAX_SKILL_LABEL_CHARS = 100
+MAX_SALARY_AMOUNT = 1_000_000_000_000
+LEVEL_STRENGTH = {"basic": 1, "working": 2, "strong": 3, "unspecified": 0}
+PRIORITY_STRENGTH = {"required": 3, "preferred": 2, "ambiguous": 1}
+
+AttributeSource = Literal["text", "title", "metadata", "missing"]
+WorkMode = Literal["remote", "hybrid", "onsite", "unspecified"]
+Language = Literal["en", "ru", "unspecified"]
+Priority = Literal["required", "preferred", "ambiguous"]
+Level = Literal["basic", "working", "strong", "unspecified"]
+
+WORK_MODE_VALUES: dict[str, WorkMode] = {
+    "remote": "remote",
+    "удалённо": "remote",
+    "удаленно": "remote",
+    "hybrid": "hybrid",
+    "гибрид": "hybrid",
+    "onsite": "onsite",
+    "on-site": "onsite",
+    "office": "onsite",
+    "офис": "onsite",
+    "unspecified": "unspecified",
+    "not specified": "unspecified",
+    "не указано": "unspecified",
+}
+LANGUAGE_VALUES: dict[str, Language] = {"en": "en", "ru": "ru", "unspecified": "unspecified"}
+CURRENCY_SYMBOLS: dict[str, str] = {"$": "USD", "€": "EUR", "£": "GBP", "₽": "RUB"}
+
+REQUIRED_HEADINGS = (
+    "requirements (required)",
+    "required",
+    "must have",
+    "must-have",
+    "requirements required",
+    "требования (обязательно)",
+    "обязательно",
+    "обязательные требования",
+)
+PREFERRED_HEADINGS = (
+    "nice to have (preferred)",
+    "nice to have",
+    "preferred",
+    "preferred qualifications",
+    "желательно",
+    "будет плюсом",
+    "предпочтительно",
+)
+AMBIGUOUS_HEADINGS = (
+    "requirements",
+    "требования",
+    "skills",
+    "навыки",
+    "qualifications",
+    "квалификация",
+)
+STOP_HEADINGS = (
+    "responsibilities",
+    "задачи",
+    "work mode",
+    "формат работы",
+    "posted",
+    "дата публикации",
+    "about",
+    "summary",
+    "benefits",
+    "условия",
+    "о компании",
+    "описание",
+    "english editing",
+    "what i built",
+    "what is inside",
+    "my role",
+    "status",
+    "experience",
+)
+HEADING_MAX_CHARS = 100
+FIRST_LINE_LIMIT = 320
+BULLET_PREFIX_RE = re.compile(r"^(?:[-*•]\s+|\d+[.)]\s+)")
+MARKDOWN_HEADING_RE = re.compile(r"^#{1,6}\s+")
+OR_RE = re.compile(r"(?<![\w])(or|или)(?![\w])", re.IGNORECASE | re.UNICODE)
+AND_RE = re.compile(r"(?<![\w])(and|и)(?![\w])", re.IGNORECASE | re.UNICODE)
+EN_WORK_RE = re.compile(
+    r"\bwork mode\s*:\s*(remote|hybrid|onsite|on-site|office|unspecified|not specified)\b",
+    re.IGNORECASE,
+)
+RU_WORK_RE = re.compile(
+    r"Формат работы\s*:\s*(удал[её]нно|гибрид|офис|не указано)",
+    re.IGNORECASE,
+)
+POSTED_RE = re.compile(
+    r"(?:Posted|Дата публикации)\s*:\s*(\d{4}-\d{2}-\d{2})",
+    re.IGNORECASE,
+)
+EN_ROLE_RE = re.compile(
+    r"^(?P<employer>[^\n]{1,120}?)\s+"
+    r"(?:is hiring|is seeking|is looking for|needs|seeks|is recruiting)\s+"
+    r"(?:an?|the)?\s*(?P<role>[^\n]{1,120}?)(?=\s+(?:for|to|in|at)\b|[.,!?]|$)",
+    re.IGNORECASE,
+)
+RU_COMPANY_RE = re.compile(
+    r"^Компания\s+(?P<employer>[^\n]{1,120}?)\s+ищет\s+"
+    r"(?P<role>[^\n]{1,120}?)(?=\s+(?:в|для)\b|[.,!?]|$)",
+    re.IGNORECASE,
+)
+RU_ROLE_RE = re.compile(
+    r"^(?P<employer>[А-ЯЁA-Z][^\n]{1,120}?)\s+(?:ищет|приглашает)\s+"
+    r"(?P<role>[^\n]{1,120}?)(?=\s+(?:в|для)\b|[.,!?]|$)",
+    re.IGNORECASE,
+)
+SALARY_NUMBER_RE = re.compile(
+    r"(?P<currency>USD|EUR|GBP|RUB|\$|€|£|₽)?\s*"
+    r"(?P<min>\d{1,3}(?:[ ,]\d{3})+|\d{1,12})(?P<min_k>[kK])?"
+    r"(?:\s*(?:-|–|—|to|до)\s*"
+    r"(?P<max>\d{1,3}(?:[ ,]\d{3})+|\d{1,12})(?P<max_k>[kK])?)?"
+    r"(?:\s*(?P<currency2>USD|EUR|GBP|RUB|\$|€|£|₽))?",
+    re.UNICODE,
+)
+LEVEL_STRONG = ("strong", "solid", "deep", "expert", "уверенн", "глубок", "сильн")
+LEVEL_WORKING = (
+    "working knowledge",
+    "experience",
+    "production",
+    "hands-on",
+    "commercial",
+    "опыт",
+    "коммерческ",
+    "практик",
+)
+LEVEL_BASIC = ("basic", "basics", "fundamental", "базов")
+
+
+class ExtractionLimitError(ValueError):
+    pass
+
+
+class ExtractionValidationError(ValueError):
+    pass
+
+
+def _clean_optional(value: str | None, max_len: int) -> str | None:
+    if value is None:
+        return None
+    ensure_text_clean(value)
+    stripped = " ".join(value.split())
+    if not stripped or len(stripped) > max_len:
+        return None
+    return stripped
+
+
+class SalaryRange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    amount_min: int | None = Field(default=None, ge=0, le=MAX_SALARY_AMOUNT)
+    amount_max: int | None = Field(default=None, ge=0, le=MAX_SALARY_AMOUNT)
+    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+
+    @model_validator(mode="after")
+    def validate_range(self) -> "SalaryRange":
+        if self.amount_min is None and self.amount_max is None and self.currency is None:
+            raise ValueError("At least one salary field is required")
+        if (
+            self.amount_min is not None
+            and self.amount_max is not None
+            and self.amount_min > self.amount_max
+        ):
+            raise ValueError("Salary minimum is greater than maximum")
+        return self
+
+
+class EvidenceSpan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    char_start: int = Field(ge=0)
+    char_end: int = Field(gt=0)
+    match_char_start: int = Field(ge=0)
+    match_char_end: int = Field(gt=0)
+    quote: str = Field(min_length=1, max_length=MAX_EVIDENCE_QUOTE_CHARS)
+
+    @field_validator("quote")
+    @classmethod
+    def validate_quote(cls, value: str) -> str:
+        ensure_text_clean(value)
+        if not value or value.strip() == "":
+            raise ValueError("Evidence quote must not be blank")
+        return value
+
+    @model_validator(mode="after")
+    def validate_span(self) -> "EvidenceSpan":
+        if self.char_end <= self.char_start:
+            raise ValueError("Evidence span is empty")
+        if self.char_end - self.char_start != len(self.quote):
+            raise ValueError("Evidence quote length does not match offsets")
+        if self.char_end - self.char_start > MAX_EVIDENCE_QUOTE_CHARS:
+            raise ValueError("Evidence quote is too long")
+        if not (self.char_start <= self.match_char_start < self.match_char_end <= self.char_end):
+            raise ValueError("Match offsets are outside the evidence span")
+        return self
+
+
+class RequirementMention(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    skill_id: str
+    skill_label: str = Field(min_length=1, max_length=MAX_SKILL_LABEL_CHARS)
+    priority: Priority
+    level: Level = "unspecified"
+    group_id: UUID | None = None
+    alternative_index: int | None = Field(default=None, ge=0)
+    review_required: bool = False
+    evidence: EvidenceSpan
+
+    @field_validator("skill_id")
+    @classmethod
+    def validate_skill(cls, value: str) -> str:
+        if value not in SKILL_BY_ID:
+            raise ValueError("Unknown skill id")
+        return value
+
+    @field_validator("skill_label")
+    @classmethod
+    def validate_label(cls, value: str) -> str:
+        ensure_text_clean(value)
+        stripped = value.strip()
+        if not stripped or len(stripped) > MAX_SKILL_LABEL_CHARS:
+            raise ValueError("Invalid skill label")
+        return stripped
+
+    @model_validator(mode="after")
+    def validate_group(self) -> "RequirementMention":
+        if (self.group_id is None) != (self.alternative_index is None):
+            raise ValueError("Alternative group and index must be paired")
+        return self
+
+
+class VacancyExtraction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: str | None = Field(default=None, max_length=MAX_ATTRIBUTE_CHARS)
+    employer: str | None = Field(default=None, max_length=MAX_ATTRIBUTE_CHARS)
+    work_mode: WorkMode = "unspecified"
+    language: Language = "unspecified"
+    posted_at: date | None = None
+    salary: SalaryRange | None = None
+    role_source: AttributeSource = "missing"
+    employer_source: AttributeSource = "missing"
+    work_mode_source: AttributeSource = "missing"
+    language_source: AttributeSource = "missing"
+    posted_at_source: AttributeSource = "missing"
+    salary_source: AttributeSource = "missing"
+    requirements: list[RequirementMention] = Field(
+        default_factory=list, max_length=MAX_EXTRACTION_MENTIONS
+    )
+
+    @field_validator("role", "employer")
+    @classmethod
+    def validate_attribute(cls, value: str | None) -> str | None:
+        cleaned = _clean_optional(value, MAX_ATTRIBUTE_CHARS)
+        if value is not None and cleaned is None:
+            raise ValueError("Attribute is blank or too long")
+        return cleaned
+
+
+@dataclass(slots=True)
+class TextFacts:
+    role: str | None = None
+    employer: str | None = None
+    work_mode: WorkMode | None = None
+    language: Language | None = None
+    posted_at: date | None = None
+    salary: SalaryRange | None = None
+    mentions: list[dict[str, Any]] = field(default_factory=list)
+    requirement_lines_total: int = 0
+    requirement_lines_recognized: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class ExtractionDraftRequest:
+    facts: TextFacts
+    title: str
+    metadata: dict[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class ExtractionOutcome:
+    extraction: VacancyExtraction
+    requirement_lines_total: int
+    requirement_lines_recognized: int
+
+
+def _iter_lines(text: str) -> list[tuple[int, int, str]]:
+    lines: list[tuple[int, int, str]] = []
+    offset = 0
+    for raw in text.splitlines(keepends=True):
+        content = raw.rstrip("\r\n")
+        start = offset
+        end = start + len(content)
+        lines.append((start, end, content))
+        offset += len(raw)
+    return lines
+
+
+def _normalize_heading(line: str) -> str:
+    stripped = line.strip()
+    stripped = MARKDOWN_HEADING_RE.sub("", stripped)
+    return stripped.strip().rstrip(":").strip().lower()
+
+
+def _heading_priority(line: str) -> Priority | Literal["stop", "none"]:
+    normalized = _normalize_heading(line)
+    if not normalized or len(normalized) > HEADING_MAX_CHARS:
+        return "none"
+    if normalized in REQUIRED_HEADINGS or ("required" in normalized and len(normalized) <= 60):
+        return "required"
+    if normalized in PREFERRED_HEADINGS or (
+        ("preferred" in normalized or "nice to have" in normalized) and len(normalized) <= 60
+    ):
+        return "preferred"
+    if normalized in AMBIGUOUS_HEADINGS:
+        return "ambiguous"
+    if normalized in STOP_HEADINGS or (
+        normalized.startswith(STOP_HEADINGS) and len(normalized) <= 60
+    ):
+        return "stop"
+    return "none"
+
+
+def _extract_employer_role_text(text: str) -> tuple[str | None, str | None]:
+    first = ""
+    for line in text.splitlines():
+        if line.strip():
+            first = line.strip()[:FIRST_LINE_LIMIT]
+            break
+    if not first:
+        return None, None
+    for pattern in (RU_COMPANY_RE, RU_ROLE_RE, EN_ROLE_RE):
+        match = pattern.search(first)
+        if match:
+            employer = _clean_optional(match.group("employer"), MAX_ATTRIBUTE_CHARS)
+            role = _clean_optional(match.group("role"), MAX_ATTRIBUTE_CHARS)
+            if employer and role:
+                return employer, role
+    return None, None
+
+
+def _parse_title(title: str) -> tuple[str | None, str | None]:
+    cleaned = _clean_optional(title, MAX_ATTRIBUTE_CHARS * 2)
+    if not cleaned:
+        return None, None
+    for separator in (" — ", " – ", " - ", " | "):
+        if separator in cleaned:
+            first, second = cleaned.split(separator, 1)
+            role = _clean_optional(first, MAX_ATTRIBUTE_CHARS)
+            employer = _clean_optional(second, MAX_ATTRIBUTE_CHARS)
+            return role, employer
+    return _clean_optional(cleaned, MAX_ATTRIBUTE_CHARS), None
+
+
+def _metadata_text(metadata: dict[str, Any], keys: tuple[str, ...]) -> str | None:
+    for key in keys:
+        value = metadata.get(key)
+        if isinstance(value, str):
+            cleaned = _clean_optional(value, MAX_ATTRIBUTE_CHARS)
+            if cleaned:
+                return cleaned
+    return None
+
+
+def _metadata_work_mode(metadata: dict[str, Any]) -> WorkMode | None:
+    value = metadata.get("work_mode")
+    if isinstance(value, str) and value.strip():
+        return WORK_MODE_VALUES.get(value.strip().lower())
+    return None
+
+
+def _metadata_language(metadata: dict[str, Any]) -> Language | None:
+    value = metadata.get("language")
+    if isinstance(value, str) and value.strip():
+        return LANGUAGE_VALUES.get(value.strip().lower())
+    return None
+
+
+def _metadata_posted_at(metadata: dict[str, Any]) -> date | None:
+    value = metadata.get("posted_at", metadata.get("date"))
+    if isinstance(value, str):
+        try:
+            return date.fromisoformat(value.strip())
+        except ValueError:
+            return None
+    return None
+
+
+def _valid_int(value: Any) -> int | None:
+    if type(value) is int and 0 <= value <= MAX_SALARY_AMOUNT:
+        return value
+    return None
+
+
+def _metadata_salary(metadata: dict[str, Any]) -> SalaryRange | None:
+    value = metadata.get("salary")
+    if not isinstance(value, dict):
+        return None
+    amount_min = _valid_int(value.get("amount_min"))
+    amount_max = _valid_int(value.get("amount_max"))
+    currency = value.get("currency")
+    currency_value: str | None = None
+    if isinstance(currency, str) and re.fullmatch(r"[A-Za-z]{3}", currency.strip()):
+        currency_value = currency.strip().upper()
+    try:
+        return SalaryRange(
+            amount_min=amount_min,
+            amount_max=amount_max,
+            currency=currency_value,
+        )
+    except ValueError:
+        return None
+
+
+def _parse_text_salary(text: str) -> SalaryRange | None:
+    for line in text.splitlines():
+        lower = line.lower()
+        if not any(
+            marker in lower
+            for marker in ("salary", "зарплат", "оклад", "оплат", "$", "€", "£", "₽")
+        ):
+            continue
+        match = SALARY_NUMBER_RE.search(line)
+        if match is None:
+            continue
+        currency_raw = match.group("currency") or match.group("currency2")
+        if not currency_raw:
+            continue
+        currency = CURRENCY_SYMBOLS.get(currency_raw, currency_raw.upper())
+        if currency not in {"USD", "EUR", "GBP", "RUB"}:
+            continue
+
+        def parse_amount(number: str, suffix: str | None) -> int | None:
+            digits = int(re.sub(r"[ ,]", "", number))
+            if suffix:
+                digits *= 1000
+            return digits if 0 <= digits <= MAX_SALARY_AMOUNT else None
+
+        amount_min = parse_amount(match.group("min"), match.group("min_k"))
+        amount_max = (
+            parse_amount(match.group("max"), match.group("max_k"))
+            if match.group("max") is not None
+            else None
+        )
+        try:
+            return SalaryRange(
+                amount_min=amount_min,
+                amount_max=amount_max,
+                currency=currency,
+            )
+        except ValueError:
+            continue
+    return None
+
+
+def _infer_language(text: str) -> Language:
+    cyrillic = sum(1 for char in text if "А" <= char <= "я" or char in "Ёё")
+    latin = sum(1 for char in text if ("A" <= char <= "Z") or ("a" <= char <= "z"))
+    if cyrillic == 0 and latin == 0:
+        return "unspecified"
+    return "ru" if cyrillic > latin else "en"
+
+
+def _extract_level(line: str) -> Level:
+    lower = line.lower()
+    if any(cue in lower for cue in LEVEL_STRONG):
+        return "strong"
+    if any(cue in lower for cue in LEVEL_WORKING):
+        return "working"
+    if any(cue in lower for cue in LEVEL_BASIC):
+        return "basic"
+    return "unspecified"
+
+
+def _quote_span(
+    line_content: str,
+    line_start: int,
+    match_start: int,
+    match_end: int,
+) -> tuple[int, int]:
+    if len(line_content) <= MAX_EVIDENCE_QUOTE_CHARS:
+        return line_start, line_start + len(line_content)
+    local_start = max(0, match_start - 350)
+    local_end = min(len(line_content), local_start + MAX_EVIDENCE_QUOTE_CHARS)
+    if local_end - local_start < MAX_EVIDENCE_QUOTE_CHARS:
+        local_start = max(0, local_end - MAX_EVIDENCE_QUOTE_CHARS)
+    if match_end > local_end:
+        local_end = min(len(line_content), match_end)
+        local_start = max(0, local_end - MAX_EVIDENCE_QUOTE_CHARS)
+    if match_start < local_start:
+        local_start = match_start
+        local_end = min(len(line_content), local_start + MAX_EVIDENCE_QUOTE_CHARS)
+    return line_start + local_start, line_start + local_end
+
+
+@dataclass(slots=True)
+class _Token:
+    kind: str
+    start: int
+    end: int
+    atom_index: int | None = None
+    op: str | None = None
+
+
+@dataclass(slots=True)
+class _Atom:
+    start: int
+    end: int
+    skill_id: str
+    skill_label: str
+    group_id: UUID | None = None
+    alternative_index: int | None = None
+    review_required: bool = False
+
+
+@dataclass(slots=True)
+class _Node:
+    kind: str
+    atom: _Atom | None = None
+    children: list["_Node"] = field(default_factory=list)
+
+
+def _tokenize_expression(line: str, atoms: list[_Atom]) -> list[_Token]:
+    tokens: list[_Token] = []
+    occupied = [(atom.start, atom.end) for atom in atoms]
+    atom_index = 0
+    pos = 0
+    while pos < len(line):
+        while atom_index < len(atoms) and atoms[atom_index].start <= pos:
+            atom = atoms[atom_index]
+            if pos <= atom.start:
+                tokens.append(
+                    _Token(
+                        kind="ATOM",
+                        start=atom.start,
+                        end=atom.end,
+                        atom_index=atom_index,
+                    )
+                )
+            pos = max(pos, atom.end)
+            atom_index += 1
+        if pos >= len(line):
+            break
+        if any(start <= pos < end for start, end in occupied):
+            pos += 1
+            continue
+        char = line[pos]
+        if char == "(":
+            tokens.append(_Token(kind="LPAREN", start=pos, end=pos + 1))
+            pos += 1
+            continue
+        if char == ")":
+            tokens.append(_Token(kind="RPAREN", start=pos, end=pos + 1))
+            pos += 1
+            continue
+        match_or = OR_RE.match(line, pos)
+        if match_or is not None:
+            tokens.append(_Token(kind="OP", start=pos, end=match_or.end(), op="OR"))
+            pos = match_or.end()
+            continue
+        match_and = AND_RE.match(line, pos)
+        if match_and is not None:
+            tokens.append(_Token(kind="OP", start=pos, end=match_and.end(), op="AND"))
+            pos = match_and.end()
+            continue
+        pos += 1
+    return tokens
+
+
+def _strip_edge_operators(tokens: list[_Token]) -> list[_Token]:
+    result = list(tokens)
+    while result and result[0].kind == "OP":
+        result.pop(0)
+    while result and result[-1].kind == "OP":
+        result.pop()
+    return result
+
+
+def _remove_empty_parentheses(tokens: list[_Token]) -> list[_Token]:
+    changed = True
+    current = list(tokens)
+    while changed:
+        changed = False
+        stack: list[int] = []
+        remove: set[int] = set()
+        for index, token in enumerate(current):
+            if token.kind == "LPAREN":
+                stack.append(index)
+            elif token.kind == "RPAREN":
+                if stack:
+                    open_index = stack.pop()
+                    inside = current[open_index + 1 : index]
+                    if not any(item.kind in {"ATOM", "OP"} for item in inside):
+                        remove.add(open_index)
+                        remove.add(index)
+                else:
+                    raise ExtractionValidationError("Unbalanced parentheses")
+        if stack:
+            raise ExtractionValidationError("Unbalanced parentheses")
+        if remove:
+            current = [token for index, token in enumerate(current) if index not in remove]
+            changed = True
+    return current
+
+
+def _parse_expression(tokens: list[_Token], atoms: list[_Atom]) -> _Node:
+    normalized = _remove_empty_parentheses(_strip_edge_operators(tokens))
+    if not normalized:
+        raise ExtractionValidationError("Empty expression")
+    position = 0
+
+    def peek() -> _Token | None:
+        return normalized[position] if position < len(normalized) else None
+
+    def parse_or() -> _Node:
+        nonlocal position
+        branches = [parse_and()]
+        while True:
+            token = peek()
+            if token is not None and token.kind == "OP" and token.op == "OR":
+                position += 1
+                branches.append(parse_and())
+            else:
+                break
+        if len(branches) == 1:
+            return branches[0]
+        return _Node(kind="OR", children=branches)
+
+    def parse_and() -> _Node:
+        nonlocal position
+        children = [parse_primary()]
+        while True:
+            token = peek()
+            if token is None:
+                break
+            if token.kind == "OP" and token.op == "AND":
+                position += 1
+                children.append(parse_primary())
+            elif token.kind in {"ATOM", "LPAREN"}:
+                children.append(parse_primary())
+            else:
+                break
+        if len(children) == 1:
+            return children[0]
+        return _Node(kind="AND", children=children)
+
+    def parse_primary() -> _Node:
+        nonlocal position
+        token = peek()
+        if token is None:
+            raise ExtractionValidationError("Missing operand")
+        if token.kind == "ATOM":
+            if token.atom_index is None:
+                raise ExtractionValidationError("Invalid atom")
+            position += 1
+            return _Node(kind="ATOM", atom=atoms[token.atom_index])
+        if token.kind == "LPAREN":
+            position += 1
+            node = parse_or()
+            closing = peek()
+            if closing is None or closing.kind != "RPAREN":
+                raise ExtractionValidationError("Unclosed parentheses")
+            position += 1
+            return node
+        raise ExtractionValidationError("Unexpected token")
+
+    root = parse_or()
+    if position != len(normalized):
+        raise ExtractionValidationError("Unexpected trailing tokens")
+    return root
+
+
+def _build_mentions(line_content: str, line_start: int) -> list[dict[str, Any]]:
+    raw_matches = match_skills(line_content)
+    atoms = [
+        _Atom(
+            start=match.start,
+            end=match.end,
+            skill_id=match.skill_id,
+            skill_label=match.skill_label,
+        )
+        for match in raw_matches
+    ]
+    if not atoms:
+        return []
+    _parse_and_mark_expression(line_content, atoms)
+    level = _extract_level(line_content)
+    mentions: list[dict[str, Any]] = []
+    for atom in atoms:
+        quote_start, quote_end = _quote_span(line_content, line_start, atom.start, atom.end)
+        quote = line_content[quote_start - line_start : quote_end - line_start]
+        mentions.append(
+            {
+                "skill_id": atom.skill_id,
+                "skill_label": atom.skill_label,
+                "level": level,
+                "group_id": str(atom.group_id) if atom.group_id is not None else None,
+                "alternative_index": atom.alternative_index,
+                "review_required": atom.review_required,
+                "evidence": {
+                    "char_start": quote_start,
+                    "char_end": quote_end,
+                    "match_char_start": line_start + atom.start,
+                    "match_char_end": line_start + atom.end,
+                    "quote": quote,
+                },
+            }
+        )
+    return mentions
+
+
+def _parse_and_mark_expression(line: str, atoms: list[_Atom]) -> None:
+    try:
+        tokens = _tokenize_expression(line, atoms)
+        parsed = _parse_expression(tokens, atoms)
+        _mark_or_paths(parsed, [], atoms)
+    except ExtractionValidationError:
+        for atom in atoms:
+            atom.review_required = True
+            atom.group_id = None
+            atom.alternative_index = None
+
+
+def _mark_or_paths(node: _Node, path: list[tuple[UUID, int]], atoms: list[_Atom]) -> None:
+    if node.kind == "ATOM" and node.atom is not None:
+        atom = node.atom
+        if len(path) > 1:
+            atom.review_required = True
+            atom.group_id = None
+            atom.alternative_index = None
+        elif len(path) == 1:
+            atom.group_id, atom.alternative_index = path[0]
+        return
+    if node.kind == "OR":
+        group_id = uuid4()
+        for index, child in enumerate(node.children):
+            _mark_or_paths(child, [*path, (group_id, index)], atoms)
+        return
+    for child in node.children:
+        _mark_or_paths(child, path, atoms)
+
+
+def parse_vacancy_text(text: str) -> TextFacts:
+    ensure_text_clean(text)
+    employer, role = _extract_employer_role_text(text)
+    work_mode_text: WorkMode | None = None
+    work_match = EN_WORK_RE.search(text) or RU_WORK_RE.search(text)
+    if work_match is not None:
+        work_mode_text = WORK_MODE_VALUES.get(work_match.group(1).strip().lower())
+    posted_match = POSTED_RE.search(text)
+    posted_text: date | None = None
+    if posted_match is not None:
+        try:
+            posted_text = date.fromisoformat(posted_match.group(1))
+        except ValueError:
+            posted_text = None
+    facts = TextFacts(
+        role=role,
+        employer=employer,
+        work_mode=work_mode_text,
+        language=_infer_language(text),
+        posted_at=posted_text,
+        salary=_parse_text_salary(text),
+    )
+    current_priority: Priority | None = None
+    mentions: list[dict[str, Any]] = []
+    lines_total = 0
+    recognized = 0
+    for line_start, line_end, raw_line in _iter_lines(text):
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+        bullet_match = BULLET_PREFIX_RE.match(stripped)
+        if bullet_match is None:
+            heading = _heading_priority(stripped)
+            if heading == "stop":
+                current_priority = None
+            elif heading in {"required", "preferred", "ambiguous"}:
+                current_priority = heading
+            continue
+        if current_priority is None:
+            continue
+        lines_total += 1
+        prefix = stripped[: bullet_match.end()]
+        leading_space = len(raw_line) - len(raw_line.lstrip())
+        content_start = line_start + leading_space + len(prefix)
+        content_end = line_end
+        while content_end > content_start and text[content_end - 1].isspace():
+            content_end -= 1
+        line_content = text[content_start:content_end]
+        if not line_content:
+            continue
+        line_mentions = _build_mentions(line_content, content_start)
+        if line_mentions:
+            recognized += 1
+            for mention in line_mentions:
+                mention["priority"] = current_priority
+                mentions.append(mention)
+        if len(mentions) > MAX_EXTRACTION_MENTIONS:
+            raise ExtractionLimitError("Too many requirement mentions")
+    facts.mentions = mentions
+    facts.requirement_lines_total = lines_total
+    facts.requirement_lines_recognized = recognized
+    return facts
+
+
+def _draft_payload(request: ExtractionDraftRequest) -> dict[str, Any]:
+    facts = request.facts
+    metadata = request.metadata if isinstance(request.metadata, dict) else {}
+    title_role, title_employer = _parse_title(request.title)
+    meta_role = _metadata_text(metadata, ("role", "position"))
+    meta_employer = _metadata_text(metadata, ("employer", "company"))
+
+    role = facts.role
+    role_source: AttributeSource = "text" if role else "missing"
+    if role is None and title_role is not None:
+        role = title_role
+        role_source = "title"
+    if role is None and meta_role is not None:
+        role = meta_role
+        role_source = "metadata"
+
+    employer = facts.employer
+    employer_source: AttributeSource = "text" if employer else "missing"
+    if employer is None and title_employer is not None:
+        employer = title_employer
+        employer_source = "title"
+    if employer is None and meta_employer is not None:
+        employer = meta_employer
+        employer_source = "metadata"
+
+    work_mode: WorkMode = facts.work_mode or "unspecified"
+    work_mode_source: AttributeSource = "text" if facts.work_mode is not None else "missing"
+    if facts.work_mode is None:
+        meta_work = _metadata_work_mode(metadata)
+        if meta_work is not None:
+            work_mode = meta_work
+            work_mode_source = "metadata"
+
+    language: Language = facts.language or "unspecified"
+    language_source: AttributeSource = "text" if facts.language != "unspecified" else "missing"
+    if facts.language in {None, "unspecified"}:
+        meta_lang = _metadata_language(metadata)
+        if meta_lang is not None and meta_lang != "unspecified":
+            language = meta_lang
+            language_source = "metadata"
+
+    posted_at = facts.posted_at
+    posted_source: AttributeSource = "text" if posted_at is not None else "missing"
+    if posted_at is None:
+        meta_posted = _metadata_posted_at(metadata)
+        if meta_posted is not None:
+            posted_at = meta_posted
+            posted_source = "metadata"
+
+    salary = facts.salary.model_dump() if facts.salary is not None else None
+    salary_source: AttributeSource = "text" if salary is not None else "missing"
+    if salary is None:
+        meta_salary = _metadata_salary(metadata)
+        if meta_salary is not None:
+            salary = meta_salary.model_dump()
+            salary_source = "metadata"
+
+    return {
+        "role": role,
+        "employer": employer,
+        "work_mode": work_mode,
+        "language": language,
+        "posted_at": posted_at.isoformat() if posted_at is not None else None,
+        "salary": salary,
+        "role_source": role_source,
+        "employer_source": employer_source,
+        "work_mode_source": work_mode_source,
+        "language_source": language_source,
+        "posted_at_source": posted_source,
+        "salary_source": salary_source,
+        "requirements": [{**mention} for mention in facts.mentions],
+    }
+
+
+def _dump_draft_json(payload: dict[str, Any]) -> str:
+    return json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
+_OUTPUT_PARSER: PydanticOutputParser[VacancyExtraction] = PydanticOutputParser(
+    pydantic_object=VacancyExtraction
+)
+EXTRACTION_CHAIN = (
+    RunnableLambda(_draft_payload) | RunnableLambda(_dump_draft_json) | _OUTPUT_PARSER
+)
+
+
+def verify_extraction_evidence(extraction: VacancyExtraction, text: str) -> None:
+    if len(extraction.requirements) > MAX_EXTRACTION_MENTIONS:
+        raise ExtractionLimitError("Too many requirements")
+    for mention in extraction.requirements:
+        evidence = mention.evidence
+        if evidence.char_end > len(text) or evidence.char_start < 0:
+            raise ExtractionValidationError("Evidence outside source")
+        if text[evidence.char_start : evidence.char_end] != evidence.quote:
+            raise ExtractionValidationError("Evidence quote is not exact")
+        if mention.skill_id not in SKILL_BY_ID:
+            raise ExtractionValidationError("Unknown skill")
+        if not (
+            evidence.char_start
+            <= evidence.match_char_start
+            < evidence.match_char_end
+            <= evidence.char_end
+        ):
+            raise ExtractionValidationError("Match outside quote")
+
+
+def build_extraction(
+    facts: TextFacts,
+    *,
+    title: str,
+    metadata: dict[str, Any],
+    source_text: str,
+) -> ExtractionOutcome:
+    request = ExtractionDraftRequest(
+        facts=facts,
+        title=title,
+        metadata=metadata if isinstance(metadata, dict) else {},
+    )
+    parsed = EXTRACTION_CHAIN.invoke(request)
+    extraction = cast(VacancyExtraction, parsed)
+    verify_extraction_evidence(extraction, source_text)
+    return ExtractionOutcome(
+        extraction=extraction,
+        requirement_lines_total=facts.requirement_lines_total,
+        requirement_lines_recognized=facts.requirement_lines_recognized,
+    )
+
+
+def extract_vacancy(
+    text: str,
+    *,
+    title: str = "",
+    metadata: dict[str, Any] | None = None,
+) -> ExtractionOutcome:
+    facts = parse_vacancy_text(text)
+    return build_extraction(
+        facts,
+        title=title,
+        metadata=metadata or {},
+        source_text=text,
+    )
+
+
+__all__ = [
+    "AttributeSource",
+    "EvidenceSpan",
+    "EXTRACTION_CHAIN",
+    "ExtractionDraftRequest",
+    "ExtractionLimitError",
+    "ExtractionOutcome",
+    "ExtractionValidationError",
+    "Language",
+    "Level",
+    "MAX_EXTRACTION_MENTIONS",
+    "Priority",
+    "RequirementMention",
+    "SalaryRange",
+    "TextFacts",
+    "VacancyExtraction",
+    "WorkMode",
+    "build_extraction",
+    "extract_vacancy",
+    "parse_vacancy_text",
+    "verify_extraction_evidence",
+]

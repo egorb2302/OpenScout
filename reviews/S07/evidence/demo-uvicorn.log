@@ -1,0 +1,222 @@
+INFO:     Started server process [3340]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8087 (Press CTRL+C to quit)
+{"duration_ms": 33.345, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "7d1d9520ed8d80d1fabe80cac66ec33a", "route_template": "/api/v1/health/live", "status": 200}
+{"duration_ms": 44.518, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "80ec5d912cec93cb58534bfaf9af5d45", "route_template": "/api/v1/health/ready", "status": 200}
+{"duration_ms": 53.378, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "c77b13117966ee664bfeef204b21de75", "route_template": "/api/v1/meta", "status": 200}
+{"duration_ms": 21.995, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "81017e8ef2c0e3cdb0bd9048382a3c18", "route_template": "/api/v1/demo/corpus", "status": 200}
+{"duration_ms": 16.077, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "84267e81893d1ad0bb0f08dd7d677944", "route_template": "/api/v1/ask", "status": 409}
+{"duration_ms": 37.621, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "36b096122cba338a5d75f7f2e00dd170", "route_template": "/api/v1/meta", "status": 200}
+{"duration_ms": 35.968, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "12602551e9e833c8a4122a3fabd9f3ad", "route_template": "/api/v1/demo/corpus", "status": 200}
+{"duration_ms": 52.924, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "ee4f22e819cdff1bad1441ea4aa99586", "route_template": "/api/v1/ask", "status": 200}
+{"duration_ms": 55.411, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "66b5344b041b37d2a5ac80f9976d6566", "route_template": "/api/v1/ask", "status": 200}
+{"duration_ms": 0.815, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "f612dcf3b88ad5c90d349866a4fb02e6", "route_template": "/api/v1/ask", "status": 404}
+{"duration_ms": 10.344, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "bbb8a62954d882d55a6308f13e04a29e", "route_template": "/api/v1/demo/corpus/{version_id}", "status": 200}
+{"duration_ms": 10.532, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "2e6feb481bb72cc308976c824de044e4", "route_template": "/api/v1/demo/corpus/{version_id}", "status": 200}
+{"duration_ms": 2.339, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "e53d0bd526d580e50a78e2c852e6f738", "route_template": "/api/v1/demo/corpus", "status": 422}
+{"duration_ms": 1.084, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "3a5f7c8b801045c6913d633481f65859", "route_template": "/api/v1/demo/corpus", "status": 422}
+{"duration_ms": 0.962, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "6feacb8e22b6bc0641143e7206b3e011", "route_template": "/api/v1/demo/corpus", "status": 422}
+{"duration_ms": 0.778, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "9dee10da90dc05c19a0373dc840069d2", "route_template": "/api/v1/demo/corpus", "status": 422}
+{"duration_ms": 28.088, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "c959cc06a890e085e216c1f201428dc0", "route_template": "/api/v1/demo/corpus", "status": 200}
+{"duration_ms": 27.35, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "ac24314d577e29a769b3f18068579c21", "route_template": "/api/v1/demo/corpus", "status": 200}
+{"duration_ms": 1.23, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "5d50b9896265923da17d41e9219b8c2a", "route_template": "/api/v1/demo/corpus/{version_id}", "status": 422}
+{"duration_ms": 1.224, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "8c1e074175628a816967882845a42a4a", "route_template": "/api/v1/health/live", "status": 200}
+{"duration_ms": 0.801, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "4f2d20cc412022f20d97b6fb21593433", "route_template": "/api/v1/ask", "status": 422}
+{"duration_ms": 34.527, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "7454392cad21e6ac39d470b51243db01", "route_template": "<unmatched>", "status": 404}
+{"duration_ms": 0.412, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "ac53c698550d81620d01074eba64f8b2", "route_template": "/api/v1/health/live", "status": 405}
+{"duration_ms": 14.76, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "d1368684a0720b6b214bab46c10ab331", "route_template": "/api/v1/spaces", "status": 201}
+{"duration_ms": 38.05, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "02d19dbe5760d6d62cc4d99be868dec7", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 14.694, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "060a5300d90e9b70bb552bb39c7b59ad", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 36.191, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "a518ef389d8ab1da5fc3ba66c7d8e0ac", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}", "status": 200}
+{"duration_ms": 19.885, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "15e2f7873e1e1b9f0c3e1146d229593d", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 11.041, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "1d9721478aaead9560de3dee67fc645d", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 14.114, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "bdb2d155e68f44ae1171a8bacb34aa31", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}", "status": 200}
+{"duration_ms": 20.809, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "1179a2717f23f2fe2cbbcfcdbece9ae6", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 11.483, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "71949823ce79033a5dd89cb2725c281d", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 19.855, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "9f734b3936704bd8bf6bad9b2495391e", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}", "status": 200}
+{"duration_ms": 19.782, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "b1737774c6d64fc08d9c2f51661561c5", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}/versions", "status": 202}
+{"duration_ms": 10.218, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "e6b2a6079b215ae736d71690dc1a8e15", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 17.311, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "2a1263110ebd0fd95e349ec56952a166", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}", "status": 200}
+{"duration_ms": 21.095, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "2251720b884356f7e7c3365b8c241fa8", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 11.346, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "4043fbcf53d845538e5e37ae5b6c0a59", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 16.995, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "48ee28a05ae9cb6a2a586918ce383ed1", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}", "status": 200}
+{"duration_ms": 96.095, "event": "http_request", "method": "DELETE", "mode": "demo", "request_id": "8e8049f1dc17a6015966e3a0960f8f58", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}", "status": 200}
+{"duration_ms": 12.513, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "e673a70587bf41af2c7d3d0a9233136e", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 22.689, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "e87f954ff080fa4378f789e481413997", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 200}
+{"duration_ms": 18.818, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "dd98b02a4943574e4ff88a1f61ca166e", "route_template": "/api/v1/spaces", "status": 201}
+{"duration_ms": 17.98, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "55e4ae1b7770411e9b4c0338a098572a", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 18.839, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "ab27f4aef00efb9ced2719156379d936", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 17.2, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "36f8d9ae9f137f711d82f3a777298fb1", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 12.161, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "560153fd5df20965e8752e616c8866de", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 8.395, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "6bfa3056ed1a50997d18ec766e2eacb0", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 10.995, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "ebe975f3785790107cb7c56b5cc4daf3", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 18.57, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "d55ac57ae838f205ee546da0b3e16b2a", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}", "status": 200}
+{"duration_ms": 23.798, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "d421f8038b51a34d712cde4580a6da13", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}/index-generations", "status": 200}
+{"duration_ms": 15.706, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "ce04405467ec3af947e41c52c940de75", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}/index-generations", "status": 200}
+{"duration_ms": 15.369, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "5df7f1e3b306577f4b0114cbe37e5757", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}/index-generations", "status": 200}
+{"duration_ms": 25.1, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "404252064054c4967b3e2d386e5f8d17", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}/reindex", "status": 202}
+{"duration_ms": 16.519, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "c7df3308221f067cae4ed9a97d827753", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}/reindex", "status": 202}
+{"duration_ms": 22.356, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "7d1130fce26fcfc5552eca0621dbe739", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}/reindex", "status": 202}
+{"duration_ms": 11.597, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "c2f741c406f3a540d450404379f4e206", "route_template": "/api/v1/index-generations/{generation_id}", "status": 200}
+{"duration_ms": 23.019, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "62b430d8187412de345a658877d454e0", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}/index-generations/{generation_id}/activate", "status": 200}
+{"duration_ms": 13.742, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "3afbb87567183942c1e7d6a1861fc833", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}/index-generations", "status": 200}
+{"duration_ms": 14.928, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "ab901a76f745cb3fb0264f67fa072533", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}/index-generations/{generation_id}/activate", "status": 200}
+{"duration_ms": 14.373, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "71369d65de95994f2b21daa1730d2012", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}/index-generations", "status": 200}
+{"duration_ms": 53.076, "event": "http_request", "method": "DELETE", "mode": "demo", "request_id": "f1df9b63eda15d76aaac9728df7b9398", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}", "status": 200}
+{"duration_ms": 45.884, "event": "http_request", "method": "DELETE", "mode": "demo", "request_id": "112d9811404c00ce447136711154edfb", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}", "status": 200}
+{"duration_ms": 48.327, "event": "http_request", "method": "DELETE", "mode": "demo", "request_id": "22763907f1e34eb958bc5e479962d8f8", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}", "status": 200}
+{"duration_ms": 8.631, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "89a283b6e5f82eaf84280474cf171ea1", "route_template": "/api/v1/spaces", "status": 201}
+{"duration_ms": 16.475, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "a40c20f2a9a93142bbbf7daf441390db", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 17.003, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "e03e8420dc403b806cc146d56a2e1304", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 15.629, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "3270b59293a5c78a8d5268d227ef19b9", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 10.168, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "458ba019396cc1e8a71cc86651de3a90", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 10.79, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "5c4e18ec2a70805e400a1fe56047a679", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 11.266, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "d075d7d0cbc22d96fdb31a3d2c040fff", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"event":"search_completed","workspace_id":"cdf506ec-88f0-4bdc-8612-6991674bd6ee","strategy":"hybrid","reranker":"none","allowed_sources":3,"candidate_count":5,"duration_ms":46.895}
+{"duration_ms": 49.535, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "24e5f75b72487e4dfd3faef9d87f7d92", "route_template": "/api/v1/spaces/{space_id}/search", "status": 200}
+{"duration_ms": 20.611, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "cdfbd6270a9d675d557dade5509f8ac5", "route_template": "/api/v1/versions/{version_id}/passages/{chunk_id}", "status": 200}
+{"duration_ms": 33.518, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "4b6d5637b54e46726f57d0c544199bfb", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 202}
+{"duration_ms": 15.692, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "3fcffcf9d2a528c3a8963c79b795f23c", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 202}
+{"duration_ms": 15.3, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "c2c2d2fd0520f9af3d0697ac3f0473d3", "route_template": "/api/v1/runs/{run_id}", "status": 200}
+{"duration_ms": 19.465, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "728e6c7b495e8f6a99c5426f5c07dc8d", "route_template": "/api/v1/runs/{run_id}", "status": 200}
+{"duration_ms": 11.635, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "9b86dd24e970deef47802cb3a99b171c", "route_template": "/api/v1/versions/{version_id}/passages/{chunk_id}", "status": 200}
+{"duration_ms": 11.447, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "8a2f01bb3d7d49e56cf82a5f9c9d8f4a", "route_template": "/api/v1/versions/{version_id}/passages/{chunk_id}", "status": 200}
+{"duration_ms": 11.819, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "ea2bdcd92e0de41b20055f0bbd1f4166", "route_template": "/api/v1/versions/{version_id}/passages/{chunk_id}", "status": 200}
+{"duration_ms": 20.998, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "09ba1c3661441734c3e84410059dace3", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 202}
+{"duration_ms": 17.043, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "a8f939caab0ec8ce84354973b947f6c3", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 202}
+{"duration_ms": 13.545, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "42af67a367ed49bd57da32e0520b9ff9", "route_template": "/api/v1/runs/{run_id}", "status": 200}
+{"duration_ms": 15.652, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "1c3863e88f67f6e8bc1fa3431cc88ebc", "route_template": "/api/v1/runs/{run_id}", "status": 200}
+{"duration_ms": 18.355, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "85669a6c46d4b9820596f1080bf3cd04", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 202}
+{"duration_ms": 17.069, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "2289473c8cd355360b4a0a62b83a09d3", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 202}
+{"duration_ms": 12.927, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "acb6b715baac66c4b83fbd4f81051c30", "route_template": "/api/v1/runs/{run_id}", "status": 200}
+{"duration_ms": 21.203, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "537f358e7607d268faacac0034f676cd", "route_template": "/api/v1/runs/{run_id}", "status": 200}
+{"duration_ms": 17.824, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "eb88fd9e0afc345de1a8fa07f5cd8310", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 202}
+{"duration_ms": 16.566, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "dfc62bf049b8c0928d5bc313e9f48fbf", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 202}
+{"duration_ms": 13.302, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "dc70cfbd21cdc853d27d4c0b9b4e2638", "route_template": "/api/v1/runs/{run_id}", "status": 200}
+{"duration_ms": 16.718, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "ed18b3ff97e58e958770f931d66bb061", "route_template": "/api/v1/runs/{run_id}", "status": 200}
+{"duration_ms": 16.13, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "b0608427f29ebbf3f9ebd10198942a16", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 202}
+{"duration_ms": 17.075, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "15d19ea85d8ce7eaa36198b42c4fab76", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 202}
+{"duration_ms": 13.146, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "6e78bdf256141212121b5e0cb8ddea82", "route_template": "/api/v1/runs/{run_id}", "status": 200}
+{"duration_ms": 17.421, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "722ee1b50183f8d9c1e9bf998eba2988", "route_template": "/api/v1/runs/{run_id}", "status": 200}
+{"duration_ms": 64.833, "event": "http_request", "method": "DELETE", "mode": "demo", "request_id": "370a8a9291f40c44f9dc1873c701bbc2", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}", "status": 200}
+{"duration_ms": 14.08, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "c09142cbb0d41539202bf1c183dc8516", "route_template": "/api/v1/runs/{run_id}", "status": 200}
+{"duration_ms": 8.704, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "1f7a3145b3539fdb64c8556218ed34b1", "route_template": "/api/v1/versions/{version_id}/passages/{chunk_id}", "status": 404}
+{"duration_ms": 10.871, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "fc7248f9650475bef9d265ddadb5db38", "route_template": "/api/v1/spaces", "status": 201}
+{"duration_ms": 18.23, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "4022a4447ec19f657a0fc7930eb97173", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 10.737, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "91d13ec48ed8f2e6e8afb7b2fc38b615", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"event":"search_completed","workspace_id":"9a75ec63-0073-4c59-ac22-c57a6549ec6c","strategy":"hybrid","reranker":"none","allowed_sources":1,"candidate_count":1,"duration_ms":28.881}
+{"duration_ms": 30.654, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "1f91322ec04a088adc51cb6c17f7e8ef", "route_template": "/api/v1/spaces/{space_id}/search", "status": 200}
+{"duration_ms": 10.872, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "ee15774c887eecf4f6d13b7b91ab5a1e", "route_template": "/api/v1/spaces", "status": 201}
+{"duration_ms": 17.482, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "b430a3056744dfa1a5cf92acef61bf10", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 11.293, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "7c99f5f8cefa2796fe5351adc0bfca58", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 17.307, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "76648647817b5420fd6ea1321c64316a", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 11.742, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "d34facd219c3df7035ac24430d29b00a", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 21.612, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "1f8eefe765d9a9f7be3c4f3557347b52", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 12.124, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "0b94b45b8ac702757d07bb923fbb8f3c", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 26.227, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "cff7f8c773647f19bb49ded26db3a5f0", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 9.904, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "a5707b957ee9965baa2647ecfff68b82", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 26.019, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "9e3c8f5cdca13f5912cd008f0fe86fa8", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 8.912, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "e4527f82a72fee4b7de2d13edefc3583", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 18.947, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "06f156c58b2b99e0d21aad73b59678c4", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 10.89, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "b04ef3a8e7b4963f5d02ee984c76e029", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 18.959, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "00c243cd13a7271b47c4a9b99fc88110", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 9.722, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "e8912b44cea4473668a95b9af4d217ed", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 27.389, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "8e5d5d3a9242913754e8b6d666ecff2b", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 11.677, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "1db0e73dd2628b48c64f44c51369191f", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 18.679, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "b93070bb9a0224b1011a64cdc9aa6780", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 14.619, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "fd3fdf2636ed8265def12172e4a13e59", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 26.679, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "9bbec12b16517172b97d49915cec642c", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 11.959, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "f0ced68a5b7a51e2c232508007a67b4d", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 24.7, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "d0c63c41e8c10f648e74724205ab3264", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 11.029, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "4c2435b6bd2388a093676e427ab7c20d", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 19.013, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "7b92a4474ca6fb8b1b3ddc7e6abde0d3", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 11.219, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "e306e97881cb7b7c68dfa414b53c6a7c", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 25.227, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "0f12ebf42054801b61f5dc971cbe96c2", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 14.172, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "e666071777e3d741edaaaa0a643285ca", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 26.826, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "6ab22c38f51079b17006617bb92618ff", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 10.1, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "9ebc10bc9054806c361abbacac25f7c6", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 18.98, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "bf78c2aecdb213e3604723ef2f3ef37d", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 10.687, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "d7b23d7ab26ef90fecbd6fcd391c85e2", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 19.117, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "f4955e74a2a12c637e933aa3677e816a", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 10.139, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "094a07d731df7fb52be9e2619c416a0d", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 20.087, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "076d2904ae8d880f1c6fd11ccac38097", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 12.754, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "295b11be74ba5108436e40c32d6bcfd7", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 21.286, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "13cc348bc74b5eab94c920b126597833", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 11.007, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "c2209ce65d61fa206d22a54019ef630f", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 19.465, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "e0754794828d13130c730a765e891802", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 11.857, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "e4c2efd8793aafb8476c5e8f25383d1d", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 21.175, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "cd65b8334c502f83a4adf6f67593917f", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 10.946, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "6455d6ad9f1842708b1acf0368a2acbf", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 25.217, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "07e9cc6b55c3b7a92bb13dc06395d39a", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 11.41, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "410ac7f234c2ea337dfa30b71c960644", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 22.194, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "3e63b76ce19e9070504f6281a8026ab9", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 11.745, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "9331b6ad4708f28001916294fb87baac", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 33.103, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "7b31893f614f3626f21e538d8aa762b2", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 9.527, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "bd5662b19251fe7707e44708b79c1b96", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 19.287, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "4481da98aa2dc99cd7921a309929bd6a", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 12.647, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "51043c4c6a777892f6b261d581dd6f03", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 21.426, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "8b6681371b7f846585b0bd6456b0927a", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 11.359, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "e04ba5c3bd93b8c7203e0a03ff1d9e96", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 26.251, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "60fc0409763f5e8c03f8bd1509d5777f", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 11.049, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "bea557e6dd50d0b7c7d023fb4694836e", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 18.316, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "4aa9d93726e505dec0e174cb3582b9aa", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 9.737, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "9a2c06f536ace5594f14bcbe2df85dcf", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 20.522, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "7c88b3af51681eac935a30e04359f841", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 9.14, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "2e56f848b4436578d8c9c0a5e95f6e18", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"duration_ms": 26.195, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "90987f8ed45464f04b5ceac8fe348a67", "route_template": "/api/v1/spaces/{space_id}/sources", "status": 202}
+{"duration_ms": 10.752, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "ddcc01cd4387aa3402bb9a90ab558191", "route_template": "/api/v1/jobs/{job_id}", "status": 200}
+{"event":"search_completed","workspace_id":"46f59f47-65ae-441e-bda3-6346b7fba476","strategy":"lexical","reranker":"none","allowed_sources":29,"candidate_count":2,"duration_ms":23.895}
+{"duration_ms": 25.487, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "10ea2399d9df182b74b9cf5957aae8e0", "route_template": "/api/v1/spaces/{space_id}/search", "status": 200}
+{"event":"search_completed","workspace_id":"46f59f47-65ae-441e-bda3-6346b7fba476","strategy":"lexical","reranker":"none","allowed_sources":29,"candidate_count":1,"duration_ms":25.152}
+{"duration_ms": 26.698, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "735e481dff9af86fe6a2d8ee020b2b89", "route_template": "/api/v1/spaces/{space_id}/search", "status": 200}
+{"event":"search_completed","workspace_id":"46f59f47-65ae-441e-bda3-6346b7fba476","strategy":"vector","reranker":"none","allowed_sources":29,"candidate_count":5,"duration_ms":22.616}
+{"duration_ms": 24.157, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "b15943584205478afecb1c0325a25c32", "route_template": "/api/v1/spaces/{space_id}/search", "status": 200}
+{"event":"search_completed","workspace_id":"46f59f47-65ae-441e-bda3-6346b7fba476","strategy":"hybrid","reranker":"none","allowed_sources":29,"candidate_count":10,"duration_ms":36.406}
+{"duration_ms": 38.773, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "548247713a737c2a1e87228aa8557652", "route_template": "/api/v1/spaces/{space_id}/search", "status": 200}
+{"event":"search_completed","workspace_id":"46f59f47-65ae-441e-bda3-6346b7fba476","strategy":"hybrid","reranker":"local-coverage-v1","allowed_sources":29,"candidate_count":10,"duration_ms":32.867}
+{"duration_ms": 34.522, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "f0dd6cb24414fa93d33ee547f2532fa7", "route_template": "/api/v1/spaces/{space_id}/search", "status": 200}
+{"event":"search_completed","workspace_id":"46f59f47-65ae-441e-bda3-6346b7fba476","strategy":"compare","reranker":"none","allowed_sources":29,"candidate_count":5,"duration_ms":31.876}
+{"duration_ms": 34.432, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "fadf7bf2e3e7a3a577426f2e106d7200", "route_template": "/api/v1/spaces/{space_id}/search/compare", "status": 200}
+{"event":"search_completed","workspace_id":"46f59f47-65ae-441e-bda3-6346b7fba476","strategy":"compare","reranker":"none","allowed_sources":29,"candidate_count":5,"duration_ms":30.848}
+{"duration_ms": 32.667, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "9d131fe14e5f1c8285fde8374749dc73", "route_template": "/api/v1/spaces/{space_id}/search/compare", "status": 200}
+{"event":"search_completed","workspace_id":"46f59f47-65ae-441e-bda3-6346b7fba476","strategy":"hybrid","reranker":"none","allowed_sources":29,"candidate_count":5,"duration_ms":28.496}
+{"duration_ms": 30.267, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "d5907da15452fa80f531996ddc1dc946", "route_template": "/api/v1/spaces/{space_id}/search", "status": 200}
+{"duration_ms": 19.132, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "65ab9723b3e2eda58bce789a7b69d6c7", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 202}
+{"duration_ms": 14.709, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "a279333a97ec30787d63420e666e0145", "route_template": "/api/v1/runs/{run_id}", "status": 200}
+{"duration_ms": 16.028, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "ab81400e2008370f0f3bf1e4271dfbb2", "route_template": "/api/v1/runs/{run_id}", "status": 200}
+{"duration_ms": 12.754, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "6d0f338368d9cba51a29d2b5e566d380", "route_template": "/api/v1/versions/{version_id}/passages/{chunk_id}", "status": 200}
+{"duration_ms": 11.697, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "481c8029f60ecf0a93dcf7ccfc027894", "route_template": "/api/v1/versions/{version_id}/passages/{chunk_id}", "status": 200}
+{"duration_ms": 12.121, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "73b5172e8d7f47f6c328248cae672b18", "route_template": "/api/v1/versions/{version_id}/passages/{chunk_id}", "status": 200}
+{"duration_ms": 11.914, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "56acb259c99eb04dc4fb11f9eb43eed2", "route_template": "/api/v1/health/ready", "status": 200}
+{"duration_ms": 19.832, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "9efea7c07ce4408c2c32661bfec5fb48", "route_template": "/api/v1/spaces", "status": 201}
+{"duration_ms": 109.117, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "8ed8566f0e2e8e0e5109bc42a2b992ea", "route_template": "/api/v1/spaces/{space_id}/sources/import-text", "status": 201}
+{"duration_ms": 73.205, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "7444159ecdbca2484901285964199cbc", "route_template": "/api/v1/spaces/{space_id}/sources/import-text", "status": 201}
+{"duration_ms": 52.881, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "7a75fff9968461a4c8997e03bdcac8aa", "route_template": "/api/v1/spaces/{space_id}/sources/import-text", "status": 201}
+{"duration_ms": 51.859, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "fa33c1ff731109811f4aa406d382f30a", "route_template": "/api/v1/spaces/{space_id}/sources/import-text", "status": 201}
+{"duration_ms": 53.209, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "ece7928227f5692d72a96466801a3581", "route_template": "/api/v1/spaces/{space_id}/sources/import-text", "status": 201}
+{"duration_ms": 51.686, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "ff9eaea0c4e6a2e23799fc9a29a11a99", "route_template": "/api/v1/spaces/{space_id}/sources/import-text", "status": 201}
+{"duration_ms": 48.394, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "7c435533f86dea9dfaa556de460599ee", "route_template": "/api/v1/spaces/{space_id}/sources/import-text", "status": 201}
+{"event":"career_report_created","workspace_id":"fb0ccaa2-9c97-4f3f-859e-30fa490b18e4","report_id":"e65f46ef-c3d2-4b6e-8fad-148b69e13e3e","matched_sources":4,"unique_documents":3,"valid_unique_vacancies":3,"duration_ms":234.089}
+{"duration_ms": 236.871, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "5e836a9a1d312cb5687380c9fc11687b", "route_template": "/api/v1/spaces/{space_id}/career-reports", "status": 201}
+{"event":"career_report_exported","report_id":"e65f46ef-c3d2-4b6e-8fad-148b69e13e3e","bytes":6335,"duration_ms":32.894}
+{"duration_ms": 34.607, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "77c147df0b82b10cd2206e903c6e09e2", "route_template": "/api/v1/reports/{report_id}/export", "status": 200}
+{"duration_ms": 21.447, "event": "http_request", "method": "PATCH", "mode": "demo", "request_id": "496b186ce49de5db8476888d47b10ff3", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}", "status": 200}
+{"event":"career_report_created","workspace_id":"fb0ccaa2-9c97-4f3f-859e-30fa490b18e4","report_id":"4121b8e7-ca47-487d-ab8c-ad874d1db387","matched_sources":3,"unique_documents":2,"valid_unique_vacancies":2,"duration_ms":126.562}
+{"duration_ms": 128.255, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "04bda69ca68ebd69e1ab6fe3442c96b2", "route_template": "/api/v1/spaces/{space_id}/career-reports", "status": 201}
+{"duration_ms": 27.354, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "15c27936bfeb7e51ec585d5809e5f5fc", "route_template": "/api/v1/reports/{report_id}", "status": 200}
+{"event":"career_report_exported","report_id":"e65f46ef-c3d2-4b6e-8fad-148b69e13e3e","bytes":6335,"duration_ms":29.067}
+{"duration_ms": 30.468, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "c4e551cdae358dd8ca49c19374494d13", "route_template": "/api/v1/reports/{report_id}/export", "status": 200}
+{"duration_ms": 41.337, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "2874e89216bafb205150d4ef7f1f12c5", "route_template": "/api/v1/reports/{report_id}/skills/{skill_id}", "status": 200}
+{"event":"requirement_override_updated","requirement_id":"65fca783-1478-4335-8f35-90e9c8a10e5a","report_id":"4121b8e7-ca47-487d-ab8c-ad874d1db387","expected_version":2,"duration_ms":38.834}
+{"duration_ms": 40.801, "event": "http_request", "method": "PATCH", "mode": "demo", "request_id": "d54366962b5c9c3c73d30ddbab830963", "route_template": "/api/v1/requirements/{requirement_id}", "status": 200}
+{"duration_ms": 14.358, "event": "http_request", "method": "PATCH", "mode": "demo", "request_id": "8dec72b034a706fb96d5477994a9a144", "route_template": "/api/v1/requirements/{requirement_id}", "status": 409}
+{"event":"career_report_created","workspace_id":"fb0ccaa2-9c97-4f3f-859e-30fa490b18e4","report_id":"b2ab6c83-529e-474a-9ee2-e77df25c10ec","matched_sources":3,"unique_documents":2,"valid_unique_vacancies":2,"duration_ms":113.755}
+{"duration_ms": 115.396, "event": "http_request", "method": "POST", "mode": "demo", "request_id": "b1048d0584e5db02d727f9cc168dbd37", "route_template": "/api/v1/spaces/{space_id}/career-reports", "status": 201}
+{"duration_ms": 32.634, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "2aec13e312c222abb3121939576d4d4c", "route_template": "/api/v1/reports/{report_id}/skills/{skill_id}", "status": 200}
+{"event":"career_report_exported","report_id":"e65f46ef-c3d2-4b6e-8fad-148b69e13e3e","bytes":6335,"duration_ms":24.01}
+{"duration_ms": 25.793, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "d16e7b390d9cec6a305eb6bb96d23980", "route_template": "/api/v1/reports/{report_id}/export", "status": 200}
+{"duration_ms": 61.991, "event": "http_request", "method": "DELETE", "mode": "demo", "request_id": "e79aac1368fbd8e914626d090bc8101a", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}", "status": 200}
+{"duration_ms": 23.349, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "e69f383d33a3f38e2a815183ef494043", "route_template": "/api/v1/reports/{report_id}", "status": 200}
+{"duration_ms": 59.576, "event": "http_request", "method": "DELETE", "mode": "demo", "request_id": "ce868d1406a95c4439f818a32b55cdf0", "route_template": "/api/v1/spaces/{space_id}/sources/{source_id}", "status": 200}
+{"duration_ms": 30.558, "event": "http_request", "method": "GET", "mode": "demo", "request_id": "5afbf9b25a03a9c9471cf673279f9e55", "route_template": "/api/v1/reports/{report_id}", "status": 200}

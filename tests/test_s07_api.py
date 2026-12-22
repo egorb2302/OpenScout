@@ -1,0 +1,228 @@
+import asyncio
+from typing import Any
+
+from scout.corpus.generator import load_corpus
+from tests.s02_support import OWNER_A, OWNER_B, create_workspace, import_source
+from tests.s07_support import create_report, get_report, patch_requirement, s07_app
+from tests.support import asgi_client
+
+
+def _doc(slug: str):
+    for doc in load_corpus():
+        if doc.slug == slug:
+            return doc
+    raise AssertionError(f"missing corpus document {slug}")
+
+
+async def _upload(client: Any, space_id: str, slug: str) -> dict[str, Any]:
+    doc = _doc(slug)
+    return await import_source(
+        client,
+        space_id,
+        kind=doc.kind,
+        title=doc.title,
+        content=doc.content,
+        metadata=doc.metadata,
+    )
+
+
+async def test_report_validation_idempotency_access_and_empty(test_url: str, tmp_path) -> None:
+    app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S07 API")
+        url = f"/api/v1/spaces/{space['id']}/career-reports"
+        missing_key = await client.post(url, json={})
+        assert missing_key.status_code == 422
+        assert missing_key.json()["code"] == "validation_error"
+        bad_key = await client.post(url, json={}, headers={"Idempotency-Key": "bad key"})
+        assert bad_key.status_code == 422
+        bad_body = await client.post(
+            url,
+            json={"direction": 1},
+            headers={"Idempotency-Key": "api-bad-1"},
+        )
+        assert bad_body.status_code == 422
+        extra = await client.post(
+            url,
+            json={"extra": "x"},
+            headers={"Idempotency-Key": "api-extra-1"},
+        )
+        assert extra.status_code == 422
+        bad_dates = await client.post(
+            url,
+            json={"posted_from": "2026-12-01", "posted_to": "2026-01-01"},
+            headers={"Idempotency-Key": "api-dates-1"},
+        )
+        assert bad_dates.status_code == 422
+        bad_languages = await client.post(
+            url,
+            json={"languages": ["en", "en"]},
+            headers={"Idempotency-Key": "api-lang-1"},
+        )
+        assert bad_languages.status_code == 422
+        empty = await client.post(
+            url,
+            json={},
+            headers={"Idempotency-Key": "api-empty-1"},
+        )
+        assert empty.status_code == 201, empty.text
+        empty_body = empty.json()
+        assert empty_body["sample"]["valid_unique_vacancies"] == 0
+        assert empty_body["skills"] == []
+        assert empty_body["recommendations"] == []
+        assert empty_body["versions"] == []
+        export_empty = await client.get(f"/api/v1/reports/{empty_body['report_id']}/export")
+        assert export_empty.status_code == 200
+        assert "n/a (N=0)" in export_empty.text
+
+        await _upload(client, space["id"], "vacancy-control-a")
+        await _upload(client, space["id"], "vacancy-control-c")
+        first = await create_report(client, space["id"], "api-idem-1")
+        replay = await create_report(client, space["id"], "api-idem-1")
+        assert replay["report_id"] == first["report_id"]
+        conflict = await client.post(
+            url,
+            json={"languages": ["en"]},
+            headers={"Idempotency-Key": "api-idem-1"},
+        )
+        assert conflict.status_code == 409
+        assert conflict.json()["code"] == "idempotency_conflict"
+
+        listing = await client.get(f"/api/v1/spaces/{space['id']}/career-reports")
+        assert listing.status_code == 200
+        assert listing.json()["pagination"]["total"] == 2
+        detail = await get_report(client, first["report_id"])
+        assert detail["sample"]["valid_unique_vacancies"] == 2
+        skill_detail = await client.get(f"/api/v1/reports/{first['report_id']}/skills/python")
+        assert skill_detail.status_code == 200
+        assert skill_detail.json()["vacancies"]
+        unknown_skill = await client.get(f"/api/v1/reports/{first['report_id']}/skills/nope")
+        assert unknown_skill.status_code == 404
+        assert unknown_skill.json()["code"] == "skill_not_found"
+        unknown_report = await client.get("/api/v1/reports/00000000-0000-0000-0000-000000000000")
+        assert unknown_report.status_code == 404
+        assert unknown_report.json()["code"] == "report_not_found"
+        unknown_export = await client.get(
+            "/api/v1/reports/00000000-0000-0000-0000-000000000000/export"
+        )
+        assert unknown_export.status_code == 404
+        unknown_req = await patch_requirement(
+            client,
+            "00000000-0000-0000-0000-000000000000",
+            "required",
+            1,
+            None,
+        )
+        assert unknown_req.status_code == 404
+        assert unknown_req.json()["code"] == "requirement_not_found"
+
+        demo = await client.post(
+            "/api/v1/spaces/270e6512-9585-5ca6-8403-da3ff8cf5ef9/career-reports",
+            json={},
+            headers={"Idempotency-Key": "api-demo-1"},
+        )
+        assert demo.status_code == 403
+        assert demo.json()["code"] == "demo_workspace_read_only"
+        foreign = await client.post(
+            "/api/v1/spaces/00000000-0000-0000-0000-000000000123/career-reports",
+            json={},
+            headers={"Idempotency-Key": "api-foreign-1"},
+        )
+        assert foreign.status_code == 404
+        assert foreign.json()["code"] == "workspace_not_found"
+    await app.state.engine.dispose()
+
+    app_b = s07_app(test_url, OWNER_B, storage_dir=tmp_path / "storage-b")
+    async with asgi_client(app_b) as client_b:
+        foreign_report = await client_b.get(f"/api/v1/reports/{first['report_id']}")
+        assert foreign_report.status_code == 404
+        assert foreign_report.json()["code"] == "report_not_found"
+        foreign_req = await patch_requirement(
+            client_b,
+            first["report_id"],
+            "required",
+            1,
+            None,
+        )
+        assert foreign_req.status_code == 404
+    await app_b.state.engine.dispose()
+
+
+async def test_concurrent_idempotency_and_override_lock(test_url: str, tmp_path) -> None:
+    app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S07 races")
+        await _upload(client, space["id"], "vacancy-control-a")
+
+        async def make() -> dict[str, Any]:
+            return await create_report(client, space["id"], "race-report-1")
+
+        results = await asyncio.gather(make(), make())
+        assert results[0]["report_id"] == results[1]["report_id"]
+        report = results[0]
+        detail = await client.get(
+            f"/api/v1/reports/{report['report_id']}/skills/rag?limit=10&offset=0"
+        )
+        requirement_id = detail.json()["vacancies"][0]["requirement_id"]
+
+        async def patch(value: str) -> Any:
+            return await patch_requirement(client, requirement_id, value, 1, None)
+
+        patched = await asyncio.gather(patch("required"), patch("preferred"))
+        statuses = sorted(item.status_code for item in patched)
+        assert statuses == [200, 409]
+        conflict = next(item for item in patched if item.status_code == 409)
+        assert conflict.json()["code"] == "requirement_version_conflict"
+    await app.state.engine.dispose()
+
+
+async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, tmp_path) -> None:
+    app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S07 export safety")
+        evil_text = (
+            "Evil Co is hiring a Backend Engineer for platform work.\n\n"
+            "Work mode: remote. Posted: 2026-11-01.\n\n"
+            "Requirements (required):\n"
+            "- Python and <img src=x onerror=alert(1)> ![img](https://evil.example/x.png) "
+            "[click](javascript:alert(1)) | pipe\n"
+        )
+        await import_source(
+            client,
+            space["id"],
+            kind="vacancy",
+            title="Backend Engineer - Evil Co",
+            content=evil_text,
+            metadata={"role": "Backend Engineer", "employer": "Evil Co"},
+        )
+        await import_source(
+            client,
+            space["id"],
+            kind="resume",
+            title="Resume Contact",
+            content=(
+                "Summary\n"
+                "Built Python services; contact alice@example.com or +1 (555) 123-4567; "
+                "<img src=x onerror=alert(1)> ![img](https://evil.example/x.png) "
+                "[click](javascript:alert(1)) | pipe.\n"
+            ),
+            metadata={"language": "en"},
+        )
+        report = await create_report(client, space["id"], "export-safety-1")
+        report_id = report["report_id"]
+        export = await client.get(f"/api/v1/reports/{report_id}/export")
+        assert export.status_code == 200, export.text
+        text = export.text
+        assert "alice@example.com" not in text
+        assert "555" not in text
+        assert "contact omitted" in text
+        assert "<img" not in text
+        assert "![img](" not in text
+        assert "](https://evil.example" not in text
+        assert "](javascript:" not in text
+        assert "[click](javascript" not in text
+        assert "<script" not in text
+        assert "\\| pipe" in text or "pipe" in text
+        assert "Report date (UTC)" in text
+        assert "not the whole labor market" in text
+    await app.state.engine.dispose()

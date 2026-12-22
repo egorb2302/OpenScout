@@ -166,7 +166,10 @@ def truncate_corpus(test_url: str, main_url: str) -> None:
     execute_test_sql(
         test_url,
         main_url,
-        "TRUNCATE TABLE run_claim_citations, run_claims, run_citations, run_context_passages, "
+        "TRUNCATE TABLE career_report_profile_evidence, requirement_evidence, "
+        "requirement_overrides, career_report_requirements, career_report_versions, "
+        "career_report_documents, career_reports, run_claim_citations, run_claims, "
+        "run_citations, run_context_passages, "
         "question_run_calls, question_runs, embedding_cache_refs, index_requests, "
         "embedding_cache, embeddings, version_index_state, index_generations, chunks, "
         "chunk_slices, storage_cleanup, ingestion_jobs, source_versions, sources, contents, "

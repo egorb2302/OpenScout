@@ -1,0 +1,247 @@
+import pytest
+from sqlalchemy.exc import SQLAlchemyError
+
+from scout.corpus.generator import corpus_digest, load_corpus
+from scout.seed import check_database, seed_database
+from tests.s02_support import OWNER_A, create_workspace, import_source
+from tests.s07_support import create_report, s07_app
+from tests.support import (
+    asgi_client,
+    execute_test_sql,
+    fetch_test_scalar,
+    run_alembic,
+)
+
+HEAD = "0008_s07_career_matrix"
+PREVIOUS = "0007_s06_hybrid_search"
+GOLDEN_DIGEST = "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8"
+S07_TABLES = (
+    "career_reports",
+    "career_report_documents",
+    "career_report_versions",
+    "career_report_requirements",
+    "requirement_evidence",
+    "requirement_overrides",
+    "career_report_profile_evidence",
+)
+S07_TRIGGERS = (
+    "career_reports_guard",
+    "career_report_documents_guard",
+    "career_report_versions_guard",
+    "career_report_requirements_guard",
+    "requirement_evidence_guard",
+    "career_report_profile_evidence_guard",
+    "career_reports_no_delete",
+    "career_report_documents_no_delete",
+    "career_report_versions_no_delete",
+    "career_report_requirements_no_delete",
+    "requirement_evidence_no_delete",
+    "career_report_profile_evidence_no_delete",
+)
+
+
+def _table_exists(test_url: str, main_url: str, table: str) -> bool:
+    return bool(
+        fetch_test_scalar(
+            test_url,
+            main_url,
+            f"SELECT to_regclass('public.{table}') IS NOT NULL",
+        )
+    )
+
+
+def _trigger_exists(test_url: str, main_url: str, trigger: str, table: str) -> bool:
+    return bool(
+        fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid "
+            f"WHERE t.tgname = '{trigger}' AND c.relname = '{table}')",
+        )
+    )
+
+
+async def test_migration_0008_empty_cycle_tables_triggers_and_extension(
+    test_url: str, main_url: str
+) -> None:
+    run_alembic(test_url, "downgrade", "base")
+    try:
+        run_alembic(test_url, "upgrade", PREVIOUS)
+        for table in S07_TABLES:
+            assert _table_exists(test_url, main_url, table) is False
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version")
+            == PREVIOUS
+        )
+        run_alembic(test_url, "upgrade", HEAD)
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+        )
+        for table in S07_TABLES:
+            assert _table_exists(test_url, main_url, table) is True
+        assert _trigger_exists(test_url, main_url, "career_reports_guard", "career_reports")
+        assert _trigger_exists(
+            test_url, main_url, "career_report_documents_guard", "career_report_documents"
+        )
+        assert _trigger_exists(
+            test_url, main_url, "career_report_versions_guard", "career_report_versions"
+        )
+        assert _trigger_exists(
+            test_url,
+            main_url,
+            "career_report_requirements_guard",
+            "career_report_requirements",
+        )
+        assert _trigger_exists(
+            test_url, main_url, "requirement_evidence_guard", "requirement_evidence"
+        )
+        assert _trigger_exists(
+            test_url,
+            main_url,
+            "career_report_profile_evidence_guard",
+            "career_report_profile_evidence",
+        )
+        assert _table_exists(test_url, main_url, "question_runs") is True
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT extname FROM pg_extension WHERE extname = 'vector'",
+            )
+            == "vector"
+        )
+        run_alembic(test_url, "downgrade", PREVIOUS)
+        for table in S07_TABLES:
+            assert _table_exists(test_url, main_url, table) is False
+        assert _table_exists(test_url, main_url, "question_runs") is True
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version")
+            == PREVIOUS
+        )
+        run_alembic(test_url, "upgrade", "head")
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+        )
+    finally:
+        run_alembic(test_url, "upgrade", "head")
+
+
+async def test_migration_0008_preserves_demo_corpus_and_digest(
+    test_url: str, main_url: str
+) -> None:
+    run_alembic(test_url, "downgrade", "base")
+    try:
+        run_alembic(test_url, "upgrade", PREVIOUS)
+        seeded = await seed_database(test_url)
+        assert seeded["ok"] is True
+        assert seeded["inserted"] == 45
+        assert seeded["corpus_digest"] == GOLDEN_DIGEST
+        run_alembic(test_url, "upgrade", HEAD)
+        check = await check_database(test_url)
+        assert check["ok"] is True
+        assert check["corpus_digest"] == GOLDEN_DIGEST
+        assert check["actual_digest"] == GOLDEN_DIGEST
+        seeded_again = await seed_database(test_url)
+        assert seeded_again["unchanged"] == 45
+        assert seeded_again["inserted"] == 0
+        run_alembic(test_url, "downgrade", PREVIOUS)
+        after_down = await check_database(test_url)
+        assert after_down["ok"] is True
+        assert after_down["corpus_digest"] == corpus_digest(load_corpus()) == GOLDEN_DIGEST
+        run_alembic(test_url, "upgrade", "head")
+        final = await check_database(test_url)
+        assert final["ok"] is True
+        assert final["actual_digest"] == GOLDEN_DIGEST
+    finally:
+        run_alembic(test_url, "upgrade", "head")
+
+
+async def test_migration_0008_triggers_downgrade_refusal_and_clean_downgrade(
+    test_url: str, main_url: str, tmp_path
+) -> None:
+    run_alembic(test_url, "downgrade", "base")
+    try:
+        run_alembic(test_url, "upgrade", HEAD)
+        app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+        async with asgi_client(app) as client:
+            space = await create_workspace(client, "S07 migration")
+            await import_source(
+                client,
+                space["id"],
+                kind="vacancy",
+                title="Migration vacancy",
+                content=(
+                    "Migrate Corp is hiring a Backend Engineer for services.\n\n"
+                    "Work mode: remote. Posted: 2026-11-01.\n\n"
+                    "Requirements (required):\n- Python engineering experience.\n"
+                ),
+                metadata={"language": "en"},
+            )
+            report = await create_report(client, space["id"], "migration-1")
+        report_id = report["report_id"]
+        requirement_id = fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT r.id::text FROM career_report_requirements r JOIN career_reports cr "
+            f"ON cr.id = r.report_id WHERE cr.id = '{report_id}' LIMIT 1",
+        )
+        evidence_id = fetch_test_scalar(
+            test_url,
+            main_url,
+            f"SELECT id::text FROM requirement_evidence WHERE requirement_id = '{requirement_id}' "
+            "LIMIT 1",
+        )
+        document_id = fetch_test_scalar(
+            test_url,
+            main_url,
+            f"SELECT document_id::text FROM requirement_evidence WHERE id = '{evidence_id}'",
+        )
+        with pytest.raises(SQLAlchemyError):
+            execute_test_sql(
+                test_url,
+                main_url,
+                f"UPDATE requirement_evidence SET quote = 'tampered' WHERE id = '{evidence_id}'",
+            )
+        with pytest.raises(SQLAlchemyError):
+            execute_test_sql(
+                test_url,
+                main_url,
+                f"UPDATE career_report_documents SET role = 'Tampered' WHERE id = '{document_id}'",
+            )
+        with pytest.raises(SQLAlchemyError):
+            execute_test_sql(
+                test_url,
+                main_url,
+                "UPDATE career_report_requirements SET skill_id = 'go' "
+                f"WHERE id = '{requirement_id}'",
+            )
+        with pytest.raises(SQLAlchemyError):
+            execute_test_sql(test_url, main_url, "DELETE FROM career_reports")
+        with pytest.raises(RuntimeError):
+            run_alembic(test_url, "downgrade", PREVIOUS)
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+        )
+        for table in S07_TABLES:
+            assert _table_exists(test_url, main_url, table) is True
+        execute_test_sql(
+            test_url,
+            main_url,
+            "TRUNCATE TABLE career_report_profile_evidence, requirement_evidence, "
+            "requirement_overrides, career_report_requirements, career_report_versions, "
+            "career_report_documents, career_reports CASCADE",
+        )
+        run_alembic(test_url, "downgrade", PREVIOUS)
+        for table in S07_TABLES:
+            assert _table_exists(test_url, main_url, table) is False
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version")
+            == PREVIOUS
+        )
+        run_alembic(test_url, "upgrade", "head")
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+        )
+    finally:
+        run_alembic(test_url, "upgrade", "head")
+    await app.state.engine.dispose()

@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from scout import SPEC_REVISION
+from scout.api.career_routes import router as career_router
 from scout.api.index_routes import router as index_router
 from scout.api.jobs_routes import router as jobs_router
 from scout.api.middleware import ScoutRequestMiddleware
@@ -168,6 +169,7 @@ def create_app(
     application.include_router(jobs_router)
     application.include_router(index_router)
     application.include_router(search_router)
+    application.include_router(career_router)
     return application
 
 

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -37,6 +37,18 @@ Mode = Literal["demo", "live"]
 SearchStrategy = Literal["vector", "lexical", "hybrid"]
 RerankerName = Literal["none", "local-coverage-v1"]
 Integrity = Literal["ok", "empty", "mismatch"]
+CareerLanguage = Literal["en", "ru", "unspecified"]
+CareerWorkMode = Literal["remote", "hybrid", "onsite", "unspecified"]
+CareerPriority = Literal["required", "preferred", "ambiguous"]
+CareerLevel = Literal["basic", "working", "strong", "unspecified"]
+CareerProfileClassification = Literal[
+    "resume_experience",
+    "project_practice",
+    "learning_only",
+    "negative",
+    "intention",
+    "unclassified",
+]
 
 
 def _format_utc(value: datetime) -> str:
@@ -798,6 +810,286 @@ class PassageOut(BaseModel):
     neighbors: PassageNeighborsOut
 
 
+class CareerReportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    direction: StrictStr | None = Field(default=None, max_length=200)
+    languages: list[CareerLanguage] | None = None
+    work_modes: list[CareerWorkMode] | None = None
+    posted_from: date | None = None
+    posted_to: date | None = None
+
+    @field_validator("direction")
+    @classmethod
+    def validate_direction(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        ensure_text_clean(value)
+        stripped = value.strip()
+        if not stripped or len(stripped) > 200:
+            raise ValueError("Direction is outside the allowed range")
+        return stripped
+
+    @field_validator("languages")
+    @classmethod
+    def validate_languages(cls, value: list[CareerLanguage] | None) -> list[CareerLanguage] | None:
+        if value is None:
+            return None
+        if not 1 <= len(value) <= 3 or len(set(value)) != len(value):
+            raise ValueError("Invalid languages")
+        return value
+
+    @field_validator("work_modes")
+    @classmethod
+    def validate_work_modes(cls, value: list[CareerWorkMode] | None) -> list[CareerWorkMode] | None:
+        if value is None:
+            return None
+        if not 1 <= len(value) <= 4 or len(set(value)) != len(value):
+            raise ValueError("Invalid work_modes")
+        return value
+
+    @model_validator(mode="after")
+    def validate_dates(self) -> "CareerReportRequest":
+        if (
+            self.posted_from is not None
+            and self.posted_to is not None
+            and self.posted_from > self.posted_to
+        ):
+            raise ValueError("posted_from must not be after posted_to")
+        return self
+
+
+class SalaryOut(BaseModel):
+    amount_min: int | None
+    amount_max: int | None
+    currency: str | None
+
+
+class CareerReportVersionOut(BaseModel):
+    source_id: UUID
+    version_id: UUID
+    revision: int
+    content_hash: str | None
+    representative: bool
+    evidence_lost: bool
+
+
+class UnrecognizedDocumentOut(BaseModel):
+    document_id: UUID
+    source_id: UUID
+    version_id: UUID
+    revision: int
+    reason: str | None
+    role: str | None
+    employer: str | None
+
+
+class RequirementEvidenceOut(BaseModel):
+    evidence_id: UUID
+    quote: str | None
+    char_start: int | None
+    char_end: int | None
+    match_char_start: int | None
+    match_char_end: int | None
+    page: int | None
+    heading: str | None
+    content_hash: str | None
+    priority: str
+    level: str
+    group_id: UUID | None
+    alternative_index: int | None
+    review_required: bool
+    evidence_lost: bool
+
+
+class ProfileEvidenceOut(BaseModel):
+    evidence_id: UUID
+    source_id: UUID
+    version_id: UUID
+    source_title: str | None
+    source_kind: str
+    classification: str
+    quote: str | None
+    char_start: int | None
+    char_end: int | None
+    page: int | None
+    heading: str | None
+    content_hash: str | None
+    evidence_lost: bool
+
+
+class SkillMatrixOut(BaseModel):
+    skill_id: str
+    skill_label: str
+    dictionary_rev: str
+    required_count: int
+    preferred_count: int
+    ambiguous_count: int
+    alternative_count: int
+    unresolved_count: int
+    conflict_count: int
+    required_share: float | None
+    preferred_share: float | None
+    ambiguous_share: float | None
+    profile_status: str
+    profile_evidence_count: int
+    learning_only_count: int
+    review_required_mentions: int = 0
+    profile_evidence: list[ProfileEvidenceOut]
+
+
+class RecommendationCriteriaOut(BaseModel):
+    required_count: int
+    required_share: float | None
+    preferred_count: int
+    ambiguous_count: int
+    sample_n: int
+    profile_status: str
+    learning_only_count: int
+    conflict_count: int
+
+
+class RecommendationOut(BaseModel):
+    skill_id: str
+    skill_label: str
+    criteria: RecommendationCriteriaOut
+
+
+class CareerSampleOut(BaseModel):
+    matched_sources: int
+    matched_unique_documents: int
+    duplicates_removed: int
+    valid_unique_vacancies: int
+    unrecognized_unique_documents: int
+    lost_unique_vacancies: int
+    snapshot_valid_unique_vacancies: int
+    snapshot_unrecognized_unique_documents: int
+
+
+class AlternativeSkillOut(BaseModel):
+    skill_id: str
+    skill_label: str
+
+
+class AlternativeGroupOut(BaseModel):
+    group_id: UUID
+    source_id: UUID
+    version_id: UUID
+    revision: int
+    priority: str
+    skills: list[AlternativeSkillOut]
+    evidence: list[RequirementEvidenceOut]
+
+
+class ConflictOut(BaseModel):
+    requirement_id: UUID
+    source_id: UUID
+    version_id: UUID
+    revision: int
+    skill_id: str
+    skill_label: str
+    extracted_priority: str | None
+    effective_priority: str | None
+    reviewer_value: str | None
+    expected_version: int
+    conflict_priorities: list[str]
+    evidence: list[RequirementEvidenceOut]
+
+
+class CareerReportOut(BaseModel):
+    report_id: UUID
+    workspace_id: UUID
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
+    filters: dict[str, Any]
+    dictionary_rev: str
+    extractor_rev: str
+    schema_rev: str
+    profile_search_config: dict[str, Any]
+    evidence_lost: bool
+    evidence_lost_at: UtcDateTime | None
+    sample: CareerSampleOut
+    versions: list[CareerReportVersionOut]
+    unrecognized_documents: list[UnrecognizedDocumentOut]
+    skills: list[SkillMatrixOut]
+    alternative_groups: list[AlternativeGroupOut]
+    conflicts: list[ConflictOut]
+    recommendations: list[RecommendationOut]
+
+
+class CareerReportListItemOut(BaseModel):
+    report_id: UUID
+    workspace_id: UUID
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
+    filters: dict[str, Any]
+    dictionary_rev: str
+    extractor_rev: str
+    schema_rev: str
+    evidence_lost: bool
+    evidence_lost_at: UtcDateTime | None
+    matched_sources: int
+    matched_unique_documents: int
+    duplicates_removed: int
+    valid_unique_vacancies: int
+    unrecognized_unique_documents: int
+
+
+class CareerReportListOut(BaseModel):
+    items: list[CareerReportListItemOut]
+    pagination: PaginationOut
+
+
+class RequirementOut(BaseModel):
+    requirement_id: UUID
+    report_id: UUID
+    source_id: UUID
+    version_id: UUID
+    revision: int
+    skill_id: str
+    skill_label: str
+    dictionary_rev: str
+    extracted_priority: str | None
+    extracted_level: str
+    effective_priority: str | None
+    priority_conflict: bool
+    conflict_priorities: list[str]
+    alternative_only: bool
+    review_required: bool
+    reviewer_value: str | None
+    expected_version: int
+    applied_override_version: int | None
+    latest_override_version: int | None
+    latest_reviewer_value: str | None
+    override_outdated: bool
+    evidence_lost: bool
+    role: str | None
+    employer: str | None
+    work_mode: str | None
+    language: str | None
+    posted_at: date | None
+    salary: SalaryOut | None
+    evidence: list[RequirementEvidenceOut]
+
+
+class RequirementPatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reviewer_value: CareerPriority
+    expected_version: StrictInt = Field(ge=1)
+    expected_global_version: StrictInt | None = Field(default=..., ge=1)
+
+
+class SkillDetailOut(BaseModel):
+    report_id: UUID
+    workspace_id: UUID
+    created_at: UtcDateTime
+    skill: SkillMatrixOut
+    vacancies: list[RequirementOut]
+    pagination: PaginationOut
+    alternative_groups: list[AlternativeGroupOut]
+
+
 __all__ = [
     "SearchRequest",
     "QuestionRequest",
@@ -846,4 +1138,23 @@ __all__ = [
     "WorkspaceCreateRequest",
     "WorkspaceListOut",
     "WorkspaceOut",
+    "CareerReportRequest",
+    "CareerReportOut",
+    "CareerReportListOut",
+    "CareerReportListItemOut",
+    "CareerSampleOut",
+    "SkillMatrixOut",
+    "ProfileEvidenceOut",
+    "RequirementEvidenceOut",
+    "RequirementOut",
+    "RequirementPatchRequest",
+    "SkillDetailOut",
+    "AlternativeGroupOut",
+    "AlternativeSkillOut",
+    "ConflictOut",
+    "RecommendationOut",
+    "RecommendationCriteriaOut",
+    "SalaryOut",
+    "CareerReportVersionOut",
+    "UnrecognizedDocumentOut",
 ]
