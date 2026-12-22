@@ -78,6 +78,10 @@ def test_lexical_collisions_unicode_stopwords_and_limits() -> None:
     assert _primary("①") == []
     assert _primary("foo_bar")[0].startswith("p")
     assert _tokens("foo_bar")[1:] == ["wfoo", "wbar"]
+    assert _primary("class_")[0].startswith("p")
+    assert _tokens("class_")[1:] == ["wclass"]
+    assert query_terms("is_")[0][0].startswith("p")
+    assert _primary("class") == ["wclass"]
     assert query_terms("Node.js developer")[0][0].startswith("p")
     assert "wdeveloper" in query_terms("Node.js developer")[0]
     assert query_terms("C#")[2] == 0
@@ -230,6 +234,20 @@ async def test_lexical_protected_vs_plain_and_node_component_matching(
             title="Plain C",
             content="C programming language",
         )
+        plain_class = await indexed_source(
+            client,
+            space["id"],
+            kind="note",
+            title="Plain class",
+            content="class only",
+        )
+        trailing_class = await indexed_source(
+            client,
+            space["id"],
+            kind="note",
+            title="Trailing underscore",
+            content="class_ only",
+        )
 
         async def ids(query: str, **body):
             result = await search(client, space["id"], query, strategy="lexical", **body)
@@ -243,6 +261,8 @@ async def test_lexical_protected_vs_plain_and_node_component_matching(
         assert await ids("C#") == {csharp["id"]}
         assert await ids("C") == {plain_c["id"]}
         assert await ids("C++") == set()
+        assert await ids("class_") == {trailing_class["id"]}
+        assert await ids("class") == {plain_class["id"], trailing_class["id"]}
 
 
 async def test_heading_500_visible_and_501_hidden(test_url: str, tmp_path) -> None:
@@ -384,4 +404,27 @@ async def test_reference_protected_quotes_and_readable_missing_terms(
         assert citation["quote"] in long_sentence
         assert "Python required" in citation["quote"]
         assert len(citation["quote"]) <= 1000
+        underscore_content = "class_ required."
+        await indexed_source(
+            client,
+            space["id"],
+            kind="note",
+            title="Underscore term",
+            content=underscore_content,
+        )
+        underscore_resp = await ask_question(
+            client,
+            space["id"],
+            "Where is class_ required?",
+            "s06-ref-underscore",
+            strategy="lexical",
+        )
+        assert underscore_resp.status_code == 202, underscore_resp.text
+        assert await run_run_steps(app) == ["ready"]
+        underscore_run = (
+            await client.get(f"/api/v1/runs/{underscore_resp.json()['run_id']}")
+        ).json()
+        assert underscore_run["outcome"] == "answered", underscore_run
+        assert underscore_run["citations"]
+        assert underscore_run["citations"][0]["quote"] == underscore_content
     await app.state.engine.dispose()

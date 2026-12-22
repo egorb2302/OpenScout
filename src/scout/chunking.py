@@ -210,12 +210,20 @@ def _protected_clusters(
     return clusters
 
 
-def _containing_cluster(boundary: int, clusters: list[tuple[int, int]]) -> tuple[int, int] | None:
-    for cluster_start, cluster_end in clusters:
+def _containing_cluster(
+    boundary: int,
+    clusters: list[tuple[int, int]],
+    cluster_starts: list[int],
+) -> tuple[int, int] | None:
+    index = bisect_left(cluster_starts, boundary)
+    if index < len(clusters):
+        cluster_start, cluster_end = clusters[index]
         if cluster_start < boundary < cluster_end:
             return cluster_start, cluster_end
-        if cluster_start >= boundary:
-            break
+    if index > 0:
+        cluster_start, cluster_end = clusters[index - 1]
+        if cluster_start < boundary < cluster_end:
+            return cluster_start, cluster_end
     return None
 
 
@@ -224,10 +232,11 @@ def _snap_end(
     start: int,
     previous_end: int,
     clusters: list[tuple[int, int]],
+    cluster_starts: list[int],
     max_tokens: int,
 ) -> int | None:
     while True:
-        cluster = _containing_cluster(end, clusters)
+        cluster = _containing_cluster(end, clusters, cluster_starts)
         if cluster is None:
             return end
         cluster_start, cluster_end = cluster
@@ -269,6 +278,7 @@ def chunk_text(
             if use_protected
             else []
         )
+        cluster_starts = [cluster[0] for cluster in clusters]
         heading_chars = len(section.heading) if section.heading is not None else 0
         boundaries = _paragraph_boundaries(text, section, tokens, page_starts)
         boundary_set = set(boundaries)
@@ -301,7 +311,9 @@ def chunk_text(
                     end = min(start + max_tokens, total)
                 if end <= previous_end:
                     raise ChunkingError("index_limit_exceeded")
-                snapped_end = _snap_end(end, start, previous_end, clusters, max_tokens)
+                snapped_end = _snap_end(
+                    end, start, previous_end, clusters, cluster_starts, max_tokens
+                )
                 if snapped_end is not None:
                     end = snapped_end
                     break
@@ -314,7 +326,7 @@ def chunk_text(
                 can_decrement = (
                     end - 1 > previous_end
                     and end - 1 > start
-                    and _containing_cluster(end - 1, clusters) is None
+                    and _containing_cluster(end - 1, clusters, cluster_starts) is None
                 )
                 if can_decrement:
                     end -= 1
@@ -356,7 +368,7 @@ def chunk_text(
             if mandatory_overlap:
                 overlap_used = max(overlap_used, min(mandatory_overlap, end - start))
             next_start = end - overlap_used
-            cluster = _containing_cluster(next_start, clusters)
+            cluster = _containing_cluster(next_start, clusters, cluster_starts)
             if cluster is not None:
                 next_start = min(end, cluster[1])
             start = next_start

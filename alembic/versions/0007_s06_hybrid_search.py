@@ -5,7 +5,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from alembic import op
-from scout.lexical import (
+from scout.lexical_v1 import (
     analyze_text,
     build_lexical_payload,
     searchable_heading,

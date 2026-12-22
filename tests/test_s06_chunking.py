@@ -156,3 +156,10 @@ def test_large_document_binary_span_selection() -> None:
     assert len(chunks) > 300
     assert len(metadata) == len(chunks)
     assert all(entry[0] for entry in metadata)
+
+
+def test_chunk_v2_many_protected_clusters_fast_lookup() -> None:
+    text = ("C# " * 99999) + "C#"
+    chunks = chunk_text(text, None, parser_rev="txt-v1", max_tokens=450, overlap_tokens=60)
+    _validate(text, chunks, max_tokens=450, overlap=60)
+    assert len(chunks) > 400

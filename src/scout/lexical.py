@@ -107,8 +107,8 @@ PROTECTED_TERMS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "ado.net": (("tadonet",), ("tadonet", "tdotnet")),
 }
 PUNCT_CHARS = frozenset("+#./-_|&")
-TRIM_LEADING = frozenset("-/_|&")
-TRIM_TRAILING = frozenset(".-/_|&")
+TRIM_LEADING = frozenset("-/|&")
+TRIM_TRAILING = frozenset(".-/|&")
 COMBINING_CATEGORIES = frozenset({"Mn", "Mc", "Me"})
 
 

@@ -121,6 +121,21 @@ def test_reranker_formula_phrase_span_boundary_and_zero_terms() -> None:
         reranker=LOCAL_RERANKER_NAME,
     )
     assert csharp_ranked[0].diagnostics["reranker"]["term_coverage"] == 0.0
+    plain_class = _candidate("plain", None, "class only")
+    class_ranked = rerank_candidates(
+        [finalize_candidate(plain_class.passage, 0.05, 1, plain_class.diagnostics)],
+        "class_",
+        reranker=LOCAL_RERANKER_NAME,
+    )
+    assert class_ranked[0].diagnostics["reranker"]["term_coverage"] == 0.0
+    trailing_class = _candidate("trailing", None, "class_ only")
+    trailing_ranked = rerank_candidates(
+        [finalize_candidate(trailing_class.passage, 0.05, 1, trailing_class.diagnostics)],
+        "class_",
+        reranker=LOCAL_RERANKER_NAME,
+    )
+    assert trailing_ranked[0].diagnostics["reranker"]["term_coverage"] == 1.0
+    assert trailing_ranked[0].diagnostics["reranker"]["phrase_hit"] == 1.0
 
 
 async def test_hybrid_compare_caps_and_paraphrase_with_distractors(test_url: str, tmp_path) -> None:
