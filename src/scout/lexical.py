@@ -280,6 +280,10 @@ def _classify_segment(part: str, offset: int) -> tuple[list[LexicalSpan], bool, 
 
 
 def _classify_token(raw: str, start: int) -> tuple[list[LexicalSpan], int]:
+    if len(raw.encode("utf-8")) > MAX_LEXICAL_SPAN_BYTES and any(
+        char in PUNCT_CHARS for char in raw
+    ):
+        return [], 1
     lowered = raw.lower()
     if lowered in PROTECTED_TERMS:
         return [_protected_span(raw, start, start + len(raw))], 0

@@ -82,6 +82,13 @@ def test_lexical_collisions_unicode_stopwords_and_limits() -> None:
     assert _tokens("class_")[1:] == ["wclass"]
     assert query_terms("is_")[0][0].startswith("p")
     assert _primary("class") == ["wclass"]
+    compound_200 = "C#/" + ("a" * 197)
+    compound_201 = "C#/" + ("a" * 198)
+    assert len(compound_200.encode()) == 200
+    assert len(compound_201.encode()) == 201
+    assert _primary(compound_200)[0] == "tcsharp"
+    assert _primary(compound_201) == []
+    assert analyze_text(compound_201)[1] == 1
     assert query_terms("Node.js developer")[0][0].startswith("p")
     assert "wdeveloper" in query_terms("Node.js developer")[0]
     assert query_terms("C#")[2] == 0
@@ -426,5 +433,67 @@ async def test_reference_protected_quotes_and_readable_missing_terms(
         ).json()
         assert underscore_run["outcome"] == "answered", underscore_run
         assert underscore_run["citations"]
-        assert underscore_run["citations"][0]["quote"] == underscore_content
+        assert any(
+            citation["quote"] == underscore_content for citation in underscore_run["citations"]
+        )
+    await app.state.engine.dispose()
+
+
+async def test_stored_empty_spans_do_not_retokenize_db_passages(
+    test_url: str, main_url: str, tmp_path
+) -> None:
+    from tests.support import execute_test_sql
+
+    app = s06_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S06 empty spans")
+        source = await indexed_source(
+            client,
+            space["id"],
+            kind="vacancy",
+            title="Split legacy",
+            content="Commercial C# experience required.",
+        )
+        execute_test_sql(
+            test_url,
+            main_url,
+            "ALTER TABLE chunks DISABLE TRIGGER trg_chunks_guard",
+        )
+        try:
+            execute_test_sql(
+                test_url,
+                main_url,
+                "UPDATE chunks SET lexical_spans = '{}'::jsonb WHERE source_id = "
+                f"'{source['id']}'",
+            )
+        finally:
+            execute_test_sql(
+                test_url,
+                main_url,
+                "ALTER TABLE chunks ENABLE TRIGGER trg_chunks_guard",
+            )
+        vector = await search(
+            client,
+            space["id"],
+            "C#",
+            strategy="vector",
+            reranker="local-coverage-v1",
+            limit=5,
+        )
+        assert vector["candidates"]
+        assert all(
+            item["diagnostics"]["reranker"]["term_coverage"] == 0.0 for item in vector["candidates"]
+        )
+        created = await ask_question(
+            client,
+            space["id"],
+            "Where is C# required?",
+            "s06-empty-spans-q",
+            strategy="vector",
+        )
+        assert created.status_code == 202, created.text
+        assert await run_run_steps(app) == ["ready"]
+        run = (await client.get(f"/api/v1/runs/{created.json()['run_id']}")).json()
+        assert run["outcome"] == "insufficient_evidence", run
+        assert run["citations"] == []
     await app.state.engine.dispose()

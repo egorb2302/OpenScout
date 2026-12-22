@@ -577,14 +577,20 @@ def _single_counts(
             "pool_count": len(vector_pool),
             "candidate_count": None,
             "returned_count": sum(
-                1 for item in final_candidates if item.diagnostics["vector"]["rank"] is not None
+                1
+                for item in final_candidates
+                if isinstance(item.diagnostics.get("vector"), dict)
+                and item.diagnostics["vector"].get("rank") is not None
             ),
         }
         counts["lexical"] = {
             "pool_count": len(lexical_pool),
             "candidate_count": None,
             "returned_count": sum(
-                1 for item in final_candidates if item.diagnostics["lexical"]["rank"] is not None
+                1
+                for item in final_candidates
+                if isinstance(item.diagnostics.get("lexical"), dict)
+                and item.diagnostics["lexical"].get("rank") is not None
             ),
         }
         counts["hybrid"] = {
@@ -593,6 +599,16 @@ def _single_counts(
             "returned_count": returned,
         }
     return counts
+
+
+def normalize_stored_spans(payload: Any) -> dict[str, Any]:
+    if (
+        isinstance(payload, dict)
+        and isinstance(payload.get("heading"), list)
+        and isinstance(payload.get("body"), list)
+    ):
+        return {"heading": payload["heading"], "body": payload["body"]}
+    return {"heading": [], "body": []}
 
 
 def _ranked_base(passages: list[Passage], name: str) -> list[RankedCandidate]:
@@ -1043,7 +1059,7 @@ async def _lexical_query(
                 content_hash=row["content_hash"],
                 score=float(row["score"]),
                 rank=index,
-                lexical_spans=row["lexical_spans"] or {},
+                lexical_spans=normalize_stored_spans(row["lexical_spans"]),
             )
         )
     return passages
@@ -1191,7 +1207,7 @@ async def _vector_query(
                 content_hash=row["content_hash"],
                 score=float(row["score"]),
                 rank=index,
-                lexical_spans=row["lexical_spans"] or {},
+                lexical_spans=normalize_stored_spans(row["lexical_spans"]),
             )
         )
     return passages

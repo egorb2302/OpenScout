@@ -215,9 +215,13 @@ async def test_hybrid_compare_caps_and_paraphrase_with_distractors(test_url: str
         assert by_id
         for item in hybrid["candidates"]:
             diag = item["diagnostics"]
-            if diag["vector"]["rank"] is not None and diag["lexical"]["rank"] is not None:
-                expected = 1 / (60 + diag["vector"]["rank"]) + 1 / (60 + diag["lexical"]["rank"])
-                assert diag["hybrid"]["score"] == pytest.approx(expected)
+            assert diag["hybrid"] is not None
+            expected = 0.0
+            if diag["vector"] is not None and diag["vector"]["rank"] is not None:
+                expected += 1 / (60 + diag["vector"]["rank"])
+            if diag["lexical"] is not None and diag["lexical"]["rank"] is not None:
+                expected += 1 / (60 + diag["lexical"]["rank"])
+            assert diag["hybrid"]["score"] == pytest.approx(expected)
         comparison = await compare(
             client,
             space["id"],
@@ -244,11 +248,10 @@ async def test_hybrid_compare_caps_and_paraphrase_with_distractors(test_url: str
             assert strategy_body["pool_count"] >= strategy_body["candidate_count"]
             assert strategy_body["retrieval_config"]["strategy"] == name
         assert comparison["corpus_revision"]
-        assert (
-            comparison["strategies"]["vector"]["candidates"][0]["diagnostics"]["hybrid"]["rank"]
-            is not None
-            or True
-        )
+        compare_hybrid_signal = comparison["strategies"]["vector"]["candidates"][0]["diagnostics"][
+            "hybrid"
+        ]
+        assert compare_hybrid_signal is None or compare_hybrid_signal["rank"] is not None
         reranked = await search(
             client,
             space["id"],

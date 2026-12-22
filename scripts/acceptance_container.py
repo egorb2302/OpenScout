@@ -1291,9 +1291,9 @@ def main(argv: list[str] | None = None) -> int:
             for item in s06_hybrid_body["candidates"]:
                 diag = item["diagnostics"]
                 expected = 0.0
-                if diag["vector"]["rank"] is not None:
+                if isinstance(diag["vector"], dict) and diag["vector"]["rank"] is not None:
                     expected += 1.0 / (60 + diag["vector"]["rank"])
-                if diag["lexical"]["rank"] is not None:
+                if isinstance(diag["lexical"], dict) and diag["lexical"]["rank"] is not None:
                     expected += 1.0 / (60 + diag["lexical"]["rank"])
                 if abs(diag["hybrid"]["score"] - expected) > 1e-9:
                     s06_hybrid_ok = False

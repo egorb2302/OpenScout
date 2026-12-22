@@ -1,7 +1,7 @@
 {
-  "delay_log_bytes": 13688,
+  "delay_log_bytes": 14055,
   "delay_log_contains_document_content": false,
-  "demo_log_bytes": 37379,
+  "demo_log_bytes": 37370,
   "demo_log_contains_document_content": false,
   "demo_log_contains_sentinels": false,
   "demo_log_has_access_log": false,

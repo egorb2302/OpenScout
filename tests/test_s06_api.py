@@ -31,7 +31,8 @@ async def test_search_defaults_strategies_validation_and_compare(test_url: str, 
         vector = await search(client, space["id"], ".NET", strategy="vector", limit=5)
         assert vector["strategy"] == "vector"
         assert vector["retrieval_config"]["mode"] == "vector-exact-v1"
-        assert vector["candidates"][0]["diagnostics"]["hybrid"]["rank"] is None
+        assert vector["candidates"][0]["diagnostics"]["hybrid"] is None
+        assert vector["candidates"][0]["diagnostics"]["lexical"] is None
         lexical = await search(client, space["id"], ".NET", strategy="lexical", limit=5)
         assert lexical["strategy"] == "lexical"
         assert lexical["retrieval_config"]["mode"] == "lexical-fts-v1"

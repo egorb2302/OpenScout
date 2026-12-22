@@ -53,20 +53,24 @@ def empty_signal() -> dict[str, float | int | None]:
 
 def candidate_diagnostics() -> dict[str, Any]:
     return {
-        "vector": empty_signal(),
-        "lexical": empty_signal(),
-        "hybrid": empty_signal(),
+        "vector": None,
+        "lexical": None,
+        "hybrid": None,
         "reranker": None,
         "final": empty_signal(),
     }
 
 
+def _copy_signal(value: Any) -> dict[str, Any] | None:
+    return dict(value) if isinstance(value, dict) else None
+
+
 def copy_diagnostics(value: dict[str, Any]) -> dict[str, Any]:
     return {
-        "vector": dict(value.get("vector") or empty_signal()),
-        "lexical": dict(value.get("lexical") or empty_signal()),
-        "hybrid": dict(value.get("hybrid") or empty_signal()),
-        "reranker": dict(value["reranker"]) if value.get("reranker") is not None else None,
+        "vector": _copy_signal(value.get("vector")),
+        "lexical": _copy_signal(value.get("lexical")),
+        "hybrid": _copy_signal(value.get("hybrid")),
+        "reranker": _copy_signal(value.get("reranker")),
         "final": dict(value.get("final") or empty_signal()),
     }
 
