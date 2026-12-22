@@ -202,6 +202,22 @@ async def test_migration_0007_backfill_preserves_demo_and_search(
 
 
 async def test_migration_0007_downgrade_refusals(test_url: str, main_url: str, tmp_path) -> None:
+    def assert_intact() -> None:
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+        )
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT count(*) FROM information_schema.columns "
+                "WHERE (table_name='chunks' AND column_name IN ('lexical_text','lexical_spans')) "
+                "OR (table_name='question_runs' "
+                "AND column_name IN ('retrieval_strategy','reranker'))",
+            )
+            == 4
+        )
+
     run_alembic(test_url, "downgrade", "base")
     try:
         run_alembic(test_url, "upgrade", HEAD)
@@ -215,6 +231,69 @@ async def test_migration_0007_downgrade_refusals(test_url: str, main_url: str, t
                 title="A",
                 content="Commercial experience with Python required.",
             )
+            policies = [
+                ("s06-downgrade-hybrid", "hybrid", "none"),
+                ("s06-downgrade-lexical", "lexical", "none"),
+                ("s06-downgrade-vector-rerank", "vector", "local-coverage-v1"),
+            ]
+            for key, strategy, reranker in policies:
+                question = await client.post(
+                    f"/api/v1/spaces/{space['id']}/questions",
+                    json={
+                        "question": "Where is Python required?",
+                        "strategy": strategy,
+                        "reranker": reranker,
+                    },
+                    headers={"Idempotency-Key": key},
+                )
+                assert question.status_code == 202, question.text
+            assert (
+                fetch_test_scalar(
+                    test_url,
+                    main_url,
+                    "SELECT count(*) FROM question_runs",
+                )
+                == 3
+            )
+            with pytest.raises(RuntimeError):
+                run_alembic(test_url, "downgrade", PREVIOUS)
+            assert_intact()
+            assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM question_runs") == 3
+            assert (
+                fetch_test_scalar(
+                    test_url,
+                    main_url,
+                    "SELECT count(*) FROM question_runs WHERE retrieval_strategy='hybrid' "
+                    "AND reranker='none'",
+                )
+                == 1
+            )
+            assert (
+                fetch_test_scalar(
+                    test_url,
+                    main_url,
+                    "SELECT count(*) FROM question_runs WHERE retrieval_strategy='lexical' "
+                    "AND reranker='none'",
+                )
+                == 1
+            )
+            assert (
+                fetch_test_scalar(
+                    test_url,
+                    main_url,
+                    "SELECT count(*) FROM question_runs WHERE retrieval_strategy='vector' "
+                    "AND reranker='local-coverage-v1'",
+                )
+                == 1
+            )
+            execute_test_sql_transaction(
+                test_url,
+                main_url,
+                [
+                    ("SET LOCAL scout.allow_run_history_delete = 'on'", None),
+                    ("DELETE FROM question_runs", None),
+                ],
+            )
             upload = await client.post(
                 f"/api/v1/spaces/{space['id']}/sources",
                 data={"kind": "vacancy", "title": "Queued job"},
@@ -223,41 +302,68 @@ async def test_migration_0007_downgrade_refusals(test_url: str, main_url: str, t
             )
             assert upload.status_code == 202, upload.text
             queued_source_id = upload.json()["source_id"]
-            question = await client.post(
-                f"/api/v1/spaces/{space['id']}/questions",
-                json={"question": "Where is Python required?"},
-                headers={"Idempotency-Key": "s06-downgrade-q"},
-            )
-            assert question.status_code == 202, question.text
-            run_id = question.json()["run_id"]
-            with pytest.raises(RuntimeError):
-                run_alembic(test_url, "downgrade", PREVIOUS)
-            assert (
-                fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version")
-                == HEAD
-            )
             assert (
                 fetch_test_scalar(
                     test_url,
                     main_url,
-                    "SELECT count(*) FROM information_schema.columns "
-                    "WHERE table_name='question_runs' AND column_name='retrieval_strategy'",
+                    "SELECT count(*) FROM ingestion_jobs WHERE stage IN "
+                    "('queued','parsing','chunking','embedding') "
+                    "AND index_config->>'chunker_revision' = 'paragraph-heading-v2'",
                 )
                 == 1
             )
-            for source_id in (source["id"], queued_source_id):
-                deleted = await client.delete(f"/api/v1/spaces/{space['id']}/sources/{source_id}")
-                assert deleted.status_code == 200, deleted.text
+            with pytest.raises(RuntimeError):
+                run_alembic(test_url, "downgrade", PREVIOUS)
+            assert_intact()
+            assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM question_runs") == 0
+            deleted = await client.delete(
+                f"/api/v1/spaces/{space['id']}/sources/{queued_source_id}"
+            )
+            assert deleted.status_code == 200, deleted.text
+            second_space = await create_workspace(client, "S06 downgrade generation")
+            second_source = await indexed_source(
+                client,
+                second_space["id"],
+                kind="vacancy",
+                title="Generation source",
+                content="Commercial experience with Python required.",
+            )
+            reindex = await client.post(
+                f"/api/v1/spaces/{second_space['id']}/sources/{second_source['id']}/reindex",
+                json={"dimension": 16},
+                headers={"Idempotency-Key": "s06-queued-generation"},
+            )
+            assert reindex.status_code == 202, reindex.text
+            assert (
+                fetch_test_scalar(
+                    test_url,
+                    main_url,
+                    "SELECT count(*) FROM index_generations WHERE stage IN "
+                    "('queued','chunking','embedding') "
+                    "AND chunker_revision = 'paragraph-heading-v2'",
+                )
+                == 1
+            )
+            with pytest.raises(RuntimeError):
+                run_alembic(test_url, "downgrade", PREVIOUS)
+            assert_intact()
+            assert (
+                fetch_test_scalar(
+                    test_url,
+                    main_url,
+                    "SELECT count(*) FROM ingestion_jobs WHERE stage IN "
+                    "('queued','parsing','chunking','embedding') "
+                    "AND index_config->>'chunker_revision' = 'paragraph-heading-v2'",
+                )
+                == 0
+            )
+            assert fetch_test_scalar(test_url, main_url, "SELECT count(*) FROM question_runs") == 0
+            deleted_second = await client.delete(
+                f"/api/v1/spaces/{second_space['id']}/sources/{second_source['id']}"
+            )
+            assert deleted_second.status_code == 200, deleted_second.text
+            assert str(source["id"])
         await app.state.engine.dispose()
-        execute_test_sql_transaction(
-            test_url,
-            main_url,
-            [
-                ("SET LOCAL scout.allow_run_history_delete = 'on'", None),
-                ("DELETE FROM question_runs", None),
-            ],
-        )
-        assert str(run_id)
         run_alembic(test_url, "downgrade", PREVIOUS)
         assert (
             fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version")

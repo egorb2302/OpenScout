@@ -1344,22 +1344,34 @@ def main(argv: list[str] | None = None) -> int:
             )
             assert s06_created.status_code == 202, s06_created.text
             s06_run = wait_run(client, s06_created.json()["run_id"], "ready")
-            s06_citation_exact = False
-            if s06_run.get("citations"):
-                s06_citation = s06_run["citations"][0]
+            s06_citation_exact = bool(s06_run.get("citations"))
+            s06_dotnet_citation = False
+            for s06_citation in s06_run.get("citations", []):
                 s06_citable = client.get(
                     f"/api/v1/versions/{s06_citation['version_id']}"
                     f"/passages/{s06_citation['chunk_id']}"
                 )
-                if s06_citable.status_code == 200:
-                    s06_chunk = s06_citable.json()["chunk"]
-                    if s06_chunk["quote"] is not None:
-                        s06_rel_start = s06_citation["char_start"] - s06_chunk["char_start"]
-                        s06_rel_end = s06_citation["char_end"] - s06_chunk["char_start"]
-                        s06_citation_exact = (
-                            s06_chunk["quote"][s06_rel_start:s06_rel_end] == s06_citation["quote"]
-                            and s06_citation["quote"] in container_s06_dotnet
-                        )
+                if s06_citable.status_code != 200:
+                    s06_citation_exact = False
+                    continue
+                s06_chunk = s06_citable.json()["chunk"]
+                if s06_chunk["quote"] is None:
+                    s06_citation_exact = False
+                    continue
+                s06_rel_start = s06_citation["char_start"] - s06_chunk["char_start"]
+                s06_rel_end = s06_citation["char_end"] - s06_chunk["char_start"]
+                s06_exact = (
+                    s06_chunk["quote"][s06_rel_start:s06_rel_end] == s06_citation["quote"]
+                    and s06_citation["evidence_lost"] is False
+                )
+                s06_citation_exact = s06_citation_exact and s06_exact
+                if (
+                    s06_citation["source_id"] == s06_dotnet_source
+                    and s06_citation["quote"] in container_s06_dotnet
+                    and ".NET" in s06_citation["quote"]
+                ):
+                    s06_dotnet_citation = s06_dotnet_citation or s06_exact
+            s06_citation_exact = s06_citation_exact and s06_dotnet_citation
             s06_run_config = s06_run.get("retrieval_config") or {}
             s06_run_ok = (
                 s06_run.get("status") == "ready"

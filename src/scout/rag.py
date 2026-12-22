@@ -482,12 +482,19 @@ def _term_occurrences(
     return occurrences
 
 
-def _bounded_span(text: str, term_start: int, term_end: int) -> tuple[int, int] | None:
-    length = len(text)
+def _bounded_span(
+    text: str,
+    term_start: int,
+    term_end: int,
+    *,
+    lower_bound: int = 0,
+    upper_bound: int | None = None,
+) -> tuple[int, int] | None:
+    length = len(text) if upper_bound is None else min(len(text), upper_bound)
     if term_end - term_start > MAX_CLAIM_CHARS:
         return None
-    start = max(0, term_start - REFERENCE_WINDOW_BEFORE)
-    if start > 0:
+    start = max(lower_bound, term_start - REFERENCE_WINDOW_BEFORE)
+    if start > lower_bound:
         probe = text.find(" ", start, term_start)
         if probe == -1:
             probe = text.find("\n", start, term_start)
@@ -554,7 +561,13 @@ def _reference_candidates(
             continue
         windows: list[tuple[int, int]] = []
         for term_start, term_end in _term_occurrences(lexical_spans, start, end, term_set):
-            bounded = _bounded_span(text, term_start, term_end)
+            bounded = _bounded_span(
+                text,
+                term_start,
+                term_end,
+                lower_bound=start,
+                upper_bound=end,
+            )
             if bounded is None or bounded in windows:
                 continue
             if bounded[0] < start or bounded[1] > end:

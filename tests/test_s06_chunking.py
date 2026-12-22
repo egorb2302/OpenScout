@@ -21,22 +21,30 @@ def _validate(
     )
 
 
-def _assert_protected_whole(chunks, token: str) -> None:
-    assert any(token in chunk.normalized_text for chunk in chunks)
-    for chunk in chunks:
-        stripped = chunk.normalized_text.replace(token, "")
-        assert token not in chunk.normalized_text or token in chunk.normalized_text
-        assert not (chunk.normalized_text.endswith("C") and token in {"C#", "C++"})
-        assert stripped is not None
+def _assert_protected_intervals_whole(text: str, chunks) -> None:
+    spans, _ = analyze_text(text)
+    protected = [
+        span
+        for span in spans
+        if span.kind in {"tech", "generic"}
+        and len(text[span.start : span.end].encode("utf-8")) <= 200
+    ]
+    assert protected
+    for span in protected:
+        assert any(
+            chunk.char_start <= span.start and span.end <= chunk.char_end for chunk in chunks
+        )
+        for chunk in chunks:
+            assert not (span.start < chunk.char_start < span.end)
+            assert not (span.start < chunk.char_end < span.end)
 
 
 def test_chunk_v2_keeps_protected_token_at_overlap_boundary() -> None:
     text = " ".join(["x"] * 389 + ["C#"] + ["y"] * 200)
     chunks = chunk_text(text, None, parser_rev="txt-v1", max_tokens=450, overlap_tokens=60)
     _validate(text, chunks, max_tokens=450, overlap=60)
+    _assert_protected_intervals_whole(text, chunks)
     assert any("C#" in chunk.normalized_text for chunk in chunks)
-    for chunk in chunks:
-        assert not (chunk.normalized_text.endswith("C"))
     assert len(chunks) >= 2
 
 
@@ -44,6 +52,7 @@ def test_chunk_v2_850_token_default_overlap_keeps_csharp() -> None:
     text = " ".join(["x"] * 449 + ["C#"] + ["y"] * 400)
     chunks = chunk_text(text, None, parser_rev="txt-v1", max_tokens=450, overlap_tokens=60)
     _validate(text, chunks, max_tokens=450, overlap=60)
+    _assert_protected_intervals_whole(text, chunks)
     assert any("C#" in chunk.normalized_text for chunk in chunks)
     assert all(not chunk.normalized_text.endswith("C") for chunk in chunks)
 
@@ -102,6 +111,7 @@ def test_chunk_v2_page_boundary_protected_token_zero_and_default_overlap() -> No
             page_map=page_map,
             parser_rev="pdf-v1",
         )
+        _assert_protected_intervals_whole(text, chunks)
         assert any("C#" in chunk.normalized_text for chunk in chunks)
         assert all(not chunk.normalized_text.endswith("C") for chunk in chunks)
 
@@ -131,6 +141,7 @@ def test_chunk_v2_protected_names_never_split_across_overlaps() -> None:
                 overlap_tokens=overlap,
             )
             _validate(text, chunks, max_tokens=450, overlap=overlap)
+            _assert_protected_intervals_whole(text, chunks)
             assert any(token in chunk.normalized_text for chunk in chunks), (token, overlap)
             for chunk in chunks:
                 if token in {"C++", "C#", "F#"}:

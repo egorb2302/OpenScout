@@ -28,7 +28,7 @@
     "plan": {
       "Actual Loops": 1,
       "Actual Rows": 1,
-      "Actual Total Time": 0.113,
+      "Actual Total Time": 0.115,
       "Local Dirtied Blocks": 0,
       "Local Hit Blocks": 0,
       "Local Read Blocks": 0,
@@ -39,7 +39,7 @@
         {
           "Actual Loops": 1,
           "Actual Rows": 1,
-          "Actual Total Time": 0.111,
+          "Actual Total Time": 0.113,
           "Local Dirtied Blocks": 0,
           "Local Hit Blocks": 0,
           "Local Read Blocks": 0,
@@ -50,7 +50,7 @@
             {
               "Actual Loops": 1,
               "Actual Rows": 1,
-              "Actual Total Time": 0.109,
+              "Actual Total Time": 0.111,
               "Local Dirtied Blocks": 0,
               "Local Hit Blocks": 0,
               "Local Read Blocks": 0,
@@ -61,7 +61,7 @@
                 {
                   "Actual Loops": 1,
                   "Actual Rows": 1,
-                  "Actual Total Time": 0.085,
+                  "Actual Total Time": 0.088,
                   "Index Name": "ix_chunks_workspace_slice",
                   "Local Dirtied Blocks": 0,
                   "Local Hit Blocks": 0,
@@ -71,7 +71,7 @@
                   "Plan Width": 20,
                   "Relation Name": "chunks",
                   "Shared Dirtied Blocks": 0,
-                  "Shared Hit Blocks": 19,
+                  "Shared Hit Blocks": 25,
                   "Shared Read Blocks": 0,
                   "Shared Written Blocks": 0,
                   "Temp Read Blocks": 0,
@@ -79,7 +79,7 @@
                 }
               ],
               "Shared Dirtied Blocks": 0,
-              "Shared Hit Blocks": 25,
+              "Shared Hit Blocks": 31,
               "Shared Read Blocks": 0,
               "Shared Written Blocks": 0,
               "Temp Read Blocks": 0,
@@ -87,7 +87,7 @@
             }
           ],
           "Shared Dirtied Blocks": 0,
-          "Shared Hit Blocks": 25,
+          "Shared Hit Blocks": 31,
           "Shared Read Blocks": 0,
           "Shared Written Blocks": 0,
           "Temp Read Blocks": 0,
@@ -95,7 +95,7 @@
         }
       ],
       "Shared Dirtied Blocks": 0,
-      "Shared Hit Blocks": 25,
+      "Shared Hit Blocks": 31,
       "Shared Read Blocks": 0,
       "Shared Written Blocks": 0,
       "Temp Read Blocks": 0,
@@ -115,154 +115,154 @@
   },
   "worker_runs": [
     {
-      "elapsed_ms": 1433.857,
+      "elapsed_ms": 1630.547,
       "exit": 0,
-      "stderr_tail": "-b735-9dd8e0559e1b\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 338.428, \"event\": \"worker_job\", \"job_id\": \"13454f44-d4c9-43fb-b735-9dd8e0559e1b\", \"stage\": \"ready\"}"
+      "stderr_tail": "-9be5-560022689ae2\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 400.378, \"event\": \"worker_job\", \"job_id\": \"e63a9924-3364-4230-9be5-560022689ae2\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1414.271,
+      "elapsed_ms": 1585.446,
       "exit": 0,
-      "stderr_tail": "8-809f-f7210aa37346\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 357.95, \"event\": \"worker_job\", \"job_id\": \"cb6ed718-ade1-4828-809f-f7210aa37346\", \"stage\": \"ready\"}"
+      "stderr_tail": "-bba3-2cb56b0deb29\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 392.966, \"event\": \"worker_job\", \"job_id\": \"9d1d0edf-db58-4647-bba3-2cb56b0deb29\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1428.235,
+      "elapsed_ms": 1663.139,
       "exit": 0,
-      "stderr_tail": "-a0be-bca499cd4a50\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 354.533, \"event\": \"worker_job\", \"job_id\": \"bf0010d7-688a-4d5d-a0be-bca499cd4a50\", \"stage\": \"ready\"}"
+      "stderr_tail": "-bdfa-e69dd6f21078\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 397.196, \"event\": \"worker_job\", \"job_id\": \"ef863436-b580-419f-bdfa-e69dd6f21078\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1390.643,
+      "elapsed_ms": 1627.058,
       "exit": 0,
-      "stderr_tail": "-ad40-f23dbd15c981\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 346.575, \"event\": \"worker_job\", \"job_id\": \"f5238d76-5089-404e-ad40-f23dbd15c981\", \"stage\": \"ready\"}"
+      "stderr_tail": "-8afb-5e2d2a3c14b1\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 405.175, \"event\": \"worker_job\", \"job_id\": \"aad1925d-ddd2-4d54-8afb-5e2d2a3c14b1\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1400.108,
+      "elapsed_ms": 1593.228,
       "exit": 0,
-      "stderr_tail": "-8d5a-2bef544f7aa9\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 343.278, \"event\": \"worker_job\", \"job_id\": \"fb4231e8-5f74-4191-8d5a-2bef544f7aa9\", \"stage\": \"ready\"}"
+      "stderr_tail": "-b855-eab9e7cab03d\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 383.925, \"event\": \"worker_job\", \"job_id\": \"0de59f65-8d9b-4342-b855-eab9e7cab03d\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1400.591,
+      "elapsed_ms": 1605.456,
       "exit": 0,
-      "stderr_tail": "-9a38-8cb4d7350cfe\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 345.704, \"event\": \"worker_job\", \"job_id\": \"8c802c82-8bcb-4be3-9a38-8cb4d7350cfe\", \"stage\": \"ready\"}"
+      "stderr_tail": "-88b5-244e8da408b3\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 389.695, \"event\": \"worker_job\", \"job_id\": \"caed81be-e62c-4fbf-88b5-244e8da408b3\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1428.229,
+      "elapsed_ms": 1580.471,
       "exit": 0,
-      "stderr_tail": "-94de-7c94f63b0aff\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 365.002, \"event\": \"worker_job\", \"job_id\": \"06da6f73-9d16-446c-94de-7c94f63b0aff\", \"stage\": \"ready\"}"
+      "stderr_tail": "-aa7f-1ff437deba96\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 389.917, \"event\": \"worker_job\", \"job_id\": \"154a6c62-7c2c-49c3-aa7f-1ff437deba96\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1433.623,
+      "elapsed_ms": 1678.312,
       "exit": 0,
-      "stderr_tail": "-8870-ed009d1be580\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 345.779, \"event\": \"worker_job\", \"job_id\": \"da29b28c-8219-40ce-8870-ed009d1be580\", \"stage\": \"ready\"}"
+      "stderr_tail": "1-ad21-96b8f268f700\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 391.72, \"event\": \"worker_job\", \"job_id\": \"54851661-a1d4-4ba1-ad21-96b8f268f700\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1399.288,
+      "elapsed_ms": 1773.658,
       "exit": 0,
-      "stderr_tail": "-bb3d-b8ae5a534e39\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 362.895, \"event\": \"worker_job\", \"job_id\": \"06e45c33-e052-48c0-bb3d-b8ae5a534e39\", \"stage\": \"ready\"}"
+      "stderr_tail": "-8b29-d223c011ffc3\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 442.654, \"event\": \"worker_job\", \"job_id\": \"e605635f-9b8d-48c6-8b29-d223c011ffc3\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1408.276,
+      "elapsed_ms": 1843.737,
       "exit": 0,
-      "stderr_tail": "-a0c2-dab4a3c9cae1\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 345.673, \"event\": \"worker_job\", \"job_id\": \"4d5dac46-52cd-4b6d-a0c2-dab4a3c9cae1\", \"stage\": \"ready\"}"
+      "stderr_tail": "-b0dc-f288f07f3fdb\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 460.972, \"event\": \"worker_job\", \"job_id\": \"a24a4fe2-9868-4222-b0dc-f288f07f3fdb\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1388.761,
+      "elapsed_ms": 1705.528,
       "exit": 0,
-      "stderr_tail": "-aa22-78fc275008a3\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 338.248, \"event\": \"worker_job\", \"job_id\": \"6e2dc7ef-00ef-4db9-aa22-78fc275008a3\", \"stage\": \"ready\"}"
+      "stderr_tail": "-836f-f0d1984e44e7\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 454.487, \"event\": \"worker_job\", \"job_id\": \"ee193145-1414-4cab-836f-f0d1984e44e7\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1395.807,
+      "elapsed_ms": 1801.258,
       "exit": 0,
-      "stderr_tail": "-b177-0dbc1eaff87d\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 347.868, \"event\": \"worker_job\", \"job_id\": \"787f38da-7e08-4f3a-b177-0dbc1eaff87d\", \"stage\": \"ready\"}"
+      "stderr_tail": "-9773-b650f739a000\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 487.964, \"event\": \"worker_job\", \"job_id\": \"6899ea04-bfe7-4f29-9773-b650f739a000\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1394.086,
+      "elapsed_ms": 1598.905,
       "exit": 0,
-      "stderr_tail": "-8e1e-4d26e0bc14a1\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 344.562, \"event\": \"worker_job\", \"job_id\": \"462cfd90-f8d4-4bf4-8e1e-4d26e0bc14a1\", \"stage\": \"ready\"}"
+      "stderr_tail": "-942c-7c8726a90fca\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 397.032, \"event\": \"worker_job\", \"job_id\": \"e1c88b66-ef73-47ae-942c-7c8726a90fca\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1631.269,
+      "elapsed_ms": 1694.278,
       "exit": 0,
-      "stderr_tail": "-9488-eef315588927\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 383.087, \"event\": \"worker_job\", \"job_id\": \"7aaace26-d8bd-483c-9488-eef315588927\", \"stage\": \"ready\"}"
+      "stderr_tail": "-932a-8042ad044d89\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 398.652, \"event\": \"worker_job\", \"job_id\": \"92bf3c75-53db-4d73-932a-8042ad044d89\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1531.773,
+      "elapsed_ms": 1599.084,
       "exit": 0,
-      "stderr_tail": "-a8d0-88a5b797b605\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 367.303, \"event\": \"worker_job\", \"job_id\": \"3f214076-84ef-4be0-a8d0-88a5b797b605\", \"stage\": \"ready\"}"
+      "stderr_tail": "7-8048-6fc612349708\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 404.58, \"event\": \"worker_job\", \"job_id\": \"f439dde2-aeef-4617-8048-6fc612349708\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1407.091,
+      "elapsed_ms": 1609.329,
       "exit": 0,
-      "stderr_tail": "-bd3c-1fce74bbab6c\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 347.769, \"event\": \"worker_job\", \"job_id\": \"92c5b91b-2b3e-4400-bd3c-1fce74bbab6c\", \"stage\": \"ready\"}"
+      "stderr_tail": "-881d-7b4cdf8d32b8\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 377.807, \"event\": \"worker_job\", \"job_id\": \"dc244035-845f-4c10-881d-7b4cdf8d32b8\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1423.144,
+      "elapsed_ms": 1671.172,
       "exit": 0,
-      "stderr_tail": "-8b38-914afba4115e\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 363.149, \"event\": \"worker_job\", \"job_id\": \"a1969797-f268-4c15-8b38-914afba4115e\", \"stage\": \"ready\"}"
+      "stderr_tail": "-89ac-2b459e4479f4\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 435.207, \"event\": \"worker_job\", \"job_id\": \"f26b71da-d685-429a-89ac-2b459e4479f4\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1420.65,
+      "elapsed_ms": 1599.618,
       "exit": 0,
-      "stderr_tail": "-bb79-5989ca3d32ba\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 351.934, \"event\": \"worker_job\", \"job_id\": \"ab60d2c6-cfb7-4b58-bb79-5989ca3d32ba\", \"stage\": \"ready\"}"
+      "stderr_tail": "f-93cc-32795566055a\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 391.57, \"event\": \"worker_job\", \"job_id\": \"2c21f735-52d0-43ff-93cc-32795566055a\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1511.773,
+      "elapsed_ms": 1567.535,
       "exit": 0,
-      "stderr_tail": "-8a67-07c6cc221444\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 369.103, \"event\": \"worker_job\", \"job_id\": \"7b8607dd-8f26-429b-8a67-07c6cc221444\", \"stage\": \"ready\"}"
+      "stderr_tail": "-9ce9-22490abb5154\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 396.459, \"event\": \"worker_job\", \"job_id\": \"f1c3b51b-9260-43b5-9ce9-22490abb5154\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1492.122,
+      "elapsed_ms": 1645.23,
       "exit": 0,
-      "stderr_tail": "-b575-07708e5f31bb\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 367.335, \"event\": \"worker_job\", \"job_id\": \"66c9dfcf-2cbd-48a0-b575-07708e5f31bb\", \"stage\": \"ready\"}"
+      "stderr_tail": "-9920-5d3eb95cb736\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 390.951, \"event\": \"worker_job\", \"job_id\": \"c40930de-5610-4b54-9920-5d3eb95cb736\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1455.297,
+      "elapsed_ms": 1611.413,
       "exit": 0,
-      "stderr_tail": "d-95fb-a5cdc8e46b51\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 380.29, \"event\": \"worker_job\", \"job_id\": \"d2392258-3f27-409d-95fb-a5cdc8e46b51\", \"stage\": \"ready\"}"
+      "stderr_tail": "-ad93-925e9821c45b\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 388.655, \"event\": \"worker_job\", \"job_id\": \"6005c964-d6d0-4f42-ad93-925e9821c45b\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1434.522,
+      "elapsed_ms": 1637.381,
       "exit": 0,
-      "stderr_tail": "-8d67-c2ef6bff9473\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 346.504, \"event\": \"worker_job\", \"job_id\": \"db7e079d-37fd-4a8c-8d67-c2ef6bff9473\", \"stage\": \"ready\"}"
+      "stderr_tail": "-9350-051c8466a4a1\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 408.057, \"event\": \"worker_job\", \"job_id\": \"53ec91e2-75ea-4eec-9350-051c8466a4a1\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1402.557,
+      "elapsed_ms": 1567.093,
       "exit": 0,
-      "stderr_tail": "-9542-6f641c8b9267\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 355.507, \"event\": \"worker_job\", \"job_id\": \"b78d0e78-6692-4005-9542-6f641c8b9267\", \"stage\": \"ready\"}"
+      "stderr_tail": "-bbd2-2c977de3ae2b\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 392.391, \"event\": \"worker_job\", \"job_id\": \"30ab8fe8-70d5-4e25-bbd2-2c977de3ae2b\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1420.662,
+      "elapsed_ms": 1820.269,
       "exit": 0,
-      "stderr_tail": "-8c68-05f7f0fce72b\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 368.881, \"event\": \"worker_job\", \"job_id\": \"f64fda6e-6bf2-4aea-8c68-05f7f0fce72b\", \"stage\": \"ready\"}"
+      "stderr_tail": "-b20f-46967f83244e\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 439.976, \"event\": \"worker_job\", \"job_id\": \"d11f8d60-a3b7-4b48-b20f-46967f83244e\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1403.492,
+      "elapsed_ms": 1687.933,
       "exit": 0,
-      "stderr_tail": "-9293-befaf05c9ca1\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 347.472, \"event\": \"worker_job\", \"job_id\": \"6e82e76b-064c-4efc-9293-befaf05c9ca1\", \"stage\": \"ready\"}"
+      "stderr_tail": "-9068-81ebf048c997\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 402.815, \"event\": \"worker_job\", \"job_id\": \"dd32cf57-fe72-41c0-9068-81ebf048c997\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1394.867,
+      "elapsed_ms": 1711.39,
       "exit": 0,
-      "stderr_tail": "-94fd-9c2cfe2907ed\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 345.749, \"event\": \"worker_job\", \"job_id\": \"1fd559f7-b18e-4dff-94fd-9c2cfe2907ed\", \"stage\": \"ready\"}"
+      "stderr_tail": "7-ae5c-6a6724e57ed1\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 448.87, \"event\": \"worker_job\", \"job_id\": \"6606ee5a-c095-4d47-ae5c-6a6724e57ed1\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1394.347,
+      "elapsed_ms": 1652.589,
       "exit": 0,
-      "stderr_tail": "-91d3-214bf3501419\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 350.941, \"event\": \"worker_job\", \"job_id\": \"d8f88123-ad45-4dd6-91d3-214bf3501419\", \"stage\": \"ready\"}"
+      "stderr_tail": "-bf9e-4eff7d8f7653\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 404.745, \"event\": \"worker_job\", \"job_id\": \"dae2bef3-2933-452c-bf9e-4eff7d8f7653\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1457.98,
+      "elapsed_ms": 1699.107,
       "exit": 0,
-      "stderr_tail": "-9f50-40579c1dbde6\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 391.847, \"event\": \"worker_job\", \"job_id\": \"0412b3cd-e3d9-4b0b-9f50-40579c1dbde6\", \"stage\": \"ready\"}"
+      "stderr_tail": "-bd7a-8a74f5c60686\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 410.202, \"event\": \"worker_job\", \"job_id\": \"2dc8b244-6d04-47de-bd7a-8a74f5c60686\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1420.424,
+      "elapsed_ms": 1608.554,
       "exit": 0,
-      "stderr_tail": "-a7ff-0afeade7c59b\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 354.426, \"event\": \"worker_job\", \"job_id\": \"513b1cc8-1c4d-40c6-a7ff-0afeade7c59b\", \"stage\": \"ready\"}"
+      "stderr_tail": "-9580-42040e7f67b5\", \"model_id\": \"local-hash-v1\", \"owner_kind\": \"job\"}\n{\"attempt\": 1, \"duration_ms\": 409.194, \"event\": \"worker_job\", \"job_id\": \"6fb7d463-02cf-4b43-9580-42040e7f67b5\", \"stage\": \"ready\"}"
     },
     {
-      "elapsed_ms": 1231.859,
+      "elapsed_ms": 1448.281,
       "exit": 0,
-      "stderr_tail": "6f6d4539cee\",\"workspace_id\":\"6fd8719c-56e8-4683-be96-a4ddd759a69a\",\"status\":\"ready\",\"outcome\":\"answered\",\"error_code\":null,\"model_call_count\":1,\"claim_count\":3,\"citation_count\":3,\"duration_ms\":224.56}"
+      "stderr_tail": "720b5b29bf\",\"workspace_id\":\"a5fe4705-6dba-4e42-859f-c955a5c6454e\",\"status\":\"ready\",\"outcome\":\"answered\",\"error_code\":null,\"model_call_count\":1,\"claim_count\":3,\"citation_count\":3,\"duration_ms\":235.613}"
     }
   ]
 }

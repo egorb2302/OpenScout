@@ -63,49 +63,65 @@ def validate_fts_contract(bind: sa.Connection) -> None:
 
 
 def _backfill_lexical(bind: sa.Connection) -> None:
-    rows = list(
+    versions = list(
         bind.execute(
             sa.text(
-                "SELECT c.id, c.heading, c.char_start, c.char_end, c.source_version_id, "
-                "ct.normalized_text "
+                "SELECT DISTINCT c.source_version_id AS version_id, "
+                "sv.workspace_id AS workspace_id, sv.content_hash AS content_hash "
                 "FROM chunks c "
                 "JOIN source_versions sv ON sv.id = c.source_version_id "
                 "JOIN contents ct ON ct.workspace_id = sv.workspace_id "
                 "AND ct.content_hash = sv.content_hash "
-                "ORDER BY c.id"
+                "ORDER BY c.source_version_id"
             )
         ).mappings()
     )
-    cache: dict[object, list] = {}
-    for row in rows:
-        version_id = row["source_version_id"]
-        source_spans = cache.get(version_id)
-        if source_spans is None:
-            source_spans, _ = analyze_text(str(row["normalized_text"]))
-            cache[version_id] = source_spans
-        heading_text = searchable_heading(row["heading"])
-        heading_spans, _ = analyze_text(heading_text) if heading_text else ([], 0)
-        char_start = int(row["char_start"])
-        char_end = int(row["char_end"])
-        body_spans = [
-            span for span in source_spans if span.start >= char_start and span.end <= char_end
-        ]
-        tokens = tokens_for_spans(heading_spans) + tokens_for_spans(body_spans)
-        payload = {
-            "heading": [span.as_dict() for span in heading_spans],
-            "body": [span.as_dict() for span in body_spans],
-        }
-        bind.execute(
+    for version in versions:
+        normalized_text = bind.execute(
             sa.text(
-                "UPDATE chunks SET lexical_text = :lexical_text, "
-                "lexical_spans = CAST(:lexical_spans AS jsonb) WHERE id = :id"
+                "SELECT normalized_text FROM contents "
+                "WHERE workspace_id = :workspace_id AND content_hash = :content_hash"
             ),
             {
-                "id": row["id"],
-                "lexical_text": " ".join(tokens),
-                "lexical_spans": json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+                "workspace_id": version["workspace_id"],
+                "content_hash": version["content_hash"],
             },
+        ).scalar_one()
+        source_spans, _ = analyze_text(str(normalized_text))
+        chunk_rows = list(
+            bind.execute(
+                sa.text(
+                    "SELECT id, heading, char_start, char_end FROM chunks "
+                    "WHERE source_version_id = :version_id ORDER BY id"
+                ),
+                {"version_id": version["version_id"]},
+            ).mappings()
         )
+        for row in chunk_rows:
+            heading_text = searchable_heading(row["heading"])
+            heading_spans, _ = analyze_text(heading_text) if heading_text else ([], 0)
+            char_start = int(row["char_start"])
+            char_end = int(row["char_end"])
+            body_spans = [
+                span for span in source_spans if span.start >= char_start and span.end <= char_end
+            ]
+            tokens = tokens_for_spans(heading_spans) + tokens_for_spans(body_spans)
+            payload = {
+                "heading": [span.as_dict() for span in heading_spans],
+                "body": [span.as_dict() for span in body_spans],
+            }
+            bind.execute(
+                sa.text(
+                    "UPDATE chunks SET lexical_text = :lexical_text, "
+                    "lexical_spans = CAST(:lexical_spans AS jsonb) WHERE id = :id"
+                ),
+                {
+                    "id": row["id"],
+                    "lexical_text": " ".join(tokens),
+                    "lexical_spans": json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+                },
+            )
+        del source_spans
 
 
 def upgrade() -> None:

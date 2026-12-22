@@ -363,4 +363,25 @@ async def test_reference_protected_quotes_and_readable_missing_terms(
         assert ".net" in missing_text
         assert "tdotnet" not in missing_text
         assert "wrequired" not in missing_text
+        long_sentence = "Intro. Python required " + ("filler " * 220) + "."
+        await indexed_source(
+            client, space["id"], kind="note", title="Long sentence", content=long_sentence
+        )
+        long_run_resp = await ask_question(
+            client,
+            space["id"],
+            "Where is Python required?",
+            "s06-ref-long-sentence",
+            strategy="lexical",
+        )
+        assert long_run_resp.status_code == 202, long_run_resp.text
+        assert await run_run_steps(app) == ["ready"]
+        long_run = (await client.get(f"/api/v1/runs/{long_run_resp.json()['run_id']}")).json()
+        assert long_run["outcome"] == "answered", long_run
+        assert long_run["claims"]
+        assert "Python required" in long_run["claims"][0]["text"]
+        citation = long_run["citations"][0]
+        assert citation["quote"] in long_sentence
+        assert "Python required" in citation["quote"]
+        assert len(citation["quote"]) <= 1000
     await app.state.engine.dispose()
