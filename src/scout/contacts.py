@@ -12,7 +12,8 @@ CONTACT_URL_RE = re.compile(
     r"x\.com|twitter\.com|teams\.microsoft\.com|teams\.live\.com|"
     r"join\.slack\.com|slack\.com|calendly\.com|cal\.com|doodle\.com|"
     r"zoom\.us|zoom\.com|meet\.google\.com|"
-    r"linkedin\.com/(?:in|pub)|discord\.gg|discord\.com/invite)"
+    r"linkedin\.com(?::\d{1,5})?/(?:in|pub)|discord\.gg|"
+    r"discord\.com(?::\d{1,5})?/invite)"
     r"(?::\d{1,5})?/[^\s<>()\[\]\"']+|"
     r"(?:skype|msteams):[^\s<>()\[\]\"']+"
 )

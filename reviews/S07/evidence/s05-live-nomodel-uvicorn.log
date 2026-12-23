@@ -1,9 +1,9 @@
-INFO:     Started server process [10772]
+INFO:     Started server process [8500]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
-INFO:     Uvicorn running on http://127.0.0.1:56402 (Press CTRL+C to quit)
-{"duration_ms": 19.156, "event": "http_request", "method": "GET", "mode": "live", "request_id": "16a57b95dd25516fc7fcdc4ed7992cdc", "route_template": "/api/v1/health/live", "status": 200}
-{"duration_ms": 38.964, "event": "http_request", "method": "GET", "mode": "live", "request_id": "f219d4aeee4b57a227fed626977add74", "route_template": "/api/v1/health/ready", "status": 200}
-{"duration_ms": 89.81, "event": "http_request", "method": "POST", "mode": "live", "request_id": "4ecd707aa7302c08b358804b5068090e", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 202}
-{"duration_ms": 18.8, "event": "http_request", "method": "GET", "mode": "live", "request_id": "bb09f9fb185c430b41d09307231aefc2", "route_template": "/api/v1/runs/{run_id}", "status": 200}
-{"duration_ms": 8.427, "event": "http_request", "method": "POST", "mode": "live", "request_id": "d1b40658960d18cb776f8d491c02e08d", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 503}
+INFO:     Uvicorn running on http://127.0.0.1:60609 (Press CTRL+C to quit)
+{"duration_ms": 17.785, "event": "http_request", "method": "GET", "mode": "live", "request_id": "d68e460ac83b7a45c0c4739f2a7917f2", "route_template": "/api/v1/health/live", "status": 200}
+{"duration_ms": 37.499, "event": "http_request", "method": "GET", "mode": "live", "request_id": "af207504a69b16809916d3c8bf17dbd1", "route_template": "/api/v1/health/ready", "status": 200}
+{"duration_ms": 89.911, "event": "http_request", "method": "POST", "mode": "live", "request_id": "503050ac9291c6d82dc99dde3588a8b3", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 202}
+{"duration_ms": 18.274, "event": "http_request", "method": "GET", "mode": "live", "request_id": "fb331942b92e294cd008ea0bad3d171a", "route_template": "/api/v1/runs/{run_id}", "status": 200}
+{"duration_ms": 8.195, "event": "http_request", "method": "POST", "mode": "live", "request_id": "6eea2ff12991c9d3ea19e4b1804703fe", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 503}

@@ -343,7 +343,9 @@ async def test_export_redacts_unicode_hyphen_phone_and_includes_direct_quote(
                 "?users=zzteamsuser https://join.slack.com/t/private/shared_invite/zt-zzslack "
                 "https://calendly.com/zzcal "
                 "https://us02web.zoom.us:443/j/12345?pwd=zzpwd "
-                "https://meet.google.com:443/zz-mmmm-nnn for Python work.\n"
+                "https://meet.google.com:443/zz-mmmm-nnn "
+                "https://discord.com:443/invite/zzdiscord "
+                "https://www.linkedin.com:443/in/zzlinkport for Python work.\n"
             ),
             metadata={"language": "en"},
         )
@@ -373,6 +375,10 @@ async def test_export_redacts_unicode_hyphen_phone_and_includes_direct_quote(
         assert "zoom.us" not in unescaped
         assert "zz-mmmm-nnn" not in text
         assert "meet.google.com" not in unescaped
+        assert "zzdiscord" not in text
+        assert "zzlinkport" not in text
+        assert "discord.com" not in unescaped
+        assert "linkedin.com" not in unescaped
         assert "Python engineering experience" in unescaped
         assert "contact omitted" in unescaped
     await app.state.engine.dispose()
