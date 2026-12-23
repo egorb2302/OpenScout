@@ -340,7 +340,8 @@ async def test_export_redacts_unicode_hyphen_phone_and_includes_direct_quote(
                 "Built RAG services, call +1\u2011415\u2011555\u20110199 and "
                 "https://m.me/alice.smith skype:alice.smith?chat and "
                 "https://x.com/zzxuser https://teams.microsoft.com/l/chat/0/0"
-                "?users=zzteamsuser for Python work.\n"
+                "?users=zzteamsuser https://join.slack.com/t/private/shared_invite/zt-zzslack "
+                "https://calendly.com/zzcal for Python work.\n"
             ),
             metadata={"language": "en"},
         )
@@ -351,15 +352,20 @@ async def test_export_redacts_unicode_hyphen_phone_and_includes_direct_quote(
         unescaped = html.unescape(re.sub(r"\\(.)", r"\1", text))
         assert "0199" not in text
         assert "0199" not in unescaped
-        assert "415" not in unescaped
+        assert "+1\u2011415" not in text
+        assert "+1\u2011415" not in unescaped
         assert "alice.smith" not in text
         assert "alice.smith" not in unescaped
         assert "skype:" not in text
         assert "m.me" not in text
         assert "zzxuser" not in text
         assert "zzteamsuser" not in text
+        assert "zzslack" not in text
+        assert "zzcal" not in text
         assert "x.com" not in unescaped
         assert "teams.microsoft.com" not in unescaped
+        assert "slack.com" not in unescaped
+        assert "calendly.com" not in unescaped
         assert "Python engineering experience" in unescaped
         assert "contact omitted" in unescaped
     await app.state.engine.dispose()

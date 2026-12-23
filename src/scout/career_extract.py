@@ -110,6 +110,7 @@ BULLET_PREFIX_RE = re.compile(r"^(?:[-*•]\s+|\d+[.)]\s+)")
 MARKDOWN_HEADING_RE = re.compile(r"^#{1,6}\s+")
 OR_RE = re.compile(r"(?<![\w])(or|или)(?![\w])", re.IGNORECASE | re.UNICODE)
 AND_RE = re.compile(r"(?<![\w])(and|и)(?![\w])", re.IGNORECASE | re.UNICODE)
+EITHER_RE = re.compile(r"(?<![\w])either(?![\w])", re.IGNORECASE | re.UNICODE)
 EN_WORK_RE = re.compile(
     r"\bwork mode\s*:\s*(remote|hybrid|onsite|on-site|office|unspecified|not specified)\b",
     re.IGNORECASE,
@@ -654,6 +655,7 @@ class _Node:
 def _tokenize_expression(line: str, atoms: list[_Atom]) -> list[_Token]:
     tokens: list[_Token] = []
     occupied = [(atom.start, atom.end) for atom in atoms]
+    implicit_groups = 0
     atom_index = 0
     pos = 0
     while pos < len(line):
@@ -694,7 +696,15 @@ def _tokenize_expression(line: str, atoms: list[_Atom]) -> list[_Token]:
             tokens.append(_Token(kind="OP", start=pos, end=match_and.end(), op="AND"))
             pos = match_and.end()
             continue
+        match_either = EITHER_RE.match(line, pos)
+        if match_either is not None:
+            tokens.append(_Token(kind="LPAREN", start=pos, end=match_either.end()))
+            implicit_groups += 1
+            pos = match_either.end()
+            continue
         pos += 1
+    for _ in range(implicit_groups):
+        tokens.append(_Token(kind="RPAREN", start=len(line), end=len(line)))
     return tokens
 
 

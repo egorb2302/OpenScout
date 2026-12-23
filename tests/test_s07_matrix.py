@@ -274,6 +274,32 @@ async def test_local_priority_overrides_are_unresolved_not_required(
     await app.state.engine.dispose()
 
 
+async def test_either_alternative_group_keeps_python_direct_count(test_url: str, tmp_path) -> None:
+    app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S07 either group")
+        await _vacancy(
+            client,
+            space["id"],
+            "Either vacancy",
+            (
+                "Either Co is hiring a Backend Engineer for services.\n\n"
+                "Requirements (required):\n"
+                "- Python and either Java or Kotlin.\n"
+            ),
+        )
+        report = await create_report(client, space["id"], "either-group-1")
+        python = _skill(report, "python")
+        assert python["required_count"] == 1
+        assert python["unresolved_count"] == 0
+        for skill_id in ("java", "kotlin"):
+            skill = _skill(report, skill_id)
+            assert skill["required_count"] == 0
+            assert skill["alternative_count"] == 1
+            assert skill["unresolved_count"] == 0
+    await app.state.engine.dispose()
+
+
 async def test_levels_and_priority_strictness(test_url: str, tmp_path) -> None:
     app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
     async with asgi_client(app) as client:
