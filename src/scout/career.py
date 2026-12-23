@@ -349,6 +349,8 @@ AGENT_NOUN_WORDS = PERSON_AGENT_WORDS | {
     "employees",
     "designer",
     "designers",
+    "member",
+    "members",
 }
 NON_AGENT_BY_WORDS = {
     "hand",
@@ -414,14 +416,18 @@ def _has_foreign_agent_suffix(suffix: str) -> bool:
         if not words:
             continue
         first = words[0].lower()
+        last = words[-1].lower()
         if first in {"me", "us", "myself", "ourselves"}:
             continue
+        if last in AGENT_NOUN_WORDS:
+            return True
         if first in METHOD_GERUNDS:
             continue
-        lowers = {word.lower() for word in words}
-        if lowers & AGENT_NOUN_WORDS:
-            return True
-        if words[0][:1].isupper():
+        if words[-1][:1].isupper() and not (
+            any(
+                word.lower() in NON_AGENT_BY_WORDS or word.lower() in METHOD_WORDS for word in words
+            )
+        ):
             return True
         if any(
             word.lower() in NON_AGENT_BY_WORDS
