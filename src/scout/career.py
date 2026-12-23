@@ -211,6 +211,18 @@ SUBJECT_CHANGE_RE = re.compile(
     r"demands?)(?![\w])",
     re.IGNORECASE,
 )
+OTHER_SUBJECT_RE = re.compile(
+    r"^\s*(?:(?:my|our|the|a|an)\s+)?(?:colleague|colleagues|teammate|teammates|"
+    r"coworker|coworkers|manager|supervisor|boss|friend|partner|client|vendor|team|"
+    r"someone|somebody|he|she|they|other\s+(?:engineer|developer|person))\b",
+    re.IGNORECASE,
+)
+OTHER_AGENT_SUFFIX_RE = re.compile(
+    r"^\s+by\s+(?:(?:my|our|the|a|an)\s+)?(?:colleague|teammate|coworker|manager|"
+    r"supervisor|boss|friend|partner|client|vendor|team|someone|somebody|he|she|"
+    r"them|others?|other\s+(?:engineer|developer|person))\b",
+    re.IGNORECASE,
+)
 TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9_+#.]+")
 
 
@@ -1024,6 +1036,10 @@ def _association_practice(
         return False
     for action in action_matches:
         action_start, action_end = action.start(), action.end()
+        if OTHER_SUBJECT_RE.search(sentence[clause_start:action_start]):
+            continue
+        if OTHER_AGENT_SUFFIX_RE.search(sentence[action_end:clause_end]):
+            continue
         if action_end <= match_start:
             before_gap = sentence[action_end:match_start]
             if SUBJECT_CHANGE_RE.search(before_gap):

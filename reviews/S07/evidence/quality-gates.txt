@@ -3,7 +3,7 @@ All checks passed!
 exit=0
 
 ruff format --check .:
-269 files already formatted
+270 files already formatted
 exit=0
 
 mypy:

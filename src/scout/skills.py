@@ -111,11 +111,19 @@ for _index, (_skill, _alias) in enumerate(_COMBINED_ALIASES):
 _COMBINED_PATTERN = re.compile("|".join(_COMBINED_PARTS), re.UNICODE)
 
 
-def match_skills(text: str, limit: int | None = None) -> list[SkillMention]:
+def match_skills(
+    text: str,
+    limit: int | None = None,
+    exclude_spans: list[tuple[int, int]] | None = None,
+) -> list[SkillMention]:
     mentions: list[SkillMention] = []
     for match in _COMBINED_PATTERN.finditer(text):
         group = match.lastgroup
         if group is None:
+            continue
+        if exclude_spans and any(
+            match.start() < end and match.end() > start for start, end in exclude_spans
+        ):
             continue
         skill = _COMBINED_SKILLS[group]
         mentions.append(

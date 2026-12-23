@@ -297,6 +297,34 @@ def test_salary_currency_mismatch_is_ignored() -> None:
     assert outcome.extraction.salary is None
 
 
+def test_contact_matches_are_excluded_from_requirement_mentions() -> None:
+    outcome = extract_vacancy(
+        "Contact Co is hiring a Backend Engineer for services.\n\n"
+        "Requirements (required):\n"
+        "- Python, contact rag@example.org.\n",
+        title="Backend Engineer — Contact Co",
+        metadata={},
+    )
+    mentions = outcome.extraction.requirements
+    assert {item.skill_id for item in mentions} == {"python"}
+
+
+def test_negated_required_heading_stops_previous_required_section() -> None:
+    outcome = extract_vacancy(
+        "Sections Co is hiring a Backend Engineer for services.\n\n"
+        "Required:\n"
+        "- Python engineering experience.\n\n"
+        "Not required:\n"
+        "- Docker basics.\n",
+        title="Backend Engineer — Sections Co",
+        metadata={},
+    )
+    mentions = outcome.extraction.requirements
+    assert mentions
+    assert {item.skill_id for item in mentions} == {"python"}
+    assert all(item.priority == "required" for item in mentions)
+
+
 def test_negated_required_heading_is_preferred() -> None:
     outcome = extract_vacancy(
         "Heading Co is hiring a Backend Engineer for services.\n\n"
@@ -388,6 +416,9 @@ def test_profile_classification_clause_action_and_guards() -> None:
     assert cls("I was asked to build a RAG pipeline.", "resume") == "unclassified"
     assert cls("I can build a RAG pipeline.", "resume") == "intention"
     assert cls("Built dashboards for rag@example.org.", "resume") == "unclassified"
+    assert cls("Built dashboards for https://example.org/RAG", "resume") == "unclassified"
+    assert cls("My colleague built a RAG pipeline.", "resume") == "unclassified"
+    assert cls("RAG pipeline built by my colleague.", "resume") == "unclassified"
     assert cls("Design experience with RAG required.", "resume") == "unclassified"
     assert cls("I built dashboards and the vacancy requires RAG.", "resume") == "unclassified"
     assert cls("I built dashboards and RAG is required.", "resume") == "unclassified"

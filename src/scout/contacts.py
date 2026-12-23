@@ -8,9 +8,10 @@ CONTACT_URL_RE = re.compile(
     r"(?:/[^\s<>()\[\]\"']*)?|"
     r"tg://[^\s<>()\[\]\"']+|"
     r"(?<![\w.-])(?:https?://)?(?:[A-Za-z0-9_-]+\.)*(?:wa\.me|wa\.link|"
-    r"whatsapp\.com|signal\.me|vk\.com|instagram\.com|facebook\.com|fb\.com|"
+    r"whatsapp\.com|signal\.me|m\.me|vk\.com|instagram\.com|facebook\.com|fb\.com|"
     r"linkedin\.com/(?:in|pub)|discord\.gg|discord\.com/invite)"
-    r"/[^\s<>()\[\]\"']+"
+    r"/[^\s<>()\[\]\"']+|"
+    r"skype:[^\s<>()\[\]\"']+"
 )
 HANDLE_RE = re.compile(r"(?<![\w.])@[A-Za-z0-9_]{2,}(?:\.[A-Za-z0-9_]+)*")
 PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s()./\-\u2010-\u2015\u2212]{5,}\d)(?!\d)")
@@ -29,7 +30,7 @@ def _digit_count(value: str) -> int:
 
 def contact_spans(text: str) -> list[tuple[int, int, bool]]:
     spans: list[tuple[int, int, bool]] = []
-    for pattern in (CONTACT_URL_RE, EMAIL_RE, HANDLE_RE):
+    for pattern in (CONTACT_URL_RE, URL_RE, EMAIL_RE, HANDLE_RE):
         spans.extend((match.start(), match.end(), False) for match in pattern.finditer(text))
     for match in PHONE_RE.finditer(text):
         digits = _digit_count(match.group(0))

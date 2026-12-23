@@ -337,7 +337,8 @@ async def test_export_redacts_unicode_hyphen_phone_and_includes_direct_quote(
             title="Resume unicode phone",
             content=(
                 "Summary\n"
-                "Built RAG services, call +1\u2011415\u2011555\u20110199 for Python work.\n"
+                "Built RAG services, call +1\u2011415\u2011555\u20110199 and "
+                "https://m.me/alice.smith skype:alice.smith?chat for Python work.\n"
             ),
             metadata={"language": "en"},
         )
@@ -349,6 +350,10 @@ async def test_export_redacts_unicode_hyphen_phone_and_includes_direct_quote(
         assert "0199" not in text
         assert "0199" not in unescaped
         assert "415" not in unescaped
+        assert "alice.smith" not in text
+        assert "alice.smith" not in unescaped
+        assert "skype:" not in text
+        assert "m.me" not in text
         assert "Python engineering experience" in unescaped
         assert "contact omitted" in unescaped
     await app.state.engine.dispose()

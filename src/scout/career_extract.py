@@ -351,6 +351,8 @@ def _heading_priority(line: str) -> Priority | Literal["stop", "none"]:
         return "preferred"
     if normalized in AMBIGUOUS_HEADINGS:
         return "ambiguous"
+    if negated_required:
+        return "stop"
     if normalized in STOP_HEADINGS or (
         normalized.startswith(STOP_HEADINGS) and len(normalized) <= 60
     ):
@@ -848,7 +850,11 @@ def _build_mentions(
     line_start: int,
     remaining_mentions: int,
 ) -> list[dict[str, Any]]:
-    raw_matches = match_skills(line_content, limit=remaining_mentions + 1)
+    raw_matches = match_skills(
+        line_content,
+        limit=remaining_mentions + 1,
+        exclude_spans=[(start, end) for start, end, _ in contact_spans(line_content)],
+    )
     if len(raw_matches) > remaining_mentions:
         raise ExtractionLimitError("Too many requirement mentions")
     atoms = [
