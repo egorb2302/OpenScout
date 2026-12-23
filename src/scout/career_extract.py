@@ -655,7 +655,7 @@ class _Node:
 def _tokenize_expression(line: str, atoms: list[_Atom]) -> list[_Token]:
     tokens: list[_Token] = []
     occupied = [(atom.start, atom.end) for atom in atoms]
-    implicit_groups = 0
+    open_implicit = 0
     atom_index = 0
     pos = 0
     while pos < len(line):
@@ -686,6 +686,13 @@ def _tokenize_expression(line: str, atoms: list[_Atom]) -> list[_Token]:
             tokens.append(_Token(kind="RPAREN", start=pos, end=pos + 1))
             pos += 1
             continue
+        if char == ";":
+            for _ in range(open_implicit):
+                tokens.append(_Token(kind="RPAREN", start=pos, end=pos))
+            open_implicit = 0
+            tokens.append(_Token(kind="SEMI", start=pos, end=pos + 1))
+            pos += 1
+            continue
         match_or = OR_RE.match(line, pos)
         if match_or is not None:
             tokens.append(_Token(kind="OP", start=pos, end=match_or.end(), op="OR"))
@@ -693,17 +700,20 @@ def _tokenize_expression(line: str, atoms: list[_Atom]) -> list[_Token]:
             continue
         match_and = AND_RE.match(line, pos)
         if match_and is not None:
+            if open_implicit > 0 and EITHER_RE.match(line[match_and.end() :].lstrip()):
+                tokens.append(_Token(kind="RPAREN", start=pos, end=pos))
+                open_implicit -= 1
             tokens.append(_Token(kind="OP", start=pos, end=match_and.end(), op="AND"))
             pos = match_and.end()
             continue
         match_either = EITHER_RE.match(line, pos)
         if match_either is not None:
             tokens.append(_Token(kind="LPAREN", start=pos, end=match_either.end()))
-            implicit_groups += 1
+            open_implicit += 1
             pos = match_either.end()
             continue
         pos += 1
-    for _ in range(implicit_groups):
+    for _ in range(open_implicit):
         tokens.append(_Token(kind="RPAREN", start=len(line), end=len(line)))
     return tokens
 
@@ -928,9 +938,21 @@ def _mark_atoms_review_required(
 
 
 def _parse_and_mark_expression(line: str, atoms: list[_Atom]) -> None:
-    tokens: list[_Token] = []
+    tokens = _tokenize_expression(line, atoms)
+    segments: list[list[_Token]] = [[]]
+    for token in tokens:
+        if token.kind == "SEMI":
+            if segments[-1]:
+                segments.append([])
+        else:
+            segments[-1].append(token)
+    for segment in segments:
+        if segment:
+            _parse_segment_and_mark(segment, atoms)
+
+
+def _parse_segment_and_mark(tokens: list[_Token], atoms: list[_Atom]) -> None:
     try:
-        tokens = _tokenize_expression(line, atoms)
         parsed = _parse_expression(tokens, atoms)
     except ExpressionDepthError:
         _mark_atoms_review_required(atoms)

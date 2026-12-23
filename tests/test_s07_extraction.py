@@ -348,6 +348,38 @@ def test_either_expression_keeps_direct_operand() -> None:
     assert {java.alternative_index, kotlin.alternative_index} == {0, 1}
 
 
+def test_either_pairs_and_semicolon_expressions() -> None:
+    outcome = extract_vacancy(
+        "Groups Co is hiring a Backend Engineer for services.\n\n"
+        "Requirements (required):\n"
+        "- Python; Java or Kotlin.\n"
+        "- Either Docker or Kubernetes, and either Go or FastAPI.\n",
+        title="Backend Engineer — Groups Co",
+        metadata={},
+    )
+    by_skill: dict[str, RequirementMention] = {
+        item.skill_id: item for item in outcome.extraction.requirements
+    }
+    python = by_skill["python"]
+    assert not python.review_required
+    assert python.group_id is None
+    java = by_skill["java"]
+    kotlin = by_skill["kotlin"]
+    assert java.group_id is not None
+    assert java.group_id == kotlin.group_id
+    assert not java.review_required and not kotlin.review_required
+    docker = by_skill["docker"]
+    kubernetes = by_skill["kubernetes"]
+    go = by_skill["go"]
+    fastapi = by_skill["fastapi"]
+    assert docker.group_id is not None
+    assert docker.group_id == kubernetes.group_id
+    assert go.group_id is not None
+    assert go.group_id == fastapi.group_id
+    assert docker.group_id != go.group_id
+    assert all(not item.review_required for item in (docker, kubernetes, go, fastapi))
+
+
 def test_local_priority_overrides_and_unknown_section_reset() -> None:
     outcome = extract_vacancy(
         "Override Co is hiring a Backend Engineer for services.\n\n"
@@ -461,6 +493,10 @@ def test_profile_classification_clause_action_and_guards() -> None:
     assert cls("- My colleague built a RAG pipeline.", "resume") == "unclassified"
     assert cls("Previously, my colleague built a RAG pipeline.", "resume") == "unclassified"
     assert cls("I watched my colleague build a RAG pipeline.", "resume") == "unclassified"
+    assert cls("I have yet to build a RAG pipeline.", "resume") == "intention"
+    assert cls("I was considering building a RAG pipeline.", "resume") == "intention"
+    assert cls("A developer built a RAG pipeline.", "resume") == "unclassified"
+    assert cls("I saw a RAG pipeline built by Alice.", "resume") == "unclassified"
     assert cls("RAG pipeline built by my colleague.", "resume") == "unclassified"
     assert cls("Design experience with RAG required.", "resume") == "unclassified"
     assert cls("I built dashboards and the vacancy requires RAG.", "resume") == "unclassified"

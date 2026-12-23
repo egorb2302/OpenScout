@@ -115,7 +115,13 @@ INTENTION_WORD_RE = re.compile(
     r"(?<![\w])(interested|interest|want|wants|wanted|plan|plans|planned|planning|"
     r"goal|target|prefer|prefers|preferred|would|will|could|might|may|should|hope|"
     r"hoping|aim|aspire|wish|if|going|intend|intends|intended|intending|need|needs|"
-    r"needed|needing|must|can|shall)(?![\w])",
+    r"needed|needing|must|can|shall|consider|considers|considered|considering)"
+    r"(?![\w])",
+    re.IGNORECASE,
+)
+INTENTION_PHRASE_RE = re.compile(
+    r"(?<![\w])(?:(?:have|has|had)\s+)?yet\s+to(?![\w])|"
+    r"(?<![\w])(?:thought|thinking|look(?:ing)?)\s+(?:about|into)(?![\w])",
     re.IGNORECASE,
 )
 INTENTION_CONTRACTION_RE = re.compile(
@@ -214,13 +220,14 @@ SUBJECT_CHANGE_RE = re.compile(
 OTHER_SUBJECT_RE = re.compile(
     r"(?<![\w])(?:(?:my|our|the|a|an)\s+)?(?:colleague|colleagues|teammate|"
     r"teammates|coworker|coworkers|manager|supervisor|boss|friend|partner|client|"
-    r"vendor|team|someone|somebody|he|she|they|other\s+(?:engineer|developer|person))\b",
+    r"vendor|team|someone|somebody|he|she|they|developer|developers|engineer|"
+    r"engineers|person|people|programmer|programmers|architect|architects|"
+    r"analyst|analysts|scientist|scientists|"
+    r"other\s+(?:engineer|developer|person))\b",
     re.IGNORECASE,
 )
 OTHER_AGENT_SUFFIX_RE = re.compile(
-    r"^\s+by\s+(?:(?:my|our|the|a|an)\s+)?(?:colleague|teammate|coworker|manager|"
-    r"supervisor|boss|friend|partner|client|vendor|team|someone|somebody|he|she|"
-    r"them|others?|other\s+(?:engineer|developer|person))\b",
+    r"^\s+by\s+(?!(?:me|us|myself|ourselves)\b)\S+",
     re.IGNORECASE,
 )
 TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9_+#.]+")
@@ -936,6 +943,8 @@ def _has_intention(sentence: str, lower: str) -> bool:
     if _has_word(INTENTION_WORD_RE, sentence):
         return True
     if _has_word(INTENTION_CONTRACTION_RE, sentence):
+        return True
+    if _has_word(INTENTION_PHRASE_RE, sentence):
         return True
     return any(cue in lower for cue in INTENTION_RU_CUES)
 
