@@ -164,6 +164,48 @@ def test_level_boundaries_do_not_split_skill_names() -> None:
     assert ("nodejs", "basic") in levels
 
 
+def test_parenthetical_prose_malformed_group_and_salary_bounds() -> None:
+    text = (
+        "Scope Co is hiring a Backend Engineer for services.\n\n"
+        "Salary: $100k–$150k.\n\n"
+        "Requirements (required):\n"
+        "- Python and (Java or or Kotlin).\n"
+        "- Go (written and spoken).\n"
+    )
+    outcome = extract_vacancy(text, title="Backend Engineer — Scope Co", metadata={})
+    assert outcome.extraction.salary is not None
+    assert outcome.extraction.salary.amount_min == 100000
+    assert outcome.extraction.salary.amount_max == 150000
+    assert outcome.extraction.salary.currency == "USD"
+    by_skill: dict[str, list[RequirementMention]] = {}
+    for mention in outcome.extraction.requirements:
+        by_skill.setdefault(mention.skill_id, []).append(mention)
+    python = by_skill["python"]
+    assert len(python) == 1
+    assert not python[0].review_required
+    assert python[0].group_id is None
+    assert python[0].priority == "required"
+    for skill_id in ("java", "kotlin"):
+        assert all(item.review_required for item in by_skill[skill_id])
+        assert all(item.group_id is None for item in by_skill[skill_id])
+    go = by_skill["go"]
+    assert len(go) == 1
+    assert not go[0].review_required
+    assert go[0].priority == "required"
+
+
+def test_salary_currency_mismatch_is_ignored() -> None:
+    outcome = extract_vacancy(
+        "Mismatch Co is hiring a Backend Engineer for services.\n\n"
+        "Salary: $100k–€150k.\n\n"
+        "Requirements (required):\n"
+        "- Python.\n",
+        title="Backend Engineer — Mismatch Co",
+        metadata={},
+    )
+    assert outcome.extraction.salary is None
+
+
 def test_requirement_mention_limit_is_checked_before_line_parsing() -> None:
     text = (
         "Many Co is hiring a Backend Engineer for services.\n\n"
@@ -190,6 +232,8 @@ def test_profile_classification_clause_action_and_guards() -> None:
     assert cls("Built RAG prototype.", "course") == "learning_only"
     assert cls("Interested in RAG.", "resume") == "intention"
     assert cls("I will build a RAG pipeline.", "resume") == "intention"
+    assert cls("I'll build a RAG pipeline.", "resume") == "intention"
+    assert cls("I’ll build a RAG pipeline.", "resume") == "intention"
     assert cls("I failed to build a RAG pipeline.", "resume") == "negative"
     assert cls("RAG project ideas.", "resume") == "unclassified"
     assert cls("RAG experience required.", "resume") == "unclassified"

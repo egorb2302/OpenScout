@@ -107,6 +107,10 @@ INTENTION_WORD_RE = re.compile(
     r"hoping|aim|aspire|wish|if|going)(?![\w])",
     re.IGNORECASE,
 )
+INTENTION_CONTRACTION_RE = re.compile(
+    r"(?<![\w])(?:i|you|we|they|he|she|it)['’]ll(?![\w])",
+    re.IGNORECASE,
+)
 INTENTION_RU_CUES = (
     "хочу",
     "хотел",
@@ -175,7 +179,7 @@ CONTRAST_RE = re.compile(
     re.IGNORECASE,
 )
 TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9_+#.]+")
-EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+")
+EMAIL_RE = re.compile(r"[\w.%+-]+@[\w.-]+")
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
 CONTACT_URL_RE = re.compile(
     r"(?i)(?<![\w.-])(?:https?://)?(?:[A-Za-z0-9_-]+\.)*(?:t\.me|telegram\.me)"
@@ -750,6 +754,8 @@ def _has_learning(sentence: str, lower: str) -> bool:
 
 def _has_intention(sentence: str, lower: str) -> bool:
     if _has_word(INTENTION_WORD_RE, sentence):
+        return True
+    if _has_word(INTENTION_CONTRACTION_RE, sentence):
         return True
     return any(cue in lower for cue in INTENTION_RU_CUES)
 

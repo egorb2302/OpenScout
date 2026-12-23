@@ -205,6 +205,7 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
             content=(
                 "Summary\n"
                 "Built Python services; contact alice@example.com or +1 (555) 123-4567; "
+                "иван@пример.рф; "
                 "@zzhandle https://t.me/zzchannel https://zzprofile.t.me "
                 "tg://resolve?start=hello&domain=zzresolve zzplain.t.me "
                 "tg://resolve?domain=zzdomain&start=hello "
@@ -223,6 +224,9 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
         unescaped = html.unescape(re.sub(r"\\(.)", r"\1", text))
         for needle in (
             "alice@example.com",
+            "иван@пример.рф",
+            "иван",
+            "пример.рф",
             "555",
             "@zzhandle",
             "zzhandle",

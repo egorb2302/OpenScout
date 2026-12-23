@@ -130,6 +130,7 @@ SALARY_NUMBER_RE = re.compile(
     r"(?P<currency>USD|EUR|GBP|RUB|\$|€|£|₽)?\s*"
     r"(?P<min>\d{1,3}(?:[ ,]\d{3})+|\d{1,12})(?P<min_k>[kK])?"
     r"(?:\s*(?:-|–|—|to|до)\s*"
+    r"(?P<currency_range>USD|EUR|GBP|RUB|\$|€|£|₽)?\s*"
     r"(?P<max>\d{1,3}(?:[ ,]\d{3})+|\d{1,12})(?P<max_k>[kK])?)?"
     r"(?:\s*(?P<currency2>USD|EUR|GBP|RUB|\$|€|£|₽))?",
     re.UNICODE,
@@ -153,6 +154,10 @@ class ExtractionLimitError(ValueError):
 
 
 class ExtractionValidationError(ValueError):
+    pass
+
+
+class ExpressionDepthError(ExtractionValidationError):
     pass
 
 
@@ -445,10 +450,18 @@ def _parse_text_salary(text: str) -> SalaryRange | None:
         match = SALARY_NUMBER_RE.search(line)
         if match is None:
             continue
-        currency_raw = match.group("currency") or match.group("currency2")
-        if not currency_raw:
+        resolved_currencies = {
+            CURRENCY_SYMBOLS.get(raw, raw.upper() if raw.isalpha() else raw)
+            for raw in (
+                match.group("currency"),
+                match.group("currency_range"),
+                match.group("currency2"),
+            )
+            if raw
+        }
+        if len(resolved_currencies) != 1:
             continue
-        currency = CURRENCY_SYMBOLS.get(currency_raw, currency_raw.upper())
+        currency = next(iter(resolved_currencies))
         if currency not in {"USD", "EUR", "GBP", "RUB"}:
             continue
 
@@ -645,34 +658,77 @@ def _strip_edge_operators(tokens: list[_Token]) -> list[_Token]:
 
 
 def _remove_empty_parentheses(tokens: list[_Token]) -> list[_Token]:
-    changed = True
-    current = list(tokens)
-    while changed:
-        changed = False
-        stack: list[int] = []
-        remove: set[int] = set()
-        for index, token in enumerate(current):
-            if token.kind == "LPAREN":
-                stack.append(index)
-            elif token.kind == "RPAREN":
+    stack: list[tuple[int, bool]] = []
+    intervals: list[tuple[int, int]] = []
+    depth = 0
+    for index, token in enumerate(tokens):
+        if token.kind == "LPAREN":
+            depth += 1
+            if depth > MAX_EXPRESSION_DEPTH:
+                raise ExpressionDepthError("Expression nesting is too deep")
+            stack.append((index, False))
+        elif token.kind == "RPAREN":
+            if not stack:
+                raise ExtractionValidationError("Unbalanced parentheses")
+            open_index, has_atom = stack.pop()
+            depth -= 1
+            if has_atom:
                 if stack:
-                    open_index = stack.pop()
-                    inside = current[open_index + 1 : index]
-                    if not any(item.kind in {"ATOM", "OP"} for item in inside):
-                        remove.add(open_index)
-                        remove.add(index)
-                else:
-                    raise ExtractionValidationError("Unbalanced parentheses")
-        if stack:
-            raise ExtractionValidationError("Unbalanced parentheses")
-        if remove:
-            current = [token for index, token in enumerate(current) if index not in remove]
-            changed = True
-    return current
+                    parent_index, _ = stack[-1]
+                    stack[-1] = (parent_index, True)
+            else:
+                intervals.append((open_index, index + 1))
+        elif token.kind == "ATOM" and stack:
+            open_index, _ = stack[-1]
+            stack[-1] = (open_index, True)
+    if stack:
+        raise ExtractionValidationError("Unbalanced parentheses")
+    if not intervals:
+        return list(tokens)
+    intervals.sort()
+    merged: list[tuple[int, int]] = []
+    for start, end in intervals:
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    result: list[_Token] = []
+    interval_index = 0
+    for index, token in enumerate(tokens):
+        while interval_index < len(merged) and index >= merged[interval_index][1]:
+            interval_index += 1
+        if (
+            interval_index < len(merged)
+            and merged[interval_index][0] <= index < merged[interval_index][1]
+        ):
+            continue
+        result.append(token)
+    return result
+
+
+def _normalize_expression_tokens(tokens: list[_Token]) -> list[_Token]:
+    stripped = _strip_edge_operators(tokens)
+    cleaned = _remove_empty_parentheses(stripped)
+    return _strip_edge_operators(cleaned)
+
+
+def _balanced_parenthesis_pairs(tokens: list[_Token]) -> list[tuple[int, int]] | None:
+    stack: list[int] = []
+    pairs: list[tuple[int, int]] = []
+    for index, token in enumerate(tokens):
+        if token.kind == "LPAREN":
+            stack.append(index)
+        elif token.kind == "RPAREN":
+            if not stack:
+                return None
+            pairs.append((stack.pop(), index))
+    if stack:
+        return None
+    return pairs
 
 
 def _parse_expression(tokens: list[_Token], atoms: list[_Atom]) -> _Node:
-    normalized = _remove_empty_parentheses(_strip_edge_operators(tokens))
+    normalized = _normalize_expression_tokens(tokens)
     if not normalized:
         raise ExtractionValidationError("Empty expression")
     position = 0
@@ -726,7 +782,7 @@ def _parse_expression(tokens: list[_Token], atoms: list[_Atom]) -> _Node:
         if token.kind == "LPAREN":
             depth += 1
             if depth > MAX_EXPRESSION_DEPTH:
-                raise ExtractionValidationError("Expression nesting is too deep")
+                raise ExpressionDepthError("Expression nesting is too deep")
             position += 1
             try:
                 node = parse_or()
@@ -791,16 +847,65 @@ def _build_mentions(
     return mentions
 
 
-def _parse_and_mark_expression(line: str, atoms: list[_Atom]) -> None:
-    try:
-        tokens = _tokenize_expression(line, atoms)
-        parsed = _parse_expression(tokens, atoms)
-        _mark_or_paths(parsed, [], atoms)
-    except ExtractionValidationError:
-        for atom in atoms:
+def _mark_atoms_review_required(
+    atoms: list[_Atom],
+    indices: set[int] | None = None,
+) -> None:
+    for index, atom in enumerate(atoms):
+        if indices is None or index in indices:
             atom.review_required = True
             atom.group_id = None
             atom.alternative_index = None
+
+
+def _parse_and_mark_expression(line: str, atoms: list[_Atom]) -> None:
+    tokens: list[_Token] = []
+    try:
+        tokens = _tokenize_expression(line, atoms)
+        parsed = _parse_expression(tokens, atoms)
+    except ExpressionDepthError:
+        _mark_atoms_review_required(atoms)
+        return
+    except ExtractionValidationError:
+        try:
+            normalized = _normalize_expression_tokens(tokens)
+        except ExtractionValidationError:
+            _mark_atoms_review_required(atoms)
+            return
+        pairs = _balanced_parenthesis_pairs(normalized)
+        if pairs is None:
+            _mark_atoms_review_required(atoms)
+            return
+        broken_intervals: list[tuple[int, int]] = []
+        broken_indices: set[int] = set()
+        for open_index, close_index in pairs:
+            inner = normalized[open_index + 1 : close_index]
+            try:
+                _parse_expression(inner, atoms)
+            except ExtractionValidationError:
+                broken_intervals.append((open_index, close_index + 1))
+                for token in inner:
+                    if token.kind == "ATOM" and token.atom_index is not None:
+                        broken_indices.add(token.atom_index)
+        if not broken_intervals:
+            _mark_atoms_review_required(atoms)
+            return
+        _mark_atoms_review_required(atoms, broken_indices)
+        removed: set[int] = set()
+        for start, end in broken_intervals:
+            removed.update(range(start, end))
+        remaining = [token for index, token in enumerate(normalized) if index not in removed]
+        try:
+            normalized_remaining = _normalize_expression_tokens(remaining)
+            if not normalized_remaining:
+                return
+            parsed = _parse_expression(normalized_remaining, atoms)
+        except ExtractionValidationError:
+            _mark_atoms_review_required(atoms)
+            return
+        _mark_or_paths(parsed, [], atoms)
+        return
+    _mark_or_paths(parsed, [], atoms)
 
 
 def _mark_or_paths(node: _Node, path: list[tuple[UUID, int]], atoms: list[_Atom]) -> None:
