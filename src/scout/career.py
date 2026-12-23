@@ -231,9 +231,10 @@ OTHER_SUBJECT_RE = re.compile(
     re.IGNORECASE,
 )
 OTHER_AGENT_BY_RE = re.compile(
-    r"(?<![\w])by\s+(?:(?:my|our|the|a|an)\s+)?(\w+)",
+    r"(?<![\w])by\s+([^,.;!?]+)",
     re.IGNORECASE,
 )
+WORD_RE = re.compile(r"[A-Za-zА-Яа-яЁё]+")
 PERSON_AGENT_WORDS = {
     "colleague",
     "colleagues",
@@ -303,8 +304,9 @@ PROPER_SUBJECT_RE = re.compile(
     r"^\s*(?:(?:[-*•]|\d+[.)])\s+)*"
     r"(?:as\s+(?:an?\s+)?\w+,?\s+)?"
     r"([A-Z][a-z]+)"
-    r"(?:\s+(?:has|have|had|was|were|is|are|successfully|recently|previously|"
-    r"already|also|then|just|truly|actually|personally))?\s*$"
+    r"(?:\s+(?:has|have|had|was|were|is|are|been|being|successfully|recently|"
+    r"previously|already|also|then|just|truly|actually|personally|very|quickly|"
+    r"efficiently))*\s*$"
 )
 
 
@@ -327,12 +329,21 @@ def _has_foreign_prefix_subject(prefix: str) -> bool:
 
 def _has_foreign_agent_suffix(suffix: str) -> bool:
     for match in OTHER_AGENT_BY_RE.finditer(suffix):
-        raw = match.group(1)
-        lower = raw.lower()
-        if lower in PERSON_AGENT_WORDS:
+        words = WORD_RE.findall(match.group(1))
+        if not words:
+            continue
+        first = words[0].lower()
+        if first in {"me", "us", "myself", "ourselves"}:
+            continue
+        if first in {"my", "our", "the", "a", "an"} and len(words) > 1:
+            if words[1].lower() in NON_AGENT_BY_WORDS:
+                continue
             return True
-        if raw[:1].isupper() and lower not in NON_AGENT_BY_WORDS:
+        if first in NON_AGENT_BY_WORDS:
+            continue
+        if first in PERSON_AGENT_WORDS or words[0][:1].isupper():
             return True
+        return True
     return False
 
 

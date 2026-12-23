@@ -519,6 +519,8 @@ def test_profile_classification_clause_action_and_guards() -> None:
     assert cls("Alice built a RAG pipeline.", "resume") == "unclassified"
     assert cls("Alice has built a RAG pipeline.", "resume") == "unclassified"
     assert cls("Alice successfully built a RAG pipeline.", "resume") == "unclassified"
+    assert cls("Alice has successfully built a RAG pipeline.", "resume") == "unclassified"
+    assert cls("The RAG pipeline was built by a senior engineer.", "resume") == "unclassified"
     assert cls("I built a RAG pipeline by hand.", "resume") == "resume_experience"
     assert cls("I built a RAG pipeline by combining tools.", "resume") == "resume_experience"
     assert cls("The RAG pipeline was built entirely by Alice.", "resume") == "unclassified"
