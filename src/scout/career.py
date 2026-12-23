@@ -33,6 +33,7 @@ from scout.contacts import (
     trim_quote_contacts,
 )
 from scout.corpus.ids import DEMO_WORKSPACE_ID
+from scout.db import consistent_read_transaction
 from scout.errors import ApiError
 from scout.limits import (
     MAX_CAREER_REPORT_CHARS,
@@ -939,6 +940,33 @@ def _clause_bounds(
     return left, right
 
 
+def _cue_clause_bounds(
+    sentence: str,
+    match_start: int,
+    match_end: int,
+    protected: list[tuple[int, int]],
+) -> tuple[int, int]:
+    def is_protected(index: int) -> bool:
+        return _contains_span(protected, index)
+
+    left = 0
+    for index in range(match_start - 1, -1, -1):
+        if sentence[index] in ";.!?\n" and not is_protected(index):
+            left = index + 1
+            break
+    right = len(sentence)
+    for index in range(match_end, len(sentence)):
+        if sentence[index] in ";.!?\n" and not is_protected(index):
+            right = index + 1
+            break
+    for contrast in CONTRAST_RE.finditer(sentence):
+        if contrast.end() <= match_start:
+            left = max(left, contrast.end())
+        elif contrast.start() >= match_end:
+            right = min(right, contrast.start())
+    return left, right
+
+
 def _meta_between(text: str, start: int, end: int) -> bool:
     if end <= start:
         return False
@@ -1015,7 +1043,11 @@ def classify_profile_evidence(
     skill_matches: list[SkillMention] | None = None,
     protected_spans: list[tuple[int, int]] | None = None,
 ) -> str:
-    cue_sentence = sentence.replace("\u2019", "'").replace("\u2018", "'")
+    protected_context = (
+        protected_spans if protected_spans is not None else _protected_spans(sentence)
+    )
+    cue_start, cue_end = _cue_clause_bounds(sentence, match_start, match_end, protected_context)
+    cue_sentence = sentence[cue_start:cue_end].replace("\u2019", "'").replace("\u2018", "'")
     lower = cue_sentence.lower()
     if source_kind == "course":
         return PROFILE_LEARNING
@@ -1023,7 +1055,8 @@ def classify_profile_evidence(
         return PROFILE_LEARNING
     if _has_negation(cue_sentence, lower):
         return PROFILE_NEGATIVE
-    if cue_sentence.strip().endswith("?") or QUESTION_START_RE.search(cue_sentence.strip()):
+    stripped_cue = cue_sentence.strip()
+    if stripped_cue.endswith("?") or QUESTION_START_RE.search(stripped_cue):
         return PROFILE_UNCLASSIFIED
     if _has_word(REQUEST_RE, cue_sentence):
         return PROFILE_UNCLASSIFIED
@@ -1031,7 +1064,7 @@ def classify_profile_evidence(
         return PROFILE_INTENTION
     if _has_failed_attempt(cue_sentence, lower):
         return PROFILE_NEGATIVE
-    clause_start, clause_end = _clause_bounds(sentence, match_start, match_end, protected_spans)
+    clause_start, clause_end = _clause_bounds(sentence, match_start, match_end, protected_context)
     matches = skill_matches if skill_matches is not None else match_skills(sentence)
     if _association_practice(
         sentence,
@@ -2192,17 +2225,18 @@ async def get_career_report(
     report_id: UUID,
     owner_id: UUID,
 ) -> dict[str, Any]:
-    report = (
-        await session.execute(
-            select(CareerReport).where(
-                CareerReport.id == report_id,
-                CareerReport.owner_id == owner_id,
+    async with consistent_read_transaction(session):
+        report = (
+            await session.execute(
+                select(CareerReport).where(
+                    CareerReport.id == report_id,
+                    CareerReport.owner_id == owner_id,
+                )
             )
-        )
-    ).scalar_one_or_none()
-    if report is None:
-        raise ApiError(404, "report_not_found", "Resource not found", retryable=False)
-    return await _career_report_out(session, report)
+        ).scalar_one_or_none()
+        if report is None:
+            raise ApiError(404, "report_not_found", "Resource not found", retryable=False)
+        return await _career_report_out(session, report)
 
 
 async def list_career_reports(
@@ -2744,6 +2778,7 @@ async def scrub_career_reports_for_source(
             if document.evidence_lost:
                 continue
             if previous_rep is None or previous_rep.source_id == source_id:
+                await session.flush()
                 await _promote_representative(
                     session,
                     workspace_id,
@@ -3054,6 +3089,15 @@ def _format_filters(filters: dict[str, Any]) -> str:
 
 
 async def get_career_export(
+    session: AsyncSession,
+    report_id: UUID,
+    owner_id: UUID,
+) -> str:
+    async with consistent_read_transaction(session):
+        return await _get_career_export(session, report_id, owner_id)
+
+
+async def _get_career_export(
     session: AsyncSession,
     report_id: UUID,
     owner_id: UUID,

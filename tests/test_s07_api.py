@@ -2,11 +2,14 @@ import asyncio
 import html
 import re
 from typing import Any
+from uuid import UUID
 
+from scout.career import get_career_report
 from scout.corpus.generator import load_corpus
 from tests.s02_support import OWNER_A, OWNER_B, create_workspace, import_source
 from tests.s07_support import create_report, get_report, patch_requirement, s07_app
 from tests.support import asgi_client
+from tests.test_s02_concurrency import _PausingSession
 
 
 def _doc(slug: str):
@@ -206,7 +209,7 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
                 "Summary\n"
                 "Built Python services; contact alice@example.com or +1 (555) 123-4567; "
                 "иван@пример.рф; Contact: 6123 4567 zzcontrol; "
-                "reach me at 6123 4568; Signal: 6123 4569; "
+                "reach me at 6123 4568; Signal: 6123 4569; Signal: 6123/4570; "
                 "@zzhandle https://t.me/zzchannel https://zzprofile.t.me "
                 "tg://resolve?start=hello&domain=zzresolve zzplain.t.me "
                 "tg://resolve?domain=zzdomain&start=hello "
@@ -229,11 +232,12 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
             "иван@пример.рф",
             "иван",
             "пример.рф",
-            "555",
+            "123-4567",
             "6123",
             "4567",
             "4568",
             "4569",
+            "4570",
             "@zzhandle",
             "zzhandle",
             "zzchannel",
@@ -305,4 +309,50 @@ async def test_export_removes_short_phone_when_quote_clips_its_context(
         assert "6123" not in unescaped
         assert "Contact\\:" not in text
         assert "zzcontrol" in unescaped
+    await app.state.engine.dispose()
+
+
+async def test_report_get_uses_consistent_snapshot_under_concurrent_delete(
+    test_url: str, tmp_path
+) -> None:
+    app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S07 snapshot get")
+        source = await import_source(
+            client,
+            space["id"],
+            kind="vacancy",
+            title="Snapshot Python vacancy",
+            content=(
+                "Snapshot Co is hiring a Python Engineer for services.\n\n"
+                "Requirements (required):\n- Python engineering experience.\n"
+            ),
+            metadata={"language": "en"},
+        )
+        report = await create_report(client, space["id"], "snapshot-get-1")
+        paused = asyncio.Event()
+        release = asyncio.Event()
+        real_session = app.state.sessionmaker()
+        wrapper = _PausingSession(real_session, 3, paused, release)
+
+        async def run_report() -> dict[str, Any]:
+            try:
+                return await get_career_report(wrapper, UUID(report["report_id"]), OWNER_A)
+            finally:
+                await real_session.close()
+
+        task = asyncio.create_task(run_report())
+        try:
+            await asyncio.wait_for(paused.wait(), timeout=5)
+            deleted = await client.delete(f"/api/v1/sources/{source['id']}")
+            assert deleted.status_code == 200
+            release.set()
+            result = await asyncio.wait_for(task, timeout=5)
+        finally:
+            release.set()
+            if not task.done():
+                task.cancel()
+        assert result["sample"]["valid_unique_vacancies"] == 1
+        python = next(item for item in result["skills"] if item["skill_id"] == "python")
+        assert python["required_count"] == 1
     await app.state.engine.dispose()

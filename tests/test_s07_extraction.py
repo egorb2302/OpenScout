@@ -9,6 +9,7 @@ from scout.career_extract import (
     SalaryRange,
     extract_vacancy,
 )
+from scout.contacts import trim_quote_contacts
 from scout.corpus.generator import load_corpus
 from scout.skills import match_skills, skill_by_id
 
@@ -329,6 +330,23 @@ def test_long_requirement_line_computes_two_mentions_and_quotes() -> None:
     assert all(item.evidence.quote for item in outcome.extraction.requirements)
 
 
+def test_trim_quote_contacts_handles_overlapping_contact_spans() -> None:
+    text = "Contact: https://t.me/6123456789 for Python projects"
+    match_start = text.index("Python")
+    match_end = match_start + len("Python")
+    quote_start, quote_end = trim_quote_contacts(
+        text,
+        4,
+        len(text),
+        match_start,
+        match_end,
+        1000,
+    )
+    assert quote_start <= match_start
+    assert quote_end >= match_end
+    assert quote_end - quote_start <= 1000
+
+
 def test_profile_classification_clause_action_and_guards() -> None:
     def cls(sentence: str, kind: str, skill: str = "rag") -> str:
         matches = [item for item in match_skills(sentence) if item.skill_id == skill]
@@ -363,6 +381,8 @@ def test_profile_classification_clause_action_and_guards() -> None:
         == "unclassified"
     )
     assert cls("Work experience with RAG required.", "resume") == "unclassified"
+    assert cls("Built Python services; never used RAG.", "resume", "python") == "resume_experience"
+    assert cls("Built Python services; never used RAG.", "resume", "rag") == "negative"
     assert cls("Lead Python Developer", "resume", "python") == "unclassified"
     assert cls("I failed to build a RAG pipeline.", "resume") == "negative"
     assert cls("I haven’t used RAG.", "resume") == "negative"

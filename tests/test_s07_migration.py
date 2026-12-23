@@ -12,7 +12,7 @@ from tests.support import (
     run_alembic,
 )
 
-HEAD = "0009_s07_hardening"
+HEAD = "0010_s07_hardening"
 PREVIOUS = "0007_s06_hybrid_search"
 GOLDEN_DIGEST = "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8"
 S07_TABLES = (
@@ -204,6 +204,88 @@ async def test_migration_0009_upgrades_existing_0008_database_and_hardens_trigge
         run_alembic(test_url, "upgrade", HEAD)
         assert (
             fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+        )
+    finally:
+        run_alembic(test_url, "upgrade", HEAD)
+    if app is not None:
+        await app.state.engine.dispose()
+
+
+async def test_migration_0010_rejects_invalid_representative_promotion(
+    test_url: str, main_url: str, tmp_path
+) -> None:
+    run_alembic(test_url, "downgrade", "base")
+    app = None
+    try:
+        run_alembic(test_url, "upgrade", HEAD)
+        app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+        duplicate_content = (
+            "Promote Co is hiring a Backend Engineer for services.\n\n"
+            "Requirements (required):\n- Python engineering experience.\n"
+        )
+        async with asgi_client(app) as client:
+            space = await create_workspace(client, "S07 0010 trigger")
+            await import_source(
+                client,
+                space["id"],
+                kind="vacancy",
+                title="Promote A",
+                content=duplicate_content,
+                metadata={"language": "en"},
+            )
+            await import_source(
+                client,
+                space["id"],
+                kind="vacancy",
+                title="Promote A copy",
+                content=duplicate_content,
+                metadata={"language": "en"},
+            )
+            report = await create_report(client, space["id"], "trigger-0010")
+        document_id = fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT id::text FROM career_report_documents "
+            f"WHERE report_id = '{report['report_id']}' LIMIT 1",
+        )
+        target_source = fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT source_id::text FROM career_report_versions "
+            f"WHERE document_id = '{document_id}' AND NOT representative AND NOT evidence_lost "
+            "LIMIT 1",
+        )
+        target_version = fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT source_version_id::text FROM career_report_versions "
+            f"WHERE document_id = '{document_id}' AND NOT representative AND NOT evidence_lost "
+            "LIMIT 1",
+        )
+        target_revision = fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT revision::text FROM career_report_versions "
+            f"WHERE document_id = '{document_id}' AND NOT representative AND NOT evidence_lost "
+            "LIMIT 1",
+        )
+        with pytest.raises(SQLAlchemyError):
+            execute_test_sql(
+                test_url,
+                main_url,
+                "UPDATE career_report_documents SET "
+                f"representative_source_id = '{target_source}', "
+                f"representative_version_id = '{target_version}', "
+                f"representative_revision = {target_revision}, role = 'Tampered' "
+                f"WHERE id = '{document_id}'",
+            )
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                f"SELECT role FROM career_report_documents WHERE id = '{document_id}'",
+            )
+            != "Tampered"
         )
     finally:
         run_alembic(test_url, "upgrade", HEAD)

@@ -13,7 +13,7 @@ CONTACT_URL_RE = re.compile(
     r"/[^\s<>()\[\]\"']+"
 )
 HANDLE_RE = re.compile(r"(?<![\w.])@[A-Za-z0-9_]{2,}(?:\.[A-Za-z0-9_]+)*")
-PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{5,}\d)(?!\d)")
+PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s()./-]{5,}\d)(?!\d)")
 PHONE_CONTEXT_RE = re.compile(
     r"(?:contact|phone|tel(?:ephone)?|call|mobile|cell|whatsapp|signal|telegram|reach|"
     r"text|sms|number|dial|ring|ping|find|контакт\w*|телефон\w*|тел\.?|звон\w*|"
@@ -39,8 +39,14 @@ def contact_spans(text: str) -> list[tuple[int, int, bool]]:
             prefix = text[max(0, match.start() - 60) : match.start()]
             if PHONE_CONTEXT_RE.search(prefix):
                 spans.append((match.start(), match.end(), True))
-    spans.sort(key=lambda item: (item[0], item[1]))
-    return spans
+    merged: list[tuple[int, int, bool]] = []
+    for start, end, needs_context in sorted(spans, key=lambda item: (item[0], item[1])):
+        if merged and start < merged[-1][1]:
+            prev_start, prev_end, prev_needs = merged[-1]
+            merged[-1] = (prev_start, max(prev_end, end), prev_needs or needs_context)
+        else:
+            merged.append((start, end, needs_context))
+    return merged
 
 
 def trim_quote_contacts(
@@ -54,8 +60,10 @@ def trim_quote_contacts(
 ) -> tuple[int, int]:
     contact_spans_list = spans if spans is not None else contact_spans(text)
     changed = True
-    while changed:
+    remaining_passes = len(contact_spans_list) * 2 + 4
+    while changed and remaining_passes > 0:
         changed = False
+        remaining_passes -= 1
         for start, end, needs_context in contact_spans_list:
             if end <= quote_start or start >= quote_end:
                 continue

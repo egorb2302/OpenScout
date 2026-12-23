@@ -101,8 +101,7 @@ async def get_career_report_route(
     settings: SettingsDep,
     session: SessionDep,
 ) -> dict[str, Any]:
-    async with consistent_read_transaction(session):
-        return await get_career_report(session, report_id, settings.owner_id)
+    return await get_career_report(session, report_id, settings.owner_id)
 
 
 @router.get(
@@ -135,8 +134,7 @@ async def export_career_report_route(
     session: SessionDep,
 ) -> Response:
     started = time.perf_counter()
-    async with consistent_read_transaction(session):
-        markdown = await get_career_export(session, report_id, settings.owner_id)
+    markdown = await get_career_export(session, report_id, settings.owner_id)
     _log(
         "career_report_exported",
         report_id=str(report_id),

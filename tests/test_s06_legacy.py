@@ -4,7 +4,7 @@ from tests.s05_support import ask_question, indexed_source, run_run_steps
 from tests.s06_support import s06_app, search
 from tests.support import asgi_client, fetch_test_scalar, run_alembic
 
-HEAD = "0009_s07_hardening"
+HEAD = "0010_s07_hardening"
 PREVIOUS = "0006_s05_search_rag"
 SPLIT_CONTENT = " ".join(["x"] * 449 + ["C#"] + ["y"] * 400)
 
