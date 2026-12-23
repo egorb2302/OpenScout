@@ -109,7 +109,12 @@ INTENTION_WORD_RE = re.compile(
     re.IGNORECASE,
 )
 INTENTION_CONTRACTION_RE = re.compile(
-    r"(?<![\w])(?:i|you|we|they|he|she|it)['’]ll(?![\w])",
+    r"(?<![\w])(?:i|you|we|they|he|she|it)['’](?:ll|d)(?![\w])",
+    re.IGNORECASE,
+)
+QUESTION_START_RE = re.compile(
+    r"^(?:can|could|do|does|did|will|would|should|is|are|was|were|have|has|had|"
+    r"may|might)\s+(?:i|you|we|they|he|she|it)(?![\w])",
     re.IGNORECASE,
 )
 INTENTION_RU_CUES = (
@@ -192,7 +197,12 @@ CONTACT_URL_RE = re.compile(
     r"/[^\s<>()\[\]\"']+"
 )
 HANDLE_RE = re.compile(r"(?<![\w.])@[A-Za-z0-9_]{2,}(?:\.[A-Za-z0-9_]+)*")
-PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{7,}\d)(?!\d)")
+PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{5,}\d)(?!\d)")
+PHONE_CONTEXT_RE = re.compile(
+    r"(?:contact|phone|tel(?:ephone)?|call|mobile|cell|whatsapp|telegram|"
+    r"контакт\w*|телефон\w*|тел\.?|звон\w*|моб\w*|сот\w*)[^\n]{0,40}$",
+    re.IGNORECASE,
+)
 
 
 def _now() -> datetime:
@@ -872,6 +882,8 @@ def classify_profile_evidence(
         return PROFILE_LEARNING
     if _has_negation(cue_sentence, lower):
         return PROFILE_NEGATIVE
+    if cue_sentence.strip().endswith("?") or QUESTION_START_RE.search(cue_sentence.strip()):
+        return PROFILE_UNCLASSIFIED
     if _has_intention(cue_sentence, lower):
         return PROFILE_INTENTION
     if _has_failed_attempt(cue_sentence, lower):
@@ -2871,15 +2883,23 @@ async def _promote_representative(
 
 
 def redact_contacts(value: str) -> str:
+    phone_source = ""
+    short_phone_floor = 7
+
     def phone_replacement(match: re.Match[str]) -> str:
         digits = sum(1 for char in match.group(0) if char.isdigit())
         if digits >= 10:
             return "[contact omitted]"
+        if digits >= short_phone_floor:
+            prefix = phone_source[max(0, match.start() - 60) : match.start()]
+            if PHONE_CONTEXT_RE.search(prefix):
+                return "[contact omitted]"
         return match.group(0)
 
     result = CONTACT_URL_RE.sub("[contact omitted]", value)
     result = EMAIL_RE.sub("[contact omitted]", result)
-    result = PHONE_RE.sub(phone_replacement, result)
+    phone_source = result
+    result = PHONE_RE.sub(phone_replacement, phone_source)
     return HANDLE_RE.sub("[contact omitted]", result)
 
 

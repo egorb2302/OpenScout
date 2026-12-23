@@ -132,7 +132,7 @@ SALARY_NUMBER_RE = re.compile(
     r"(?:\s*(?:-|–|—|to|до)\s*"
     r"(?P<currency_range>USD|EUR|GBP|RUB|\$|€|£|₽)?\s*"
     r"(?P<max>\d{1,3}(?:[ ,]\d{3})+|\d{1,12})(?P<max_k>[kK])?)?"
-    r"(?:\s*(?P<currency2>USD|EUR|GBP|RUB|\$|€|£|₽))?",
+    r"(?:\s*(?P<currency2>USD|EUR|GBP|RUB|\$|€|£|₽)(?!\s*\d))?",
     re.UNICODE,
 )
 LEVEL_STRONG = ("strong", "solid", "deep", "expert", "уверенн", "глубок", "сильн")
@@ -448,9 +448,9 @@ def _parse_text_salary(text: str) -> SalaryRange | None:
         ):
             continue
 
-        def parse_amount(number: str, suffix: str | None) -> int | None:
+        def parse_amount(number: str, thousands: bool) -> int | None:
             digits = int(re.sub(r"[ ,]", "", number))
-            if suffix:
+            if thousands:
                 digits *= 1000
             return digits if 0 <= digits <= MAX_SALARY_AMOUNT else None
 
@@ -469,9 +469,10 @@ def _parse_text_salary(text: str) -> SalaryRange | None:
             currency = next(iter(resolved_currencies))
             if currency not in {"USD", "EUR", "GBP", "RUB"}:
                 continue
-            amount_min = parse_amount(match.group("min"), match.group("min_k"))
+            thousands = bool(match.group("min_k") or match.group("max_k"))
+            amount_min = parse_amount(match.group("min"), thousands)
             amount_max = (
-                parse_amount(match.group("max"), match.group("max_k"))
+                parse_amount(match.group("max"), thousands)
                 if match.group("max") is not None
                 else None
             )
