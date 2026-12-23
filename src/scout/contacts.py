@@ -13,7 +13,7 @@ CONTACT_URL_RE = re.compile(
     r"/[^\s<>()\[\]\"']+"
 )
 HANDLE_RE = re.compile(r"(?<![\w.])@[A-Za-z0-9_]{2,}(?:\.[A-Za-z0-9_]+)*")
-PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s()./-]{5,}\d)(?!\d)")
+PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s()./\-\u2010-\u2015\u2212]{5,}\d)(?!\d)")
 PHONE_CONTEXT_RE = re.compile(
     r"(?:contact|phone|tel(?:ephone)?|call|mobile|cell|whatsapp|signal|telegram|reach|"
     r"text|sms|number|dial|ring|ping|find|контакт\w*|телефон\w*|тел\.?|звон\w*|"

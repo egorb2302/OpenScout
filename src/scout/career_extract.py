@@ -96,6 +96,10 @@ STOP_HEADINGS = (
 )
 HEADING_MAX_CHARS = 100
 FIRST_LINE_LIMIT = 320
+NEGATED_REQUIRED_RE = re.compile(
+    r"(?<![\w])(?:not|no)\s+(?:strictly\s+)?required(?![\w])|не\s+обязательн",
+    re.IGNORECASE,
+)
 BULLET_PREFIX_RE = re.compile(r"^(?:[-*•]\s+|\d+[.)]\s+)")
 MARKDOWN_HEADING_RE = re.compile(r"^#{1,6}\s+")
 OR_RE = re.compile(r"(?<![\w])(or|или)(?![\w])", re.IGNORECASE | re.UNICODE)
@@ -336,7 +340,10 @@ def _heading_priority(line: str) -> Priority | Literal["stop", "none"]:
     normalized = _normalize_heading(line)
     if not normalized or len(normalized) > HEADING_MAX_CHARS:
         return "none"
-    if normalized in REQUIRED_HEADINGS or ("required" in normalized and len(normalized) <= 60):
+    negated_required = NEGATED_REQUIRED_RE.search(normalized) is not None
+    if normalized in REQUIRED_HEADINGS or (
+        "required" in normalized and not negated_required and len(normalized) <= 60
+    ):
         return "required"
     if normalized in PREFERRED_HEADINGS or (
         ("preferred" in normalized or "nice to have" in normalized) and len(normalized) <= 60

@@ -115,7 +115,7 @@ INTENTION_WORD_RE = re.compile(
     r"(?<![\w])(interested|interest|want|wants|wanted|plan|plans|planned|planning|"
     r"goal|target|prefer|prefers|preferred|would|will|could|might|may|should|hope|"
     r"hoping|aim|aspire|wish|if|going|intend|intends|intended|intending|need|needs|"
-    r"needed|needing|must)(?![\w])",
+    r"needed|needing|must|can|shall)(?![\w])",
     re.IGNORECASE,
 )
 INTENTION_CONTRACTION_RE = re.compile(
@@ -573,7 +573,9 @@ async def _build_profile_evidence(
             passage_key = (passage.version_id, passage.char_start, passage.char_end)
             all_matches = passage_match_cache.get(passage_key)
             if all_matches is None:
-                all_matches = match_skills(passage.quote)
+                all_matches = _filter_contact_skill_matches(
+                    passage.quote, match_skills(passage.quote)
+                )
                 passage_match_cache[passage_key] = all_matches
                 passage_protected_cache[passage_key] = _protected_spans(passage.quote, all_matches)
             local_matches = [item for item in all_matches if item.skill_id == skill_id]
@@ -622,7 +624,9 @@ async def _build_profile_evidence(
                 sentence_key = (sentence_start, sentence_end)
                 sentence_context = sentence_context_cache.get(sentence_key)
                 if sentence_context is None:
-                    sentence_matches = match_skills(sentence)
+                    sentence_matches = _filter_contact_skill_matches(
+                        sentence, match_skills(sentence)
+                    )
                     sentence_context = (
                         sentence_matches,
                         _protected_spans(sentence, sentence_matches),
@@ -765,11 +769,34 @@ def _merged_spans(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return merged
 
 
+def _filter_contact_skill_matches(
+    text: str,
+    matches: list[SkillMention],
+) -> list[SkillMention]:
+    if not matches:
+        return matches
+    contacts = contact_spans(text)
+    if not contacts:
+        return matches
+    return [
+        match
+        for match in matches
+        if not any(
+            match.start < contact_end and match.end > contact_start
+            for contact_start, contact_end, _ in contacts
+        )
+    ]
+
+
 def _protected_spans(
     text: str,
     skill_matches: list[SkillMention] | None = None,
 ) -> list[tuple[int, int]]:
-    matches = skill_matches if skill_matches is not None else match_skills(text)
+    matches = (
+        _filter_contact_skill_matches(text, skill_matches)
+        if skill_matches is not None
+        else _filter_contact_skill_matches(text, match_skills(text))
+    )
     spans = [(item.start, item.end) for item in matches]
     for pattern in (EMAIL_RE, CONTACT_URL_RE, URL_RE):
         spans.extend((match.start(), match.end()) for match in pattern.finditer(text))
@@ -1043,9 +1070,23 @@ def classify_profile_evidence(
     skill_matches: list[SkillMention] | None = None,
     protected_spans: list[tuple[int, int]] | None = None,
 ) -> str:
-    protected_context = (
-        protected_spans if protected_spans is not None else _protected_spans(sentence)
-    )
+    if skill_matches is not None:
+        if not any(item.start == match_start and item.end == match_end for item in skill_matches):
+            return PROFILE_UNCLASSIFIED
+        protected_context = (
+            protected_spans
+            if protected_spans is not None
+            else _protected_spans(sentence, skill_matches)
+        )
+    else:
+        if any(
+            match_start < contact_end and match_end > contact_start
+            for contact_start, contact_end, _ in contact_spans(sentence)
+        ):
+            return PROFILE_UNCLASSIFIED
+        protected_context = (
+            protected_spans if protected_spans is not None else _protected_spans(sentence)
+        )
     cue_start, cue_end = _cue_clause_bounds(sentence, match_start, match_end, protected_context)
     cue_sentence = sentence[cue_start:cue_end].replace("\u2019", "'").replace("\u2018", "'")
     lower = cue_sentence.lower()
@@ -1065,7 +1106,11 @@ def classify_profile_evidence(
     if _has_failed_attempt(cue_sentence, lower):
         return PROFILE_NEGATIVE
     clause_start, clause_end = _clause_bounds(sentence, match_start, match_end, protected_context)
-    matches = skill_matches if skill_matches is not None else match_skills(sentence)
+    matches = (
+        skill_matches
+        if skill_matches is not None
+        else _filter_contact_skill_matches(sentence, match_skills(sentence))
+    )
     if _association_practice(
         sentence,
         clause_start,
@@ -3322,6 +3367,7 @@ async def _get_career_export(
                 RequirementEvidence.char_start,
                 RequirementEvidence.char_end,
                 RequirementEvidence.page,
+                RequirementEvidence.quote,
             )
             .join(
                 CareerReportRequirement,
@@ -3354,10 +3400,12 @@ async def _get_career_export(
         )
     ).all()
     if citation_rows:
-        for skill_id, version_id, char_start, char_end, page in citation_rows:
+        for skill_id, version_id, char_start, char_end, page, quote in citation_rows:
+            quote_text = escape_export_text(str(quote)) if quote is not None else "[evidence lost]"
             lines.append(
                 f"- {escape_export_text(str(skill_id))} | version `{version_id}` | "
-                f"chars {char_start}-{char_end} | page {page if page is not None else 'n/a'}"
+                f"chars {char_start}-{char_end} | page {page if page is not None else 'n/a'} | "
+                f"quote: {quote_text}"
             )
     else:
         lines.append("- None.")

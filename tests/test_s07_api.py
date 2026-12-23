@@ -312,6 +312,48 @@ async def test_export_removes_short_phone_when_quote_clips_its_context(
     await app.state.engine.dispose()
 
 
+async def test_export_redacts_unicode_hyphen_phone_and_includes_direct_quote(
+    test_url: str, tmp_path
+) -> None:
+    app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S07 export unicode phone")
+        await import_source(
+            client,
+            space["id"],
+            kind="vacancy",
+            title="Unicode Phone Engineer - Contact Co",
+            content=(
+                "Contact Co is hiring a Backend Engineer for services.\n\n"
+                "Requirements (required):\n"
+                "- Python engineering experience.\n"
+            ),
+            metadata={"language": "en"},
+        )
+        await import_source(
+            client,
+            space["id"],
+            kind="resume",
+            title="Resume unicode phone",
+            content=(
+                "Summary\n"
+                "Built RAG services, call +1\u2011415\u2011555\u20110199 for Python work.\n"
+            ),
+            metadata={"language": "en"},
+        )
+        report = await create_report(client, space["id"], "export-unicode-1")
+        export = await client.get(f"/api/v1/reports/{report['report_id']}/export")
+        assert export.status_code == 200, export.text
+        text = export.text
+        unescaped = html.unescape(re.sub(r"\\(.)", r"\1", text))
+        assert "0199" not in text
+        assert "0199" not in unescaped
+        assert "415" not in unescaped
+        assert "Python engineering experience" in unescaped
+        assert "contact omitted" in unescaped
+    await app.state.engine.dispose()
+
+
 async def test_report_get_uses_consistent_snapshot_under_concurrent_delete(
     test_url: str, tmp_path
 ) -> None:

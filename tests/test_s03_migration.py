@@ -21,7 +21,7 @@ from tests.support import (
     run_alembic,
 )
 
-HEAD = "0010_s07_hardening"
+HEAD = "0011_s07_rep_consistency"
 S03 = "0004_s03_ingestion_jobs"
 PREVIOUS = "0003_s02_workspaces_versions"
 

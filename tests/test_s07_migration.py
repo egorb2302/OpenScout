@@ -12,7 +12,7 @@ from tests.support import (
     run_alembic,
 )
 
-HEAD = "0010_s07_hardening"
+HEAD = "0011_s07_rep_consistency"
 PREVIOUS = "0007_s06_hybrid_search"
 GOLDEN_DIGEST = "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8"
 S07_TABLES = (
@@ -287,6 +287,13 @@ async def test_migration_0010_rejects_invalid_representative_promotion(
             )
             != "Tampered"
         )
+        with pytest.raises(SQLAlchemyError):
+            execute_test_sql(
+                test_url,
+                main_url,
+                "UPDATE career_report_versions SET representative = false "
+                f"WHERE document_id = '{document_id}' AND representative AND NOT evidence_lost",
+            )
     finally:
         run_alembic(test_url, "upgrade", HEAD)
     if app is not None:

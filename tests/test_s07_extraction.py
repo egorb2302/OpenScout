@@ -297,6 +297,19 @@ def test_salary_currency_mismatch_is_ignored() -> None:
     assert outcome.extraction.salary is None
 
 
+def test_negated_required_heading_is_preferred() -> None:
+    outcome = extract_vacancy(
+        "Heading Co is hiring a Backend Engineer for services.\n\n"
+        "Preferred but not required:\n"
+        "- Python engineering experience.\n",
+        title="Backend Engineer — Heading Co",
+        metadata={},
+    )
+    mentions = outcome.extraction.requirements
+    assert mentions
+    assert all(item.priority == "preferred" for item in mentions)
+
+
 def test_requirement_mention_limit_is_checked_before_line_parsing() -> None:
     text = (
         "Many Co is hiring a Backend Engineer for services.\n\n"
@@ -373,6 +386,8 @@ def test_profile_classification_clause_action_and_guards() -> None:
     assert cls("I intend to build a RAG pipeline.", "resume") == "intention"
     assert cls("I need to build a RAG pipeline.", "resume") == "intention"
     assert cls("I was asked to build a RAG pipeline.", "resume") == "unclassified"
+    assert cls("I can build a RAG pipeline.", "resume") == "intention"
+    assert cls("Built dashboards for rag@example.org.", "resume") == "unclassified"
     assert cls("Design experience with RAG required.", "resume") == "unclassified"
     assert cls("I built dashboards and the vacancy requires RAG.", "resume") == "unclassified"
     assert cls("I built dashboards and RAG is required.", "resume") == "unclassified"
