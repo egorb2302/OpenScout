@@ -210,6 +210,7 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
                 "tg://resolve?start=hello&domain=zzresolve zzplain.t.me "
                 "tg://resolve?domain=zzdomain&start=hello "
                 "https://www.linkedin.com/in/zzlinkedin www.instagram.com/zzinsta "
+                "https://chat.whatsapp.com/zzwhatsapp https://signal.me/#eu/zzsignal "
                 "tg://resolve?text=alice@example.com&domain=zzdomain2; "
                 "<img src=x onerror=alert(1)> ![img](https://evil.example/x.png) "
                 "[click](javascript:alert(1)) | pipe.\n"
@@ -238,6 +239,10 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
             "zzdomain2",
             "zzlinkedin",
             "zzinsta",
+            "zzwhatsapp",
+            "zzsignal",
+            "whatsapp.com",
+            "signal.me",
             "linkedin.com",
             "instagram.com",
             "t.me",

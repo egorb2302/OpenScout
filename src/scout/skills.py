@@ -91,39 +91,46 @@ SKILLS: tuple[SkillDefinition, ...] = (
 SKILL_BY_ID: dict[str, SkillDefinition] = {skill.skill_id: skill for skill in SKILLS}
 
 
-def _compile_alias(alias: SkillAlias) -> re.Pattern[str]:
-    flags = re.UNICODE if alias.case_sensitive else re.UNICODE | re.IGNORECASE
-    return re.compile(r"(?<![\w])" + re.escape(alias.text) + r"(?![\w])", flags)
+def _alias_body(alias: SkillAlias) -> str:
+    body = r"(?<![\w])" + re.escape(alias.text) + r"(?![\w])"
+    if alias.case_sensitive:
+        return body
+    return f"(?i:{body})"
 
 
-_ALIAS_PATTERNS: tuple[tuple[SkillDefinition, re.Pattern[str]], ...] = tuple(
-    (skill, _compile_alias(alias)) for skill in SKILLS for alias in skill.aliases
+_COMBINED_ALIASES = sorted(
+    ((skill, alias) for skill in SKILLS for alias in skill.aliases),
+    key=lambda item: (-len(item[1].text), item[0].skill_id, item[1].text),
 )
+_COMBINED_PARTS: list[str] = []
+_COMBINED_SKILLS: dict[str, SkillDefinition] = {}
+for _index, (_skill, _alias) in enumerate(_COMBINED_ALIASES):
+    _group = f"a{_index}"
+    _COMBINED_PARTS.append(f"(?P<{_group}>{_alias_body(_alias)})")
+    _COMBINED_SKILLS[_group] = _skill
+_COMBINED_PATTERN = re.compile("|".join(_COMBINED_PARTS), re.UNICODE)
 
 
-def match_skills(text: str) -> list[SkillMention]:
-    candidates: list[SkillMention] = []
-    for skill, pattern in _ALIAS_PATTERNS:
-        for match in pattern.finditer(text):
-            candidates.append(
-                SkillMention(
-                    skill_id=skill.skill_id,
-                    skill_label=skill.label,
-                    start=match.start(),
-                    end=match.end(),
-                    matched_text=match.group(0),
-                )
-            )
-    candidates.sort(key=lambda item: (-(item.end - item.start), item.start, item.skill_id))
-    accepted: list[SkillMention] = []
-    occupied: list[tuple[int, int]] = []
-    for candidate in candidates:
-        if any(candidate.start < end and candidate.end > start for start, end in occupied):
+def match_skills(text: str, limit: int | None = None) -> list[SkillMention]:
+    mentions: list[SkillMention] = []
+    for match in _COMBINED_PATTERN.finditer(text):
+        group = match.lastgroup
+        if group is None:
             continue
-        accepted.append(candidate)
-        occupied.append((candidate.start, candidate.end))
-    accepted.sort(key=lambda item: (item.start, item.end, item.skill_id))
-    return accepted
+        skill = _COMBINED_SKILLS[group]
+        mentions.append(
+            SkillMention(
+                skill_id=skill.skill_id,
+                skill_label=skill.label,
+                start=match.start(),
+                end=match.end(),
+                matched_text=match.group(0),
+            )
+        )
+        if limit is not None and len(mentions) >= limit:
+            break
+    mentions.sort(key=lambda item: (item.start, item.end, item.skill_id))
+    return mentions
 
 
 def skill_by_id(skill_id: str) -> SkillDefinition | None:

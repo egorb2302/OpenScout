@@ -194,6 +194,21 @@ def test_parenthetical_prose_malformed_group_and_salary_bounds() -> None:
     assert go[0].priority == "required"
 
 
+def test_salary_ignores_currencyless_preceding_number() -> None:
+    outcome = extract_vacancy(
+        "Salary Co is hiring a Backend Engineer for services.\n\n"
+        "Salary: 2026 base $120k.\n\n"
+        "Requirements (required):\n"
+        "- Python.\n",
+        title="Backend Engineer — Salary Co",
+        metadata={},
+    )
+    assert outcome.extraction.salary is not None
+    assert outcome.extraction.salary.amount_min == 120000
+    assert outcome.extraction.salary.amount_max is None
+    assert outcome.extraction.salary.currency == "USD"
+
+
 def test_salary_currency_mismatch_is_ignored() -> None:
     outcome = extract_vacancy(
         "Mismatch Co is hiring a Backend Engineer for services.\n\n"
@@ -211,6 +226,17 @@ def test_requirement_mention_limit_is_checked_before_line_parsing() -> None:
         "Many Co is hiring a Backend Engineer for services.\n\n"
         "Requirements (required):\n"
         "- " + ", ".join(["Python"] * 501) + ".\n"
+    )
+    with pytest.raises(ExtractionLimitError):
+        extract_vacancy(text, title="Many Engineer — Many Co", metadata={})
+
+
+def test_skill_limit_short_circuits_long_repeated_line() -> None:
+    assert len(match_skills("Go " * 20000, limit=501)) == 501
+    text = (
+        "Many Co is hiring a Backend Engineer for services.\n\n"
+        "Requirements (required):\n"
+        "- " + "Go " * 20000 + ".\n"
     )
     with pytest.raises(ExtractionLimitError):
         extract_vacancy(text, title="Many Engineer — Many Co", metadata={})
@@ -235,6 +261,9 @@ def test_profile_classification_clause_action_and_guards() -> None:
     assert cls("I'll build a RAG pipeline.", "resume") == "intention"
     assert cls("I’ll build a RAG pipeline.", "resume") == "intention"
     assert cls("I failed to build a RAG pipeline.", "resume") == "negative"
+    assert cls("I haven’t used RAG.", "resume") == "negative"
+    assert cls("She hasn't used RAG.", "resume") == "negative"
+    assert cls("I didn’t use RAG.", "resume") == "negative"
     assert cls("RAG project ideas.", "resume") == "unclassified"
     assert cls("RAG experience required.", "resume") == "unclassified"
     assert cls("Created a list of RAG project ideas.", "resume") == "unclassified"

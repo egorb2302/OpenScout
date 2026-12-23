@@ -97,7 +97,8 @@ LEARNING_WORD_RE = re.compile(
 LEARNING_RU_CUES = ("учеб", "курс", "обучен", "изуча", "знакомств")
 NEGATION_WORD_RE = re.compile(
     r"(?<![\w])(no|not|never|without|none|lack|lacks|lacking|cannot|can't|don't|"
-    r"doesn't|didn't|isn't|aren't|wasn't|weren't|unable)(?![\w])",
+    r"doesn't|didn't|isn't|aren't|wasn't|weren't|haven't|hasn't|hadn't|won't|"
+    r"wouldn't|couldn't|shouldn't|mustn't|needn't|mightn't|shan't|ain't|unable)(?![\w])",
     re.IGNORECASE,
 )
 NEGATION_RU_WORDS = {"нет", "не", "без", "никогда"}
@@ -186,7 +187,7 @@ CONTACT_URL_RE = re.compile(
     r"(?:/[^\s<>()\[\]\"']*)?|"
     r"tg://[^\s<>()\[\]\"']+|"
     r"(?<![\w.-])(?:https?://)?(?:[A-Za-z0-9_-]+\.)*(?:wa\.me|wa\.link|"
-    r"api\.whatsapp\.com|vk\.com|instagram\.com|facebook\.com|fb\.com|"
+    r"whatsapp\.com|signal\.me|vk\.com|instagram\.com|facebook\.com|fb\.com|"
     r"linkedin\.com/(?:in|pub)|discord\.gg|discord\.com/invite)"
     r"/[^\s<>()\[\]\"']+"
 )
@@ -863,16 +864,17 @@ def classify_profile_evidence(
     match_start: int,
     match_end: int,
 ) -> str:
-    lower = sentence.lower()
+    cue_sentence = sentence.replace("\u2019", "'").replace("\u2018", "'")
+    lower = cue_sentence.lower()
     if source_kind == "course":
         return PROFILE_LEARNING
-    if _has_learning(sentence, lower):
+    if _has_learning(cue_sentence, lower):
         return PROFILE_LEARNING
-    if _has_negation(sentence, lower):
+    if _has_negation(cue_sentence, lower):
         return PROFILE_NEGATIVE
-    if _has_intention(sentence, lower):
+    if _has_intention(cue_sentence, lower):
         return PROFILE_INTENTION
-    if _has_failed_attempt(sentence, lower):
+    if _has_failed_attempt(cue_sentence, lower):
         return PROFILE_NEGATIVE
     clause_start, clause_end = _clause_bounds(sentence, match_start, match_end)
     skill_matches = match_skills(sentence)

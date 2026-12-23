@@ -447,23 +447,6 @@ def _parse_text_salary(text: str) -> SalaryRange | None:
             for marker in ("salary", "зарплат", "оклад", "оплат", "$", "€", "£", "₽")
         ):
             continue
-        match = SALARY_NUMBER_RE.search(line)
-        if match is None:
-            continue
-        resolved_currencies = {
-            CURRENCY_SYMBOLS.get(raw, raw.upper() if raw.isalpha() else raw)
-            for raw in (
-                match.group("currency"),
-                match.group("currency_range"),
-                match.group("currency2"),
-            )
-            if raw
-        }
-        if len(resolved_currencies) != 1:
-            continue
-        currency = next(iter(resolved_currencies))
-        if currency not in {"USD", "EUR", "GBP", "RUB"}:
-            continue
 
         def parse_amount(number: str, suffix: str | None) -> int | None:
             digits = int(re.sub(r"[ ,]", "", number))
@@ -471,20 +454,35 @@ def _parse_text_salary(text: str) -> SalaryRange | None:
                 digits *= 1000
             return digits if 0 <= digits <= MAX_SALARY_AMOUNT else None
 
-        amount_min = parse_amount(match.group("min"), match.group("min_k"))
-        amount_max = (
-            parse_amount(match.group("max"), match.group("max_k"))
-            if match.group("max") is not None
-            else None
-        )
-        try:
-            return SalaryRange(
-                amount_min=amount_min,
-                amount_max=amount_max,
-                currency=currency,
+        for match in SALARY_NUMBER_RE.finditer(line):
+            resolved_currencies = {
+                CURRENCY_SYMBOLS.get(raw, raw.upper() if raw.isalpha() else raw)
+                for raw in (
+                    match.group("currency"),
+                    match.group("currency_range"),
+                    match.group("currency2"),
+                )
+                if raw
+            }
+            if len(resolved_currencies) != 1:
+                continue
+            currency = next(iter(resolved_currencies))
+            if currency not in {"USD", "EUR", "GBP", "RUB"}:
+                continue
+            amount_min = parse_amount(match.group("min"), match.group("min_k"))
+            amount_max = (
+                parse_amount(match.group("max"), match.group("max_k"))
+                if match.group("max") is not None
+                else None
             )
-        except ValueError:
-            continue
+            try:
+                return SalaryRange(
+                    amount_min=amount_min,
+                    amount_max=amount_max,
+                    currency=currency,
+                )
+            except ValueError:
+                continue
     return None
 
 
@@ -806,7 +804,7 @@ def _build_mentions(
     line_start: int,
     remaining_mentions: int,
 ) -> list[dict[str, Any]]:
-    raw_matches = match_skills(line_content)
+    raw_matches = match_skills(line_content, limit=remaining_mentions + 1)
     if len(raw_matches) > remaining_mentions:
         raise ExtractionLimitError("Too many requirement mentions")
     atoms = [
