@@ -317,8 +317,6 @@ METHOD_GERUNDS = {
 AGENT_NOUN_WORDS = PERSON_AGENT_WORDS | {
     "firm",
     "firms",
-    "company",
-    "companies",
     "agency",
     "agencies",
     "consultancy",
@@ -416,18 +414,16 @@ def _has_foreign_agent_suffix(suffix: str) -> bool:
         if not words:
             continue
         first = words[0].lower()
-        last = words[-1].lower()
+        lowers = {word.lower() for word in words}
         if first in {"me", "us", "myself", "ourselves"}:
             continue
-        if last in AGENT_NOUN_WORDS:
-            return True
-        if first in METHOD_GERUNDS:
+        if first in {"using", "combining", "leveraging"}:
             continue
-        if words[-1][:1].isupper() and not (
-            any(
-                word.lower() in NON_AGENT_BY_WORDS or word.lower() in METHOD_WORDS for word in words
-            )
-        ):
+        if ("with" in lowers) and (first in METHOD_GERUNDS or first.endswith("ing")):
+            continue
+        if lowers & AGENT_NOUN_WORDS:
+            return True
+        if words[0][:1].isupper():
             return True
         if any(
             word.lower() in NON_AGENT_BY_WORDS
