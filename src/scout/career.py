@@ -294,6 +294,62 @@ PERSON_AGENT_WORDS = {
     "her",
     "them",
 }
+METHOD_GERUNDS = {
+    "using",
+    "combining",
+    "leveraging",
+    "building",
+    "writing",
+    "implementing",
+    "creating",
+    "applying",
+    "automating",
+    "integrating",
+    "deploying",
+    "working",
+    "running",
+    "analyzing",
+    "evaluating",
+    "testing",
+    "prototyping",
+    "designing",
+}
+AGENT_NOUN_WORDS = PERSON_AGENT_WORDS | {
+    "firm",
+    "firms",
+    "company",
+    "companies",
+    "agency",
+    "agencies",
+    "consultancy",
+    "consultancies",
+    "contractor",
+    "contractors",
+    "consultant",
+    "consultants",
+    "freelancer",
+    "freelancers",
+    "specialist",
+    "specialists",
+    "provider",
+    "providers",
+    "group",
+    "groups",
+    "studio",
+    "studios",
+    "business",
+    "businesses",
+    "organization",
+    "organizations",
+    "org",
+    "orgs",
+    "employer",
+    "employers",
+    "employee",
+    "employees",
+    "designer",
+    "designers",
+}
 NON_AGENT_BY_WORDS = {
     "hand",
     "combining",
@@ -360,8 +416,10 @@ def _has_foreign_agent_suffix(suffix: str) -> bool:
         first = words[0].lower()
         if first in {"me", "us", "myself", "ourselves"}:
             continue
+        if first in METHOD_GERUNDS:
+            continue
         lowers = {word.lower() for word in words}
-        if lowers & PERSON_AGENT_WORDS:
+        if lowers & AGENT_NOUN_WORDS:
             return True
         if words[0][:1].isupper():
             return True
