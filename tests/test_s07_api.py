@@ -206,7 +206,7 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
                 "Summary\n"
                 "Built Python services; contact alice@example.com or +1 (555) 123-4567; "
                 "иван@пример.рф; Contact: 6123 4567 zzcontrol; "
-                "reach me at 6123 4568; "
+                "reach me at 6123 4568; Signal: 6123 4569; "
                 "@zzhandle https://t.me/zzchannel https://zzprofile.t.me "
                 "tg://resolve?start=hello&domain=zzresolve zzplain.t.me "
                 "tg://resolve?domain=zzdomain&start=hello "
@@ -233,6 +233,7 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
             "6123",
             "4567",
             "4568",
+            "4569",
             "@zzhandle",
             "zzhandle",
             "zzchannel",

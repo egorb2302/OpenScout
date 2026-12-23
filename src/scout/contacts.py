@@ -1,7 +1,7 @@
 import re
 
 CONTACT_OMITTED = "[contact omitted]"
-EMAIL_RE = re.compile(r"(?<![\w.%+-])[\w.%+-]+@[\w.-]+")
+EMAIL_RE = re.compile(r"(?<![\w.%+-])[\w.%+-]+@[\w-]+(?:\.[\w-]+)*")
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
 CONTACT_URL_RE = re.compile(
     r"(?i)(?<![\w.-])(?:https?://)?(?:[A-Za-z0-9_-]+\.)*(?:t\.me|telegram\.me)"
@@ -15,7 +15,7 @@ CONTACT_URL_RE = re.compile(
 HANDLE_RE = re.compile(r"(?<![\w.])@[A-Za-z0-9_]{2,}(?:\.[A-Za-z0-9_]+)*")
 PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{5,}\d)(?!\d)")
 PHONE_CONTEXT_RE = re.compile(
-    r"(?:contact|phone|tel(?:ephone)?|call|mobile|cell|whatsapp|telegram|reach|"
+    r"(?:contact|phone|tel(?:ephone)?|call|mobile|cell|whatsapp|signal|telegram|reach|"
     r"text|sms|number|dial|ring|ping|find|контакт\w*|телефон\w*|тел\.?|звон\w*|"
     r"моб\w*|сот\w*)[^\n]{0,40}$",
     re.IGNORECASE,

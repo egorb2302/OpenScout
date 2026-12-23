@@ -176,8 +176,17 @@ PAST_PARTICIPLE_RE = re.compile(
 META_WORD_RE = re.compile(
     r"(?<![\w])(list|lists|plan|plans|idea|ideas|outline|roadmap|checklist|notes?|"
     r"summary|overview|proposal|concept|concepts|research|reading|documentation|"
-    r"curriculum|lesson|course)(?![\w])|(списк|план|иде[яи]|идей|конспект|заметк|"
-    r"набросок|обзор|концепц|резюме|исследован|документац|учеб|курс)",
+    r"curriculum|lesson|course|experience|skills?|knowledge|background|expertise|"
+    r"portfolio|require|requires|required|requirement|requirements|needed|preferred|"
+    r"expected|desired)(?![\w])|(списк|план|иде[яи]|идей|конспект|заметк|"
+    r"набросок|обзор|концепц|резюме|исследован|документац|учеб|курс|опыт|навык|требован)",
+    re.IGNORECASE,
+)
+REQUEST_RE = re.compile(
+    r"(?<![\w])(?:asked|told|required|supposed|expected|instructed|tasked|assigned|"
+    r"requested|needed|had)\s+to(?![\w])|(?<![\w])(?:was|were|am|is|are|been)\s+"
+    r"(?:asked|told|required|supposed|expected|instructed|tasked|assigned|requested)"
+    r"(?![\w])",
     re.IGNORECASE,
 )
 PREPOSITION_RE = re.compile(
@@ -538,6 +547,9 @@ async def _build_profile_evidence(
 ) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     version_text_cache: dict[UUID, tuple[str, str]] = {}
+    passage_match_cache: dict[tuple[UUID, int, int], list[SkillMention]] = {}
+    passage_protected_cache: dict[tuple[UUID, int, int], list[tuple[int, int]]] = {}
+    passage_segment_cache: dict[tuple[UUID, int, int], tuple[list[tuple[int, int]], list[int]]] = {}
     for skill_id in skills:
         if skill_id not in SKILL_BY_ID:
             continue
@@ -557,9 +569,13 @@ async def _build_profile_evidence(
         )
         candidate_map: dict[tuple[UUID, int, int], dict[str, Any]] = {}
         for passage in result.candidates:
-            local_matches = [
-                item for item in match_skills(passage.quote) if item.skill_id == skill_id
-            ]
+            passage_key = (passage.version_id, passage.char_start, passage.char_end)
+            all_matches = passage_match_cache.get(passage_key)
+            if all_matches is None:
+                all_matches = match_skills(passage.quote)
+                passage_match_cache[passage_key] = all_matches
+                passage_protected_cache[passage_key] = _protected_spans(passage.quote, all_matches)
+            local_matches = [item for item in all_matches if item.skill_id == skill_id]
             if not local_matches:
                 continue
             version_info = await _profile_version_info(
@@ -573,19 +589,51 @@ async def _build_profile_evidence(
                 continue
             if version_text[passage.char_start : passage.char_end] != chunk_text:
                 continue
+            cached_segments = passage_segment_cache.get(passage_key)
+            if cached_segments is None:
+                chunk_protected = passage_protected_cache[passage_key]
+                segments = _sentence_segments(chunk_text, chunk_protected)
+                cached_segments = (segments, [item[0] for item in segments])
+                passage_segment_cache[passage_key] = cached_segments
+            segments, segment_starts = cached_segments
             contact_span_cache: dict[tuple[int, int], list[tuple[int, int, bool]]] = {}
+            sentence_context_cache: dict[
+                tuple[int, int], tuple[list[SkillMention], list[tuple[int, int]]]
+            ] = {}
             for local_match in local_matches:
-                sentence_start, sentence_end = _sentence_bounds(
-                    chunk_text, local_match.start, local_match.end
-                )
+                segment_index = bisect_right(segment_starts, local_match.start) - 1
+                if (
+                    segment_index >= 0
+                    and segments[segment_index][0] <= local_match.start
+                    and local_match.end <= segments[segment_index][1]
+                ):
+                    sentence_start, sentence_end = segments[segment_index]
+                else:
+                    sentence_start, sentence_end = _sentence_bounds(
+                        chunk_text,
+                        local_match.start,
+                        local_match.end,
+                        passage_protected_cache[passage_key],
+                    )
                 sentence = chunk_text[sentence_start:sentence_end]
                 if not sentence:
                     continue
+                sentence_key = (sentence_start, sentence_end)
+                sentence_context = sentence_context_cache.get(sentence_key)
+                if sentence_context is None:
+                    sentence_matches = match_skills(sentence)
+                    sentence_context = (
+                        sentence_matches,
+                        _protected_spans(sentence, sentence_matches),
+                    )
+                    sentence_context_cache[sentence_key] = sentence_context
                 classification = classify_profile_evidence(
                     sentence,
                     passage.kind,
                     local_match.start - sentence_start,
                     local_match.end - sentence_start,
+                    skill_matches=sentence_context[0],
+                    protected_spans=sentence_context[1],
                 )
                 base_start = passage.char_start + sentence_start
                 base_end = passage.char_start + sentence_end
@@ -705,18 +753,45 @@ async def _profile_version_info(
     return value
 
 
-def _protected_spans(text: str) -> list[tuple[int, int]]:
-    spans = [(item.start, item.end) for item in match_skills(text)]
+def _merged_spans(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    ordered = sorted(spans)
+    merged: list[tuple[int, int]] = []
+    for start, end in ordered:
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged
+
+
+def _protected_spans(
+    text: str,
+    skill_matches: list[SkillMention] | None = None,
+) -> list[tuple[int, int]]:
+    matches = skill_matches if skill_matches is not None else match_skills(text)
+    spans = [(item.start, item.end) for item in matches]
     for pattern in (EMAIL_RE, CONTACT_URL_RE, URL_RE):
         spans.extend((match.start(), match.end()) for match in pattern.finditer(text))
-    return spans
+    return _merged_spans(spans)
 
 
-def _sentence_bounds(text: str, match_start: int, match_end: int) -> tuple[int, int]:
-    protected = _protected_spans(text)
+def _contains_span(spans: list[tuple[int, int]], index: int) -> bool:
+    if not spans:
+        return False
+    position = bisect_right(spans, (index, 1 << 62)) - 1
+    return position >= 0 and spans[position][0] <= index < spans[position][1]
+
+
+def _sentence_bounds(
+    text: str,
+    match_start: int,
+    match_end: int,
+    protected: list[tuple[int, int]] | None = None,
+) -> tuple[int, int]:
+    protected_spans = protected if protected is not None else _protected_spans(text)
 
     def is_protected(index: int) -> bool:
-        return any(start <= index < end for start, end in protected)
+        return _contains_span(protected_spans, index)
 
     start = 0
     for index in range(match_start - 1, -1, -1):
@@ -739,6 +814,41 @@ def _sentence_bounds(text: str, match_start: int, match_end: int) -> tuple[int, 
     if end < match_end:
         end = match_end
     return start, end
+
+
+def _sentence_segments(
+    text: str,
+    protected: list[tuple[int, int]],
+) -> list[tuple[int, int]]:
+    segments: list[tuple[int, int]] = []
+    start = 0
+    span_index = 0
+    for index, char in enumerate(text):
+        while span_index < len(protected) and protected[span_index][1] <= index:
+            span_index += 1
+        inside = (
+            span_index < len(protected)
+            and protected[span_index][0] <= index < protected[span_index][1]
+        )
+        if char in ".!?…\n" and not inside:
+            segment_start = start
+            segment_end = index + 1
+            while segment_start < segment_end and text[segment_start].isspace():
+                segment_start += 1
+            while segment_end > segment_start and text[segment_end - 1].isspace():
+                segment_end -= 1
+            if segment_end > segment_start:
+                segments.append((segment_start, segment_end))
+            start = index + 1
+    segment_start = start
+    segment_end = len(text)
+    while segment_start < segment_end and text[segment_start].isspace():
+        segment_start += 1
+    while segment_end > segment_start and text[segment_end - 1].isspace():
+        segment_end -= 1
+    if segment_end > segment_start:
+        segments.append((segment_start, segment_end))
+    return segments
 
 
 def _bounded_quote_span(
@@ -798,11 +908,16 @@ def _has_failed_attempt(sentence: str, lower: str) -> bool:
     return any(cue in lower for cue in FAILED_RU_CUES)
 
 
-def _clause_bounds(sentence: str, match_start: int, match_end: int) -> tuple[int, int]:
-    protected = _protected_spans(sentence)
+def _clause_bounds(
+    sentence: str,
+    match_start: int,
+    match_end: int,
+    protected: list[tuple[int, int]] | None = None,
+) -> tuple[int, int]:
+    protected_spans = protected if protected is not None else _protected_spans(sentence)
 
     def is_protected(index: int) -> bool:
-        return any(start <= index < end for start, end in protected)
+        return _contains_span(protected_spans, index)
 
     left = 0
     for index in range(match_start - 1, -1, -1):
@@ -896,6 +1011,9 @@ def classify_profile_evidence(
     source_kind: str,
     match_start: int,
     match_end: int,
+    *,
+    skill_matches: list[SkillMention] | None = None,
+    protected_spans: list[tuple[int, int]] | None = None,
 ) -> str:
     cue_sentence = sentence.replace("\u2019", "'").replace("\u2018", "'")
     lower = cue_sentence.lower()
@@ -907,19 +1025,21 @@ def classify_profile_evidence(
         return PROFILE_NEGATIVE
     if cue_sentence.strip().endswith("?") or QUESTION_START_RE.search(cue_sentence.strip()):
         return PROFILE_UNCLASSIFIED
+    if _has_word(REQUEST_RE, cue_sentence):
+        return PROFILE_UNCLASSIFIED
     if _has_intention(cue_sentence, lower):
         return PROFILE_INTENTION
     if _has_failed_attempt(cue_sentence, lower):
         return PROFILE_NEGATIVE
-    clause_start, clause_end = _clause_bounds(sentence, match_start, match_end)
-    skill_matches = match_skills(sentence)
+    clause_start, clause_end = _clause_bounds(sentence, match_start, match_end, protected_spans)
+    matches = skill_matches if skill_matches is not None else match_skills(sentence)
     if _association_practice(
         sentence,
         clause_start,
         clause_end,
         match_start,
         match_end,
-        skill_matches,
+        matches,
     ):
         return "resume_experience" if source_kind == "resume" else "project_practice"
     return PROFILE_UNCLASSIFIED
