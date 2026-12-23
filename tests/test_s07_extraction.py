@@ -380,6 +380,23 @@ def test_either_pairs_and_semicolon_expressions() -> None:
     assert all(not item.review_required for item in (docker, kubernetes, go, fastapi))
 
 
+def test_malformed_second_segment_does_not_cancel_first() -> None:
+    outcome = extract_vacancy(
+        "Segments Co is hiring a Backend Engineer for services.\n\n"
+        "Requirements (required):\n"
+        "- Python; (Java or Kotlin.\n",
+        title="Backend Engineer — Segments Co",
+        metadata={},
+    )
+    by_skill: dict[str, RequirementMention] = {
+        item.skill_id: item for item in outcome.extraction.requirements
+    }
+    assert not by_skill["python"].review_required
+    assert by_skill["python"].group_id is None
+    assert by_skill["java"].review_required
+    assert by_skill["kotlin"].review_required
+
+
 def test_local_priority_overrides_and_unknown_section_reset() -> None:
     outcome = extract_vacancy(
         "Override Co is hiring a Backend Engineer for services.\n\n"
@@ -495,8 +512,13 @@ def test_profile_classification_clause_action_and_guards() -> None:
     assert cls("I watched my colleague build a RAG pipeline.", "resume") == "unclassified"
     assert cls("I have yet to build a RAG pipeline.", "resume") == "intention"
     assert cls("I was considering building a RAG pipeline.", "resume") == "intention"
+    assert cls("I was about to build a RAG pipeline.", "resume") == "intention"
+    assert cls("I am preparing to build a RAG pipeline.", "resume") == "intention"
     assert cls("A developer built a RAG pipeline.", "resume") == "unclassified"
+    assert cls("Alice built a RAG pipeline.", "resume") == "unclassified"
+    assert cls("The RAG pipeline was built entirely by Alice.", "resume") == "unclassified"
     assert cls("I saw a RAG pipeline built by Alice.", "resume") == "unclassified"
+    assert cls("As a developer I built a RAG pipeline.", "resume") == "resume_experience"
     assert cls("RAG pipeline built by my colleague.", "resume") == "unclassified"
     assert cls("Design experience with RAG required.", "resume") == "unclassified"
     assert cls("I built dashboards and the vacancy requires RAG.", "resume") == "unclassified"

@@ -342,8 +342,8 @@ async def test_export_redacts_unicode_hyphen_phone_and_includes_direct_quote(
                 "https://x.com/zzxuser https://teams.microsoft.com/l/chat/0/0"
                 "?users=zzteamsuser https://join.slack.com/t/private/shared_invite/zt-zzslack "
                 "https://calendly.com/zzcal "
-                "https://us02web.zoom.us/j/12345?pwd=zzpwd "
-                "https://meet.google.com/zz-mmmm-nnn for Python work.\n"
+                "https://us02web.zoom.us:443/j/12345?pwd=zzpwd "
+                "https://meet.google.com:443/zz-mmmm-nnn for Python work.\n"
             ),
             metadata={"language": "en"},
         )

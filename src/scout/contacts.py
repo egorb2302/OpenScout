@@ -13,7 +13,7 @@ CONTACT_URL_RE = re.compile(
     r"join\.slack\.com|slack\.com|calendly\.com|cal\.com|doodle\.com|"
     r"zoom\.us|zoom\.com|meet\.google\.com|"
     r"linkedin\.com/(?:in|pub)|discord\.gg|discord\.com/invite)"
-    r"/[^\s<>()\[\]\"']+|"
+    r"(?::\d{1,5})?/[^\s<>()\[\]\"']+|"
     r"(?:skype|msteams):[^\s<>()\[\]\"']+"
 )
 HANDLE_RE = re.compile(r"(?<![\w.])@[A-Za-z0-9_]{2,}(?:\.[A-Za-z0-9_]+)*")

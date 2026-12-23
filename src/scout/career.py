@@ -121,6 +121,9 @@ INTENTION_WORD_RE = re.compile(
 )
 INTENTION_PHRASE_RE = re.compile(
     r"(?<![\w])(?:(?:have|has|had)\s+)?yet\s+to(?![\w])|"
+    r"(?<![\w])about\s+to(?![\w])|"
+    r"(?<![\w])prepar(?:e|es|ed|ing)\s+to(?![\w])|"
+    r"(?<![\w])get(?:ting)?\s+ready\s+to(?![\w])|"
     r"(?<![\w])(?:thought|thinking|look(?:ing)?)\s+(?:about|into)(?![\w])",
     re.IGNORECASE,
 )
@@ -227,9 +230,26 @@ OTHER_SUBJECT_RE = re.compile(
     re.IGNORECASE,
 )
 OTHER_AGENT_SUFFIX_RE = re.compile(
-    r"^\s+by\s+(?!(?:me|us|myself|ourselves)\b)\S+",
+    r"^\s+(?:(?:\w+\s+){0,3})by\s+(?!(?:me|us|myself|ourselves)\b)\S+",
     re.IGNORECASE,
 )
+CAPITALIZED_LAST_RE = re.compile(r"(?<![\w])([A-Z][a-z]+)\s*$")
+FIRST_PERSON_RE = re.compile(r"(?<![\w])(?:i|we)(?![\w])", re.IGNORECASE)
+
+
+def _has_foreign_prefix_subject(prefix: str) -> bool:
+    other_positions = [match.start() for match in OTHER_SUBJECT_RE.finditer(prefix)]
+    capitalized = CAPITALIZED_LAST_RE.search(prefix)
+    if capitalized is not None and capitalized.group(1) not in {"I", "We", "As", "Then"}:
+        other_positions.append(capitalized.start())
+    if not other_positions:
+        return False
+    first_positions = [match.start() for match in FIRST_PERSON_RE.finditer(prefix)]
+    if not first_positions:
+        return True
+    return max(other_positions) > max(first_positions)
+
+
 TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9_+#.]+")
 
 
@@ -1045,7 +1065,7 @@ def _association_practice(
         return False
     for action in action_matches:
         action_start, action_end = action.start(), action.end()
-        if OTHER_SUBJECT_RE.search(sentence[clause_start:action_start]):
+        if _has_foreign_prefix_subject(sentence[clause_start:action_start]):
             continue
         if OTHER_AGENT_SUFFIX_RE.search(sentence[action_end:clause_end]):
             continue

@@ -952,20 +952,25 @@ def _parse_and_mark_expression(line: str, atoms: list[_Atom]) -> None:
 
 
 def _parse_segment_and_mark(tokens: list[_Token], atoms: list[_Atom]) -> None:
+    segment_atoms = {
+        token.atom_index
+        for token in tokens
+        if token.kind == "ATOM" and token.atom_index is not None
+    }
     try:
         parsed = _parse_expression(tokens, atoms)
     except ExpressionDepthError:
-        _mark_atoms_review_required(atoms)
+        _mark_atoms_review_required(atoms, segment_atoms)
         return
     except ExtractionValidationError:
         try:
             normalized = _normalize_expression_tokens(tokens)
         except ExtractionValidationError:
-            _mark_atoms_review_required(atoms)
+            _mark_atoms_review_required(atoms, segment_atoms)
             return
         pairs = _balanced_parenthesis_pairs(normalized)
         if pairs is None:
-            _mark_atoms_review_required(atoms)
+            _mark_atoms_review_required(atoms, segment_atoms)
             return
         broken_intervals: list[tuple[int, int]] = []
         broken_indices: set[int] = set()
@@ -979,7 +984,7 @@ def _parse_segment_and_mark(tokens: list[_Token], atoms: list[_Atom]) -> None:
                     if token.kind == "ATOM" and token.atom_index is not None:
                         broken_indices.add(token.atom_index)
         if not broken_intervals:
-            _mark_atoms_review_required(atoms)
+            _mark_atoms_review_required(atoms, segment_atoms)
             return
         _mark_atoms_review_required(atoms, broken_indices)
         removed: set[int] = set()
@@ -992,7 +997,7 @@ def _parse_segment_and_mark(tokens: list[_Token], atoms: list[_Atom]) -> None:
                 return
             parsed = _parse_expression(normalized_remaining, atoms)
         except ExtractionValidationError:
-            _mark_atoms_review_required(atoms)
+            _mark_atoms_review_required(atoms, segment_atoms)
             return
         _mark_or_paths(parsed, [], atoms)
         return
