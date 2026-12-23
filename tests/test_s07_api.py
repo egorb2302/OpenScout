@@ -205,7 +205,7 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
             content=(
                 "Summary\n"
                 "Built Python services; contact alice@example.com or +1 (555) 123-4567; "
-                "иван@пример.рф; Contact: 6123 4567; "
+                "иван@пример.рф; Contact: 6123 4567 zzcontrol; "
                 "@zzhandle https://t.me/zzchannel https://zzprofile.t.me "
                 "tg://resolve?start=hello&domain=zzresolve zzplain.t.me "
                 "tg://resolve?domain=zzdomain&start=hello "
@@ -253,6 +253,7 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
             assert needle not in text
             assert needle not in unescaped
         assert "contact omitted" in unescaped
+        assert "zzcontrol" in unescaped
         assert "<img" not in text
         assert "![img](" not in text
         assert "](https://evil.example" not in text
@@ -262,4 +263,43 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
         assert "\\| pipe" in text or "pipe" in text
         assert "Report date (UTC)" in text
         assert "not the whole labor market" in text
+    await app.state.engine.dispose()
+
+
+async def test_export_removes_short_phone_when_quote_clips_its_context(
+    test_url: str, tmp_path
+) -> None:
+    app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S07 export clipped phone")
+        await import_source(
+            client,
+            space["id"],
+            kind="vacancy",
+            title="Backend Engineer - Clip Co",
+            content=(
+                "Clip Co is hiring a Backend Engineer for services.\n\n"
+                "Requirements (required):\n"
+                "- Python.\n"
+            ),
+            metadata={"language": "en"},
+        )
+        resume_content = "Contact: 6123 4567 for " + "x" * 959 + " Python projects zzcontrol.\n"
+        await import_source(
+            client,
+            space["id"],
+            kind="resume",
+            title="Resume clip",
+            content=resume_content,
+            metadata={"language": "en"},
+        )
+        report = await create_report(client, space["id"], "export-clip-1")
+        export = await client.get(f"/api/v1/reports/{report['report_id']}/export")
+        assert export.status_code == 200, export.text
+        text = export.text
+        unescaped = html.unescape(re.sub(r"\\(.)", r"\1", text))
+        assert "6123" not in text
+        assert "6123" not in unescaped
+        assert "Contact\\:" not in text
+        assert "zzcontrol" in unescaped
     await app.state.engine.dispose()

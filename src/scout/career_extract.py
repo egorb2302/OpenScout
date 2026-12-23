@@ -10,6 +10,7 @@ from langchain_core.output_parsers import PydanticOutputParser
 from langchain_core.runnables import RunnableLambda
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from scout.contacts import trim_quote_contacts
 from scout.limits import ensure_text_clean
 from scout.skills import SKILL_BY_ID, match_skills
 
@@ -448,9 +449,10 @@ def _parse_text_salary(text: str) -> SalaryRange | None:
         ):
             continue
 
-        def parse_amount(number: str, thousands: bool) -> int | None:
+        def parse_amount(number: str, explicit_k: bool, shared_k: bool) -> int | None:
             digits = int(re.sub(r"[ ,]", "", number))
-            if thousands:
+            has_separator = "," in number or " " in number
+            if explicit_k or (shared_k and not has_separator and digits < 1000):
                 digits *= 1000
             return digits if 0 <= digits <= MAX_SALARY_AMOUNT else None
 
@@ -469,10 +471,12 @@ def _parse_text_salary(text: str) -> SalaryRange | None:
             currency = next(iter(resolved_currencies))
             if currency not in {"USD", "EUR", "GBP", "RUB"}:
                 continue
-            thousands = bool(match.group("min_k") or match.group("max_k"))
-            amount_min = parse_amount(match.group("min"), thousands)
+            min_k = match.group("min_k")
+            max_k = match.group("max_k")
+            shared_k = bool(min_k or max_k)
+            amount_min = parse_amount(match.group("min"), bool(min_k), shared_k)
             amount_max = (
-                parse_amount(match.group("max"), thousands)
+                parse_amount(match.group("max"), bool(max_k), shared_k)
                 if match.group("max") is not None
                 else None
             )
@@ -581,6 +585,14 @@ def _quote_span(
     if match_start < local_start:
         local_start = match_start
         local_end = min(len(line_content), local_start + MAX_EVIDENCE_QUOTE_CHARS)
+    local_start, local_end = trim_quote_contacts(
+        line_content,
+        local_start,
+        local_end,
+        match_start,
+        match_end,
+        MAX_EVIDENCE_QUOTE_CHARS,
+    )
     return line_start + local_start, line_start + local_end
 
 

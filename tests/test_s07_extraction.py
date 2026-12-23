@@ -234,6 +234,18 @@ def test_salary_adjacent_currency_prefix_and_shared_range_multiplier() -> None:
     assert shared.extraction.salary.amount_min == 120000
     assert shared.extraction.salary.amount_max == 150000
     assert shared.extraction.salary.currency == "USD"
+    mixed = extract_vacancy(
+        "Mixed Co is hiring a Backend Engineer for services.\n\n"
+        "Salary: $120k–$150,000.\n\n"
+        "Requirements (required):\n"
+        "- Python.\n",
+        title="Backend Engineer — Mixed Co",
+        metadata={},
+    )
+    assert mixed.extraction.salary is not None
+    assert mixed.extraction.salary.amount_min == 120000
+    assert mixed.extraction.salary.amount_max == 150000
+    assert mixed.extraction.salary.currency == "USD"
 
 
 def test_salary_currency_mismatch_is_ignored() -> None:
@@ -291,6 +303,8 @@ def test_profile_classification_clause_action_and_guards() -> None:
     assert cls("I’d build a RAG pipeline.", "resume") == "intention"
     assert cls("Can you build a RAG pipeline?", "resume") == "unclassified"
     assert cls("Can you build a RAG pipeline", "resume") == "unclassified"
+    assert cls("I plan to: build a RAG pipeline.", "resume") == "intention"
+    assert cls("Lead Python Developer", "resume", "python") == "unclassified"
     assert cls("I failed to build a RAG pipeline.", "resume") == "negative"
     assert cls("I haven’t used RAG.", "resume") == "negative"
     assert cls("She hasn't used RAG.", "resume") == "negative"

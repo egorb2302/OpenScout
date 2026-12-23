@@ -24,6 +24,13 @@ from scout.career_extract import (
     parse_vacancy_text,
 )
 from scout.config import Settings
+from scout.contacts import (
+    CONTACT_URL_RE,
+    EMAIL_RE,
+    URL_RE,
+    redact_contacts,
+    trim_quote_contacts,
+)
 from scout.corpus.ids import DEMO_WORKSPACE_ID
 from scout.errors import ApiError
 from scout.limits import (
@@ -146,7 +153,7 @@ ACTION_VERB_RE = re.compile(
     r"validated|validating|validate|loaded|loading|load|tested|testing|test|"
     r"integrated|integrating|integrate|evaluated|evaluating|evaluate|analyzed|"
     r"analyzing|analyze|shipped|shipping|ship|delivered|delivering|deliver|owned|"
-    r"own|led|lead|configured|configuring|configure|administered|administering|"
+    r"own|led|configured|configuring|configure|administered|administering|"
     r"administer|scripted|scripting|script|prototyped|prototyping|prototype|"
     r"checked|checking|check|fixed|fixing|fix|optimized|optimizing|optimize|"
     r"migrated|migrating|migrate|architected|architecting|architect|"
@@ -185,24 +192,6 @@ CONTRAST_RE = re.compile(
     re.IGNORECASE,
 )
 TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9_+#.]+")
-EMAIL_RE = re.compile(r"[\w.%+-]+@[\w.-]+")
-URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
-CONTACT_URL_RE = re.compile(
-    r"(?i)(?<![\w.-])(?:https?://)?(?:[A-Za-z0-9_-]+\.)*(?:t\.me|telegram\.me)"
-    r"(?:/[^\s<>()\[\]\"']*)?|"
-    r"tg://[^\s<>()\[\]\"']+|"
-    r"(?<![\w.-])(?:https?://)?(?:[A-Za-z0-9_-]+\.)*(?:wa\.me|wa\.link|"
-    r"whatsapp\.com|signal\.me|vk\.com|instagram\.com|facebook\.com|fb\.com|"
-    r"linkedin\.com/(?:in|pub)|discord\.gg|discord\.com/invite)"
-    r"/[^\s<>()\[\]\"']+"
-)
-HANDLE_RE = re.compile(r"(?<![\w.])@[A-Za-z0-9_]{2,}(?:\.[A-Za-z0-9_]+)*")
-PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{5,}\d)(?!\d)")
-PHONE_CONTEXT_RE = re.compile(
-    r"(?:contact|phone|tel(?:ephone)?|call|mobile|cell|whatsapp|telegram|"
-    r"контакт\w*|телефон\w*|тел\.?|звон\w*|моб\w*|сот\w*)[^\n]{0,40}$",
-    re.IGNORECASE,
-)
 
 
 def _now() -> datetime:
@@ -596,6 +585,19 @@ async def _build_profile_evidence(
                     base_start,
                     base_end,
                 )
+                window_start = max(0, base_start - 60)
+                window_end = min(len(version_text), base_end)
+                window_text = version_text[window_start:window_end]
+                trimmed_start, trimmed_end = trim_quote_contacts(
+                    window_text,
+                    quote_start - window_start,
+                    quote_end - window_start,
+                    passage.char_start + local_match.start - window_start,
+                    passage.char_start + local_match.end - window_start,
+                    MAX_QUOTE_CHARS,
+                )
+                quote_start = window_start + trimmed_start
+                quote_end = window_start + trimmed_end
                 dedupe_key = (passage.version_id, quote_start, quote_end)
                 existing = candidate_map.get(dedupe_key)
                 if existing is not None:
@@ -2880,27 +2882,6 @@ async def _promote_representative(
             await session.execute(
                 text("SELECT set_config('scout.allow_evidence_repage', 'off', true)")
             )
-
-
-def redact_contacts(value: str) -> str:
-    phone_source = ""
-    short_phone_floor = 7
-
-    def phone_replacement(match: re.Match[str]) -> str:
-        digits = sum(1 for char in match.group(0) if char.isdigit())
-        if digits >= 10:
-            return "[contact omitted]"
-        if digits >= short_phone_floor:
-            prefix = phone_source[max(0, match.start() - 60) : match.start()]
-            if PHONE_CONTEXT_RE.search(prefix):
-                return "[contact omitted]"
-        return match.group(0)
-
-    result = CONTACT_URL_RE.sub("[contact omitted]", value)
-    result = EMAIL_RE.sub("[contact omitted]", result)
-    phone_source = result
-    result = PHONE_RE.sub(phone_replacement, phone_source)
-    return HANDLE_RE.sub("[contact omitted]", result)
 
 
 def escape_export_text(value: str) -> str:
