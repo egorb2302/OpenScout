@@ -230,11 +230,32 @@ OTHER_SUBJECT_RE = re.compile(
     r"other\s+(?:engineer|developer|person))\b",
     re.IGNORECASE,
 )
-OTHER_AGENT_BY_RE = re.compile(
-    r"(?<![\w])by\s+([^,.;!?]+)",
-    re.IGNORECASE,
-)
+OTHER_AGENT_BY_RE = re.compile(r"(?<![\w])by\s+", re.IGNORECASE)
 WORD_RE = re.compile(r"[A-Za-zА-Яа-яЁё]+")
+METHOD_WORDS = {
+    "model",
+    "models",
+    "tools",
+    "tool",
+    "python",
+    "code",
+    "script",
+    "scripts",
+    "method",
+    "methods",
+    "means",
+    "hand",
+    "way",
+    "process",
+    "workflow",
+    "library",
+    "framework",
+    "approach",
+    "technique",
+    "techniques",
+    "algorithm",
+    "algorithms",
+}
 PERSON_AGENT_WORDS = {
     "colleague",
     "colleagues",
@@ -328,21 +349,29 @@ def _has_foreign_prefix_subject(prefix: str) -> bool:
 
 
 def _has_foreign_agent_suffix(suffix: str) -> bool:
-    for match in OTHER_AGENT_BY_RE.finditer(suffix):
-        words = WORD_RE.findall(match.group(1))
+    markers = list(OTHER_AGENT_BY_RE.finditer(suffix))
+    for index, marker in enumerate(markers):
+        phrase_end = markers[index + 1].start() if index + 1 < len(markers) else len(suffix)
+        phrase = suffix[marker.end() : phrase_end]
+        phrase = re.split(r"[,.;!?]", phrase, maxsplit=1)[0].strip()
+        words = WORD_RE.findall(phrase)
         if not words:
             continue
         first = words[0].lower()
         if first in {"me", "us", "myself", "ourselves"}:
             continue
-        if first in {"my", "our", "the", "a", "an"} and len(words) > 1:
-            if words[1].lower() in NON_AGENT_BY_WORDS:
-                continue
+        lowers = {word.lower() for word in words}
+        if lowers & PERSON_AGENT_WORDS:
             return True
-        if first in NON_AGENT_BY_WORDS:
+        if words[0][:1].isupper():
+            return True
+        if any(
+            word.lower() in NON_AGENT_BY_WORDS
+            or word.lower() in METHOD_WORDS
+            or word.lower().endswith("ing")
+            for word in words
+        ):
             continue
-        if first in PERSON_AGENT_WORDS or words[0][:1].isupper():
-            return True
         return True
     return False
 

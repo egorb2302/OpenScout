@@ -7,7 +7,7 @@
           "body": {
             "code": "demo_corpus_unavailable",
             "message": "Demo corpus is unavailable or does not match the recorded answer.",
-            "request_id": "bd051463de607aa2808537981dc5d73b",
+            "request_id": "b0e3540bc17f5f7356a506add81729be",
             "retryable": false
           },
           "status": 409
@@ -117,11 +117,11 @@
       "detail": {
         "active_meta_sample_count": 33,
         "active_sample_count": 66,
-        "detection_offset_ms": 74.422,
-        "max_active_probe_duration_ms": 28.79,
-        "max_active_sample_end_ms": 1999.636,
-        "min_active_sample_start_ms": 49.291,
-        "pull_completed_offset_ms": 2036.013,
+        "detection_offset_ms": 66.98,
+        "max_active_probe_duration_ms": 29.346,
+        "max_active_sample_end_ms": 2017.346,
+        "min_active_sample_start_ms": 45.437,
+        "pull_completed_offset_ms": 2042.793,
         "pull_start_offset_ms": 0.0
       },
       "passed": true
@@ -140,7 +140,7 @@
         "ask_known": {
           "code": "live_unavailable",
           "message": "Live model integration is not available in Scout S01.",
-          "request_id": "9feddaa5390a46fa7bb2f133439de649",
+          "request_id": "45a8886dd118b6d3785594510f12ee2c",
           "retryable": false
         },
         "demo_statuses": [
@@ -186,9 +186,9 @@
     },
     "logs_content_free": {
       "detail": {
-        "delay_log_bytes": 13496,
+        "delay_log_bytes": 13495,
         "delay_log_contains_document_content": false,
-        "demo_log_bytes": 43631,
+        "demo_log_bytes": 43618,
         "demo_log_contains_document_content": false,
         "demo_log_contains_sentinels": false,
         "demo_log_has_access_log": false,
@@ -203,7 +203,7 @@
           "upgrade",
           "head"
         ],
-        "elapsed_ms": 1377.766,
+        "elapsed_ms": 1361.467,
         "returncode": 0,
         "stderr": "",
         "stdout": ""
