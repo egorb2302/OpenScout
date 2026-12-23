@@ -207,7 +207,9 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
                 "Built Python services; contact alice@example.com or +1 (555) 123-4567; "
                 "@zzhandle https://t.me/zzchannel https://zzprofile.t.me "
                 "tg://resolve?start=hello&domain=zzresolve zzplain.t.me "
-                "tg://resolve?domain=zzdomain&start=hello; "
+                "tg://resolve?domain=zzdomain&start=hello "
+                "https://www.linkedin.com/in/zzlinkedin www.instagram.com/zzinsta "
+                "tg://resolve?text=alice@example.com&domain=zzdomain2; "
                 "<img src=x onerror=alert(1)> ![img](https://evil.example/x.png) "
                 "[click](javascript:alert(1)) | pipe.\n"
             ),
@@ -229,6 +231,11 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
             "zzresolve",
             "zzplain",
             "zzdomain",
+            "zzdomain2",
+            "zzlinkedin",
+            "zzinsta",
+            "linkedin.com",
+            "instagram.com",
             "t.me",
             "tg://",
         ):

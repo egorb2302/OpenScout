@@ -181,9 +181,10 @@ CONTACT_URL_RE = re.compile(
     r"(?i)(?<![\w.-])(?:https?://)?(?:[A-Za-z0-9_-]+\.)*(?:t\.me|telegram\.me)"
     r"(?:/[^\s<>()\[\]\"']*)?|"
     r"tg://[^\s<>()\[\]\"']+|"
-    r"(?<![\w.-])(?:https?://)?(?:wa\.me|wa\.link|api\.whatsapp\.com|"
-    r"vk\.com|instagram\.com|facebook\.com|fb\.com|linkedin\.com/(?:in|pub)|"
-    r"discord\.gg|discord\.com/invite)/[^\s<>()\[\]\"']+"
+    r"(?<![\w.-])(?:https?://)?(?:[A-Za-z0-9_-]+\.)*(?:wa\.me|wa\.link|"
+    r"api\.whatsapp\.com|vk\.com|instagram\.com|facebook\.com|fb\.com|"
+    r"linkedin\.com/(?:in|pub)|discord\.gg|discord\.com/invite)"
+    r"/[^\s<>()\[\]\"']+"
 )
 HANDLE_RE = re.compile(r"(?<![\w.])@[A-Za-z0-9_]{2,}(?:\.[A-Za-z0-9_]+)*")
 PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{7,}\d)(?!\d)")
@@ -2868,8 +2869,8 @@ def redact_contacts(value: str) -> str:
             return "[contact omitted]"
         return match.group(0)
 
-    result = EMAIL_RE.sub("[contact omitted]", value)
-    result = CONTACT_URL_RE.sub("[contact omitted]", result)
+    result = CONTACT_URL_RE.sub("[contact omitted]", value)
+    result = EMAIL_RE.sub("[contact omitted]", result)
     result = PHONE_RE.sub(phone_replacement, result)
     return HANDLE_RE.sub("[contact omitted]", result)
 
