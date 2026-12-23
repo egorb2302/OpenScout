@@ -71,7 +71,58 @@ $$ LANGUAGE plpgsql;
 """
 
 
+VALIDATE_EXISTING_SQL = """
+DO $$
+DECLARE
+    bad integer;
+BEGIN
+    SELECT count(*) INTO bad
+    FROM career_report_documents d
+    WHERE NOT d.evidence_lost
+      AND (
+          (
+              SELECT count(*) FROM career_report_versions v
+              WHERE v.document_id = d.id
+                AND v.representative
+                AND NOT v.evidence_lost
+          ) <> 1
+          OR NOT EXISTS (
+              SELECT 1 FROM career_report_versions v
+              WHERE v.document_id = d.id
+                AND v.report_id = d.report_id
+                AND v.workspace_id = d.workspace_id
+                AND v.representative
+                AND NOT v.evidence_lost
+                AND v.source_id = d.representative_source_id
+                AND v.source_version_id = d.representative_version_id
+                AND v.revision = d.representative_revision
+                AND v.content_hash = d.content_hash
+          )
+      );
+    IF bad > 0 THEN
+        RAISE EXCEPTION 'existing live career report documents have inconsistent representatives';
+    END IF;
+    SELECT count(*) INTO bad
+    FROM career_report_documents d
+    WHERE d.evidence_lost
+      AND EXISTS (
+          SELECT 1 FROM career_report_versions v
+          WHERE v.document_id = d.id
+            AND v.representative
+            AND NOT v.evidence_lost
+      );
+    IF bad > 0 THEN
+        RAISE EXCEPTION 'existing lost career report documents have live representatives';
+    END IF;
+END;
+$$;
+"""
+
+
 def upgrade() -> None:
+    op.execute("LOCK TABLE career_report_documents IN ACCESS EXCLUSIVE MODE")
+    op.execute("LOCK TABLE career_report_versions IN ACCESS EXCLUSIVE MODE")
+    op.execute(VALIDATE_EXISTING_SQL)
     op.execute(FUNCTION_SQL)
     op.execute(
         """

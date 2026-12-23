@@ -100,6 +100,12 @@ NEGATED_REQUIRED_RE = re.compile(
     r"(?<![\w])(?:not|no)\s+(?:strictly\s+)?required(?![\w])|не\s+обязательн",
     re.IGNORECASE,
 )
+LOCAL_PRIORITY_OVERRIDE_RE = re.compile(
+    r"(?<![\w])(?:not|no)\s+(?:required|mandatory|necessary)(?![\w])|"
+    r"(?<![\w])(?:optional|preferred)(?![\w])|"
+    r"не\s+обязательн|необязательн|по\s+желанию|желательн",
+    re.IGNORECASE,
+)
 BULLET_PREFIX_RE = re.compile(r"^(?:[-*•]\s+|\d+[.)]\s+)")
 MARKDOWN_HEADING_RE = re.compile(r"^#{1,6}\s+")
 OR_RE = re.compile(r"(?<![\w])(or|или)(?![\w])", re.IGNORECASE | re.UNICODE)
@@ -1013,7 +1019,7 @@ def parse_vacancy_text(text: str) -> TextFacts:
         bullet_match = BULLET_PREFIX_RE.match(stripped)
         if bullet_match is None:
             heading = _heading_priority(stripped)
-            if heading == "stop":
+            if heading in {"stop", "none"}:
                 current_priority = None
             elif heading in {"required", "preferred", "ambiguous"}:
                 current_priority = heading
@@ -1037,8 +1043,13 @@ def parse_vacancy_text(text: str) -> TextFacts:
         )
         if line_mentions:
             recognized += 1
+            local_override = LOCAL_PRIORITY_OVERRIDE_RE.search(line_content) is not None
             for mention in line_mentions:
                 mention["priority"] = current_priority
+                if local_override:
+                    mention["review_required"] = True
+                    mention["group_id"] = None
+                    mention["alternative_index"] = None
                 mentions.append(mention)
         if len(mentions) > MAX_EXTRACTION_MENTIONS:
             raise ExtractionLimitError("Too many requirement mentions")

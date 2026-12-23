@@ -248,6 +248,32 @@ async def test_duplicate_python_mentions_alternatives_conflicts_and_review(
     await app.state.engine.dispose()
 
 
+async def test_local_priority_overrides_are_unresolved_not_required(
+    test_url: str, tmp_path
+) -> None:
+    app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S07 local overrides")
+        await _vacancy(
+            client,
+            space["id"],
+            "Override vacancy",
+            (
+                "Override Co is hiring a Backend Engineer for services.\n\n"
+                "Requirements (required):\n"
+                "- Python is not required.\n"
+                "- RAG (optional).\n"
+            ),
+        )
+        report = await create_report(client, space["id"], "local-overrides-1")
+        for skill_id in ("python", "rag"):
+            skill = _skill(report, skill_id)
+            assert skill["required_count"] == 0
+            assert skill["unresolved_count"] == 1
+            assert skill["review_required_mentions"] == 1
+    await app.state.engine.dispose()
+
+
 async def test_levels_and_priority_strictness(test_url: str, tmp_path) -> None:
     app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
     async with asgi_client(app) as client:

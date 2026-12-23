@@ -325,6 +325,23 @@ def test_negated_required_heading_stops_previous_required_section() -> None:
     assert all(item.priority == "required" for item in mentions)
 
 
+def test_local_priority_overrides_and_unknown_section_reset() -> None:
+    outcome = extract_vacancy(
+        "Override Co is hiring a Backend Engineer for services.\n\n"
+        "Required:\n"
+        "- Python is not required.\n"
+        "- RAG (optional).\n\n"
+        "Our stack:\n"
+        "- Docker.\n",
+        title="Backend Engineer — Override Co",
+        metadata={},
+    )
+    mentions = outcome.extraction.requirements
+    assert {item.skill_id for item in mentions} == {"python", "rag"}
+    assert all(item.review_required for item in mentions)
+    assert all(item.group_id is None for item in mentions)
+
+
 def test_negated_required_heading_is_preferred() -> None:
     outcome = extract_vacancy(
         "Heading Co is hiring a Backend Engineer for services.\n\n"
@@ -418,6 +435,7 @@ def test_profile_classification_clause_action_and_guards() -> None:
     assert cls("Built dashboards for rag@example.org.", "resume") == "unclassified"
     assert cls("Built dashboards for https://example.org/RAG", "resume") == "unclassified"
     assert cls("My colleague built a RAG pipeline.", "resume") == "unclassified"
+    assert cls("- My colleague built a RAG pipeline.", "resume") == "unclassified"
     assert cls("RAG pipeline built by my colleague.", "resume") == "unclassified"
     assert cls("Design experience with RAG required.", "resume") == "unclassified"
     assert cls("I built dashboards and the vacancy requires RAG.", "resume") == "unclassified"

@@ -300,6 +300,60 @@ async def test_migration_0010_rejects_invalid_representative_promotion(
         await app.state.engine.dispose()
 
 
+async def test_migration_0011_rejects_existing_inconsistent_representative(
+    test_url: str, main_url: str, tmp_path
+) -> None:
+    run_alembic(test_url, "downgrade", "base")
+    app = None
+    try:
+        run_alembic(test_url, "upgrade", "0010_s07_hardening")
+        app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+        async with asgi_client(app) as client:
+            space = await create_workspace(client, "S07 0011 validation")
+            await import_source(
+                client,
+                space["id"],
+                kind="vacancy",
+                title="Validation vacancy",
+                content=(
+                    "Validation Co is hiring a Backend Engineer for services.\n\n"
+                    "Requirements (required):\n- Python engineering experience.\n"
+                ),
+                metadata={"language": "en"},
+            )
+            report = await create_report(client, space["id"], "validation-0011")
+        representative_id = fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT v.id::text FROM career_report_versions v "
+            "JOIN career_report_documents d ON d.id = v.document_id "
+            f"WHERE d.report_id = '{report['report_id']}' "
+            "AND v.representative AND NOT v.evidence_lost LIMIT 1",
+        )
+        execute_test_sql(
+            test_url,
+            main_url,
+            "UPDATE career_report_versions SET representative = false "
+            f"WHERE id = '{representative_id}'",
+        )
+        with pytest.raises(SQLAlchemyError):
+            run_alembic(test_url, "upgrade", HEAD)
+        execute_test_sql(
+            test_url,
+            main_url,
+            "UPDATE career_report_versions SET representative = true "
+            f"WHERE id = '{representative_id}'",
+        )
+        run_alembic(test_url, "upgrade", HEAD)
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+        )
+    finally:
+        run_alembic(test_url, "upgrade", HEAD)
+    if app is not None:
+        await app.state.engine.dispose()
+
+
 async def test_migration_0008_triggers_downgrade_refusal_and_clean_downgrade(
     test_url: str, main_url: str, tmp_path
 ) -> None:

@@ -9,9 +9,10 @@ CONTACT_URL_RE = re.compile(
     r"tg://[^\s<>()\[\]\"']+|"
     r"(?<![\w.-])(?:https?://)?(?:[A-Za-z0-9_-]+\.)*(?:wa\.me|wa\.link|"
     r"whatsapp\.com|signal\.me|m\.me|vk\.com|instagram\.com|facebook\.com|fb\.com|"
+    r"x\.com|twitter\.com|teams\.microsoft\.com|teams\.live\.com|"
     r"linkedin\.com/(?:in|pub)|discord\.gg|discord\.com/invite)"
     r"/[^\s<>()\[\]\"']+|"
-    r"skype:[^\s<>()\[\]\"']+"
+    r"(?:skype|msteams):[^\s<>()\[\]\"']+"
 )
 HANDLE_RE = re.compile(r"(?<![\w.])@[A-Za-z0-9_]{2,}(?:\.[A-Za-z0-9_]+)*")
 PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s()./\-\u2010-\u2015\u2212]{5,}\d)(?!\d)")

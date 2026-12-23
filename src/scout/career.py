@@ -212,9 +212,10 @@ SUBJECT_CHANGE_RE = re.compile(
     re.IGNORECASE,
 )
 OTHER_SUBJECT_RE = re.compile(
-    r"^\s*(?:(?:my|our|the|a|an)\s+)?(?:colleague|colleagues|teammate|teammates|"
-    r"coworker|coworkers|manager|supervisor|boss|friend|partner|client|vendor|team|"
-    r"someone|somebody|he|she|they|other\s+(?:engineer|developer|person))\b",
+    r"^\s*(?:(?:[-*•]|\d+[.)])\s+)*(?:(?:my|our|the|a|an)\s+)?(?:colleague|"
+    r"colleagues|teammate|teammates|coworker|coworkers|manager|supervisor|boss|"
+    r"friend|partner|client|vendor|team|someone|somebody|he|she|they|"
+    r"other\s+(?:engineer|developer|person))\b",
     re.IGNORECASE,
 )
 OTHER_AGENT_SUFFIX_RE = re.compile(
