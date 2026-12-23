@@ -1,4 +1,6 @@
 import asyncio
+import html
+import re
 from typing import Any
 
 from scout.corpus.generator import load_corpus
@@ -203,8 +205,9 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
             content=(
                 "Summary\n"
                 "Built Python services; contact alice@example.com or +1 (555) 123-4567; "
-                "@synthetic_handle https://t.me/synthetic_handle "
-                "https://synthetic_user.t.me tg://resolve?domain=synthetic_user2; "
+                "@zzhandle https://t.me/zzchannel https://zzprofile.t.me "
+                "tg://resolve?start=hello&domain=zzresolve zzplain.t.me "
+                "tg://resolve?domain=zzdomain&start=hello; "
                 "<img src=x onerror=alert(1)> ![img](https://evil.example/x.png) "
                 "[click](javascript:alert(1)) | pipe.\n"
             ),
@@ -215,14 +218,23 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
         export = await client.get(f"/api/v1/reports/{report_id}/export")
         assert export.status_code == 200, export.text
         text = export.text
-        assert "alice@example.com" not in text
-        assert "555" not in text
-        assert "@synthetic_handle" not in text
-        assert "synthetic_handle" not in text
-        assert "synthetic_user" not in text
-        assert "t.me" not in text
-        assert "tg://" not in text
-        assert "contact omitted" in text
+        unescaped = html.unescape(re.sub(r"\\(.)", r"\1", text))
+        for needle in (
+            "alice@example.com",
+            "555",
+            "@zzhandle",
+            "zzhandle",
+            "zzchannel",
+            "zzprofile",
+            "zzresolve",
+            "zzplain",
+            "zzdomain",
+            "t.me",
+            "tg://",
+        ):
+            assert needle not in text
+            assert needle not in unescaped
+        assert "contact omitted" in unescaped
         assert "<img" not in text
         assert "![img](" not in text
         assert "](https://evil.example" not in text

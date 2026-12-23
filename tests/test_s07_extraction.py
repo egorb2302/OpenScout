@@ -146,6 +146,24 @@ def test_deep_nested_parentheses_become_review_required_not_recursion_error() ->
     assert all(item.evidence.quote for item in mentions)
 
 
+def test_level_boundaries_do_not_split_skill_names() -> None:
+    text = (
+        "Dot Co is hiring a Platform Engineer for services.\n\n"
+        "Work mode: remote. Posted: 2026-11-01.\n\n"
+        "Requirements (required):\n"
+        "- Node.js expert.\n"
+        "- React.js expert.\n"
+        "- .NET expert.\n"
+        "- Node.js basics.\n"
+    )
+    outcome = extract_vacancy(text, title="Platform Engineer — Dot Co", metadata={})
+    levels = {(item.skill_id, item.level) for item in outcome.extraction.requirements}
+    assert ("nodejs", "strong") in levels
+    assert ("react", "strong") in levels
+    assert ("dotnet", "strong") in levels
+    assert ("nodejs", "basic") in levels
+
+
 def test_requirement_mention_limit_is_checked_before_line_parsing() -> None:
     text = (
         "Many Co is hiring a Backend Engineer for services.\n\n"

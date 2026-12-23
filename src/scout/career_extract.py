@@ -500,10 +500,36 @@ LEVEL_BOUNDARY_RE = re.compile(
 )
 
 
-def _level_segments(line: str) -> tuple[list[tuple[int, int]], list[int]]:
+@dataclass(slots=True)
+class _Atom:
+    start: int
+    end: int
+    skill_id: str
+    skill_label: str
+    group_id: UUID | None = None
+    alternative_index: int | None = None
+    review_required: bool = False
+
+
+def _level_segments(
+    line: str,
+    atoms: list[_Atom],
+) -> tuple[list[tuple[int, int]], list[int]]:
+    atom_starts = [atom.start for atom in atoms]
     segments: list[tuple[int, int]] = []
     start = 0
     for boundary in LEVEL_BOUNDARY_RE.finditer(line):
+        index = bisect_right(atom_starts, boundary.start()) - 1
+        inside_atom = (
+            index >= 0
+            and atoms[index].start < boundary.end()
+            and boundary.start() < atoms[index].end
+        )
+        if not inside_atom and index + 1 < len(atoms):
+            next_atom = atoms[index + 1]
+            inside_atom = next_atom.start < boundary.end() and boundary.start() < next_atom.end
+        if inside_atom:
+            continue
         if boundary.start() > start:
             segments.append((start, boundary.start()))
         start = boundary.end()
@@ -553,17 +579,6 @@ class _Token:
     end: int
     atom_index: int | None = None
     op: str | None = None
-
-
-@dataclass(slots=True)
-class _Atom:
-    start: int
-    end: int
-    skill_id: str
-    skill_label: str
-    group_id: UUID | None = None
-    alternative_index: int | None = None
-    review_required: bool = False
 
 
 @dataclass(slots=True)
@@ -750,7 +765,7 @@ def _build_mentions(
     if not atoms:
         return []
     _parse_and_mark_expression(line_content, atoms)
-    segments, segment_starts = _level_segments(line_content)
+    segments, segment_starts = _level_segments(line_content, atoms)
     mentions: list[dict[str, Any]] = []
     for atom in atoms:
         level = _extract_mention_level(line_content, segments, segment_starts, atom.start)
