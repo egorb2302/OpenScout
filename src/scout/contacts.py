@@ -1,7 +1,7 @@
 import re
 
 CONTACT_OMITTED = "[contact omitted]"
-EMAIL_RE = re.compile(r"[\w.%+-]+@[\w.-]+")
+EMAIL_RE = re.compile(r"(?<![\w.%+-])[\w.%+-]+@[\w.-]+")
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
 CONTACT_URL_RE = re.compile(
     r"(?i)(?<![\w.-])(?:https?://)?(?:[A-Za-z0-9_-]+\.)*(?:t\.me|telegram\.me)"
@@ -15,8 +15,9 @@ CONTACT_URL_RE = re.compile(
 HANDLE_RE = re.compile(r"(?<![\w.])@[A-Za-z0-9_]{2,}(?:\.[A-Za-z0-9_]+)*")
 PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{5,}\d)(?!\d)")
 PHONE_CONTEXT_RE = re.compile(
-    r"(?:contact|phone|tel(?:ephone)?|call|mobile|cell|whatsapp|telegram|"
-    r"контакт\w*|телефон\w*|тел\.?|звон\w*|моб\w*|сот\w*)[^\n]{0,40}$",
+    r"(?:contact|phone|tel(?:ephone)?|call|mobile|cell|whatsapp|telegram|reach|"
+    r"text|sms|number|dial|ring|ping|find|контакт\w*|телефон\w*|тел\.?|звон\w*|"
+    r"моб\w*|сот\w*)[^\n]{0,40}$",
     re.IGNORECASE,
 )
 SHORT_PHONE_FLOOR = 7
@@ -49,12 +50,13 @@ def trim_quote_contacts(
     match_start: int,
     match_end: int,
     max_chars: int,
+    spans: list[tuple[int, int, bool]] | None = None,
 ) -> tuple[int, int]:
-    spans = contact_spans(text)
+    contact_spans_list = spans if spans is not None else contact_spans(text)
     changed = True
     while changed:
         changed = False
-        for start, end, needs_context in spans:
+        for start, end, needs_context in contact_spans_list:
             if end <= quote_start or start >= quote_end:
                 continue
             full_inside = quote_start <= start and end <= quote_end

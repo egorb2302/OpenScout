@@ -28,6 +28,7 @@ from scout.contacts import (
     CONTACT_URL_RE,
     EMAIL_RE,
     URL_RE,
+    contact_spans,
     redact_contacts,
     trim_quote_contacts,
 )
@@ -112,7 +113,8 @@ NEGATION_RU_WORDS = {"нет", "не", "без", "никогда"}
 INTENTION_WORD_RE = re.compile(
     r"(?<![\w])(interested|interest|want|wants|wanted|plan|plans|planned|planning|"
     r"goal|target|prefer|prefers|preferred|would|will|could|might|may|should|hope|"
-    r"hoping|aim|aspire|wish|if|going)(?![\w])",
+    r"hoping|aim|aspire|wish|if|going|intend|intends|intended|intending|need|needs|"
+    r"needed|needing|must)(?![\w])",
     re.IGNORECASE,
 )
 INTENTION_CONTRACTION_RE = re.compile(
@@ -149,7 +151,7 @@ ACTION_VERB_RE = re.compile(
     r"(?<![\w])(?:built|building|build|developed|developing|develop|implemented|"
     r"implementing|implement|wrote|written|writing|write|created|creating|create|"
     r"maintained|maintaining|maintain|designed|designing|design|deployed|deploying|"
-    r"deploy|automated|automating|automate|used|using|use|worked|working|work|"
+    r"deploy|automated|automating|automate|used|using|use|worked|working|"
     r"validated|validating|validate|loaded|loading|load|tested|testing|test|"
     r"integrated|integrating|integrate|evaluated|evaluating|evaluate|analyzed|"
     r"analyzing|analyze|shipped|shipping|ship|delivered|delivering|deliver|owned|"
@@ -189,6 +191,14 @@ RELATIVE_RE = re.compile(
 )
 CONTRAST_RE = re.compile(
     r"(?<![\w])(but|however|while|whereas|но|а)(?![\w])",
+    re.IGNORECASE,
+)
+SUBJECT_CHANGE_RE = re.compile(
+    r"(?<![\w])(?:and|but|while|whereas|и|а|но)\s+(?:the|a|an|this|that|these|those|"
+    r"it|they|we|he|she|i|you|our|my|their|his|her|its|вакансия|компания|"
+    r"работодатель|мы|они|он|она|оно|это|этот|эта|эти|наш|наша|наши|их|его|её|ее)"
+    r"(?![\w])|(?<![\w])(?:requires?|needs?|expects?|seeking|looking for|hiring|"
+    r"demands?)(?![\w])",
     re.IGNORECASE,
 )
 TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9_+#.]+")
@@ -563,6 +573,7 @@ async def _build_profile_evidence(
                 continue
             if version_text[passage.char_start : passage.char_end] != chunk_text:
                 continue
+            contact_span_cache: dict[tuple[int, int], list[tuple[int, int, bool]]] = {}
             for local_match in local_matches:
                 sentence_start, sentence_end = _sentence_bounds(
                     chunk_text, local_match.start, local_match.end
@@ -587,7 +598,12 @@ async def _build_profile_evidence(
                 )
                 window_start = max(0, base_start - 60)
                 window_end = min(len(version_text), base_end)
+                window_key = (window_start, window_end)
                 window_text = version_text[window_start:window_end]
+                window_spans = contact_span_cache.get(window_key)
+                if window_spans is None:
+                    window_spans = contact_spans(window_text)
+                    contact_span_cache[window_key] = window_spans
                 trimmed_start, trimmed_end = trim_quote_contacts(
                     window_text,
                     quote_start - window_start,
@@ -595,6 +611,7 @@ async def _build_profile_evidence(
                     passage.char_start + local_match.start - window_start,
                     passage.char_start + local_match.end - window_start,
                     MAX_QUOTE_CHARS,
+                    window_spans,
                 )
                 quote_start = window_start + trimmed_start
                 quote_end = window_start + trimmed_end
@@ -838,6 +855,9 @@ def _association_practice(
     for action in action_matches:
         action_start, action_end = action.start(), action.end()
         if action_end <= match_start:
+            before_gap = sentence[action_end:match_start]
+            if SUBJECT_CHANGE_RE.search(before_gap):
+                continue
             if _meta_between(sentence, action_end, match_start):
                 continue
             other_before = any(
@@ -848,11 +868,12 @@ def _association_practice(
             )
             if not other_before:
                 return True
-            before_gap = sentence[action_end:match_start]
             if PREPOSITION_RE.search(before_gap):
                 return True
         elif action_start >= match_end:
             gap = sentence[match_end:action_start]
+            if SUBJECT_CHANGE_RE.search(gap):
+                continue
             if _meta_between(sentence, match_end, action_start):
                 continue
             other_between = any(

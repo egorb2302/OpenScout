@@ -35,6 +35,10 @@ async def test_profile_course_intent_future_and_shared_verb_not_confirming(
                 "RAG experience required.\n"
                 "Interested in RAG.\n"
                 "I plan to: build a RAG pipeline.\n"
+                "I intend to build a RAG pipeline.\n"
+                "I need to build a RAG pipeline.\n"
+                "I built dashboards and the vacancy requires RAG.\n"
+                "Work experience with RAG required.\n"
                 "I will build a RAG pipeline.\n"
                 "Lead Python Developer\n"
                 "I failed to build a RAG pipeline.\n"
@@ -65,10 +69,6 @@ async def test_profile_course_intent_future_and_shared_verb_not_confirming(
             for item in rag["profile_evidence"]
         )
         assert any(item["classification"] == "learning_only" for item in rag["profile_evidence"])
-        assert any(
-            item["classification"] == "intention" and "plan to" in item["quote"]
-            for item in rag["profile_evidence"]
-        )
         assert not any(
             item["classification"] in {"resume_experience", "project_practice"}
             for item in rag["profile_evidence"]

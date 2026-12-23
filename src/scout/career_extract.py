@@ -3,6 +3,7 @@ import re
 from bisect import bisect_right
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import Decimal, InvalidOperation
 from typing import Any, Literal, cast
 from uuid import UUID, uuid4
 
@@ -10,7 +11,7 @@ from langchain_core.output_parsers import PydanticOutputParser
 from langchain_core.runnables import RunnableLambda
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from scout.contacts import trim_quote_contacts
+from scout.contacts import contact_spans, trim_quote_contacts
 from scout.limits import ensure_text_clean
 from scout.skills import SKILL_BY_ID, match_skills
 
@@ -129,10 +130,11 @@ RU_ROLE_RE = re.compile(
 )
 SALARY_NUMBER_RE = re.compile(
     r"(?P<currency>USD|EUR|GBP|RUB|\$|€|£|₽)?\s*"
-    r"(?P<min>\d{1,3}(?:[ ,]\d{3})+|\d{1,12})(?P<min_k>[kK])?"
+    r"(?P<min>\d{1,3}(?:[ ,]\d{3})+|\d{1,12})(?:\.(?P<min_frac>\d+))?(?P<min_k>[kK])?"
     r"(?:\s*(?:-|–|—|to|до)\s*"
     r"(?P<currency_range>USD|EUR|GBP|RUB|\$|€|£|₽)?\s*"
-    r"(?P<max>\d{1,3}(?:[ ,]\d{3})+|\d{1,12})(?P<max_k>[kK])?)?"
+    r"(?P<max>\d{1,3}(?:[ ,]\d{3})+|\d{1,12})(?:\.(?P<max_frac>\d+))?"
+    r"(?P<max_k>[kK])?)?"
     r"(?:\s*(?P<currency2>USD|EUR|GBP|RUB|\$|€|£|₽)(?!\s*\d))?",
     re.UNICODE,
 )
@@ -449,12 +451,26 @@ def _parse_text_salary(text: str) -> SalaryRange | None:
         ):
             continue
 
-        def parse_amount(number: str, explicit_k: bool, shared_k: bool) -> int | None:
-            digits = int(re.sub(r"[ ,]", "", number))
+        def parse_amount(
+            number: str,
+            fraction: str | None,
+            explicit_k: bool,
+            shared_k: bool,
+        ) -> int | None:
+            cleaned = re.sub(r"[ ,]", "", number)
+            if fraction:
+                cleaned = f"{cleaned}.{fraction}"
+            try:
+                value = Decimal(cleaned)
+            except InvalidOperation:
+                return None
             has_separator = "," in number or " " in number
-            if explicit_k or (shared_k and not has_separator and digits < 1000):
-                digits *= 1000
-            return digits if 0 <= digits <= MAX_SALARY_AMOUNT else None
+            if explicit_k or (shared_k and not has_separator and value < 1000):
+                value *= 1000
+            if value != value.to_integral_value():
+                return None
+            amount = int(value)
+            return amount if 0 <= amount <= MAX_SALARY_AMOUNT else None
 
         for match in SALARY_NUMBER_RE.finditer(line):
             resolved_currencies = {
@@ -474,12 +490,18 @@ def _parse_text_salary(text: str) -> SalaryRange | None:
             min_k = match.group("min_k")
             max_k = match.group("max_k")
             shared_k = bool(min_k or max_k)
-            amount_min = parse_amount(match.group("min"), bool(min_k), shared_k)
+            amount_min = parse_amount(
+                match.group("min"), match.group("min_frac"), bool(min_k), shared_k
+            )
+            if amount_min is None:
+                continue
             amount_max = (
-                parse_amount(match.group("max"), bool(max_k), shared_k)
+                parse_amount(match.group("max"), match.group("max_frac"), bool(max_k), shared_k)
                 if match.group("max") is not None
                 else None
             )
+            if match.group("max") is not None and amount_max is None:
+                continue
             try:
                 return SalaryRange(
                     amount_min=amount_min,
@@ -572,6 +594,7 @@ def _quote_span(
     line_start: int,
     match_start: int,
     match_end: int,
+    spans: list[tuple[int, int, bool]] | None = None,
 ) -> tuple[int, int]:
     if len(line_content) <= MAX_EVIDENCE_QUOTE_CHARS:
         return line_start, line_start + len(line_content)
@@ -592,6 +615,7 @@ def _quote_span(
         match_start,
         match_end,
         MAX_EVIDENCE_QUOTE_CHARS,
+        spans,
     )
     return line_start + local_start, line_start + local_end
 
@@ -833,10 +857,15 @@ def _build_mentions(
         return []
     _parse_and_mark_expression(line_content, atoms)
     segments, segment_starts = _level_segments(line_content, atoms)
+    line_spans = (
+        contact_spans(line_content) if len(line_content) > MAX_EVIDENCE_QUOTE_CHARS else None
+    )
     mentions: list[dict[str, Any]] = []
     for atom in atoms:
         level = _extract_mention_level(line_content, segments, segment_starts, atom.start)
-        quote_start, quote_end = _quote_span(line_content, line_start, atom.start, atom.end)
+        quote_start, quote_end = _quote_span(
+            line_content, line_start, atom.start, atom.end, line_spans
+        )
         quote = line_content[quote_start - line_start : quote_end - line_start]
         mentions.append(
             {

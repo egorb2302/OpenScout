@@ -248,6 +248,42 @@ def test_salary_adjacent_currency_prefix_and_shared_range_multiplier() -> None:
     assert mixed.extraction.salary.currency == "USD"
 
 
+def test_salary_decimal_formats_and_rejection() -> None:
+    decimal_usd = extract_vacancy(
+        "Decimal Co is hiring a Backend Engineer for services.\n\n"
+        "Salary: 5,000.00 USD.\n\n"
+        "Requirements (required):\n"
+        "- Python.\n",
+        title="Backend Engineer — Decimal Co",
+        metadata={},
+    )
+    assert decimal_usd.extraction.salary is not None
+    assert decimal_usd.extraction.salary.amount_min == 5000
+    assert decimal_usd.extraction.salary.amount_max is None
+    assert decimal_usd.extraction.salary.currency == "USD"
+    decimal_k = extract_vacancy(
+        "Decimal K Co is hiring a Backend Engineer for services.\n\n"
+        "Salary: USD 120.5k.\n\n"
+        "Requirements (required):\n"
+        "- Python.\n",
+        title="Backend Engineer — Decimal K Co",
+        metadata={},
+    )
+    assert decimal_k.extraction.salary is not None
+    assert decimal_k.extraction.salary.amount_min == 120500
+    assert decimal_k.extraction.salary.amount_max is None
+    assert decimal_k.extraction.salary.currency == "USD"
+    rejected = extract_vacancy(
+        "Fraction Co is hiring a Backend Engineer for services.\n\n"
+        "Salary: USD 5,000.005.\n\n"
+        "Requirements (required):\n"
+        "- Python.\n",
+        title="Backend Engineer — Fraction Co",
+        metadata={},
+    )
+    assert rejected.extraction.salary is None
+
+
 def test_salary_currency_mismatch_is_ignored() -> None:
     outcome = extract_vacancy(
         "Mismatch Co is hiring a Backend Engineer for services.\n\n"
@@ -281,6 +317,18 @@ def test_skill_limit_short_circuits_long_repeated_line() -> None:
         extract_vacancy(text, title="Many Engineer — Many Co", metadata={})
 
 
+def test_long_requirement_line_computes_two_mentions_and_quotes() -> None:
+    text = (
+        "Long Co is hiring a Backend Engineer for services.\n\n"
+        "Requirements (required):\n"
+        "- " + "a" * 8000 + " Python and Java.\n"
+    )
+    outcome = extract_vacancy(text, title="Long Engineer — Long Co", metadata={})
+    skills = {item.skill_id for item in outcome.extraction.requirements}
+    assert skills == {"python", "java"}
+    assert all(item.evidence.quote for item in outcome.extraction.requirements)
+
+
 def test_profile_classification_clause_action_and_guards() -> None:
     def cls(sentence: str, kind: str, skill: str = "rag") -> str:
         matches = [item for item in match_skills(sentence) if item.skill_id == skill]
@@ -304,6 +352,10 @@ def test_profile_classification_clause_action_and_guards() -> None:
     assert cls("Can you build a RAG pipeline?", "resume") == "unclassified"
     assert cls("Can you build a RAG pipeline", "resume") == "unclassified"
     assert cls("I plan to: build a RAG pipeline.", "resume") == "intention"
+    assert cls("I intend to build a RAG pipeline.", "resume") == "intention"
+    assert cls("I need to build a RAG pipeline.", "resume") == "intention"
+    assert cls("I built dashboards and the vacancy requires RAG.", "resume") == "unclassified"
+    assert cls("Work experience with RAG required.", "resume") == "unclassified"
     assert cls("Lead Python Developer", "resume", "python") == "unclassified"
     assert cls("I failed to build a RAG pipeline.", "resume") == "negative"
     assert cls("I haven’t used RAG.", "resume") == "negative"
