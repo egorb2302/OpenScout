@@ -371,6 +371,12 @@ def _secret_candidates(main_url: str, test_url: str) -> list[str]:
         candidates.add(sentinel)
         candidates.add(quote(sentinel, safe=""))
     candidates.add("local-stub-key")
+    for env_key in ("SCOUT_LANGFUSE_SECRET_KEY", "SCOUT_LIVE_MODEL_API_KEY"):
+        env_value = os.environ.get(env_key, "")
+        if env_value:
+            candidates.add(env_value)
+            candidates.add(quote(env_value, safe=""))
+    candidates.add("sk-lf-acceptance-sentinel")
     return sorted(value for value in candidates if len(value) >= 6 and value != "scout")
 
 
@@ -400,6 +406,19 @@ def _scan_evidence_for_secrets(
     }
 
 
+def _clean_base_env() -> dict[str, str]:
+    stripped_prefixes = (
+        "SCOUT_LIVE_MODEL",
+        "SCOUT_LANGFUSE",
+        "SCOUT_TRACING",
+        "LANGFUSE_",
+        "OTEL_",
+    )
+    return {
+        key: value for key, value in os.environ.items() if not key.startswith(stripped_prefixes)
+    }
+
+
 def _start_uvicorn(
     *,
     port: int,
@@ -411,9 +430,7 @@ def _start_uvicorn(
     storage_dir: Path | None = None,
     extra_env: dict[str, str] | None = None,
 ) -> tuple[subprocess.Popen[bytes], Any]:
-    env = {
-        key: value for key, value in os.environ.items() if not key.startswith("SCOUT_LIVE_MODEL")
-    }
+    env = _clean_base_env()
     env.update(
         {
             "SCOUT_MODE": mode,
@@ -531,9 +548,7 @@ def _seed_env(
     test_url: str,
     storage_dir: Path | None = None,
 ) -> dict[str, str]:
-    env = {
-        key: value for key, value in os.environ.items() if not key.startswith("SCOUT_LIVE_MODEL")
-    }
+    env = _clean_base_env()
     env.update(
         {
             "SCOUT_MODE": "demo",
@@ -2751,6 +2766,216 @@ def _run_s07_acceptance(
     )
 
 
+def _run_s08_acceptance(
+    env_vars: dict[str, str],
+    evidence_dir: Path,
+    checks: dict[str, Any],
+) -> None:
+    from scout.evaluation.dataset import load_dataset
+
+    env = _clean_base_env()
+    env.update(env_vars)
+    evidence: dict[str, Any] = {"positives": {}, "metrics": {}}
+
+    def run_cli(args: list[str]) -> dict[str, Any]:
+        return _run(
+            [sys.executable, "-m", "scout.evaluation", *args],
+            env,
+            timeout=180.0,
+        )
+
+    prepare_1 = run_cli(["prepare"])
+    prepare_2 = run_cli(["prepare"])
+    validate = run_cli(["validate-dataset"])
+    run_id = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+    run_result = run_cli(
+        [
+            "run",
+            "--output-dir",
+            str(evidence_dir),
+            "--run-id",
+            run_id,
+            "--answer-model",
+            "demo",
+            "--answer-strategy",
+            "hybrid",
+            "--reranker",
+            "none",
+            "--limit",
+            "10",
+            "--context-top-k",
+            "5",
+        ]
+    )
+    assert prepare_1["returncode"] == 0, prepare_1
+    assert prepare_2["returncode"] == 0, prepare_2
+    assert validate["returncode"] == 0, validate
+    assert run_result["returncode"] == 0, run_result
+    prep1 = json.loads(prepare_1["stdout"])
+    prep2 = json.loads(prepare_2["stdout"])
+    validate_out = json.loads(validate["stdout"])
+    run_out = json.loads(run_result["stdout"])
+    artifact = json.loads((evidence_dir / "evaluation-run.json").read_text(encoding="utf-8"))
+    report = (evidence_dir / "evaluation-report.md").read_text(encoding="utf-8")
+    trace_lines = (evidence_dir / "traces.jsonl").read_text(encoding="utf-8").splitlines()
+    events = [json.loads(line) for line in trace_lines]
+
+    def all_keys(value: Any) -> set[str]:
+        keys: set[str] = set()
+        if isinstance(value, dict):
+            for key, item in value.items():
+                keys.add(key)
+                keys.update(all_keys(item))
+        elif isinstance(value, list):
+            for item in value:
+                keys.update(all_keys(item))
+        return keys
+
+    full_retrieval_ok = True
+    retrieval_metrics: dict[str, Any] = {}
+    for strategy in ("vector", "lexical", "hybrid"):
+        splits = artifact["retrieval"][strategy]
+        summary = splits["full"]["summary"]
+        rows = splits["full"]["questions"]
+        retrieval_metrics[strategy] = {
+            "recall_at_5": summary["recall_at_5"],
+            "mrr": summary["mrr"],
+            "p50_ms": summary["p50_ms"],
+            "p95_ms": summary["p95_ms"],
+        }
+        full_retrieval_ok = full_retrieval_ok and (
+            set(splits) == {"full", "dev", "held_out"}
+            and summary["questions_total"] == 40
+            and summary["answerable_questions"] == 30
+            and summary["unanswerable_questions"] == 10
+            and summary["errors"] == 0
+            and summary["workspace_mix_violations"] == 0
+            and summary["space_mix_violations"] == 0
+            and summary["incompatible_skipped_total"] == 0
+            and isinstance(summary["recall_at_5"], float)
+            and isinstance(summary["mrr"], float)
+            and isinstance(summary["p50_ms"], float)
+            and isinstance(summary["p95_ms"], float)
+            and len(rows) == 40
+            and all(
+                row["observed_corpus_revision"] == artifact["corpus"]["snapshot_digest"]
+                and row["observed_config"]["strategy"] == strategy
+                and "query_term_count" not in row["observed_config"]["lexical_config"]
+                and row["coverage"]["skipped"]["deleted"] == 0
+                and len(row["candidates"]) <= 10
+                for row in rows
+            )
+        )
+    answer_summary = artifact["answers"]["demo_reference"]["full"]["summary"]
+    dataset = load_dataset()
+    combined = "\n".join(
+        [
+            json.dumps(artifact, ensure_ascii=False),
+            report,
+            "\n".join(trace_lines),
+            run_result["stdout"],
+            run_result["stderr"],
+        ]
+    )
+    privacy_ok = all(item.question not in combined for item in dataset.questions) and (
+        "Python engineering experience is required." not in combined
+    )
+    positives = {
+        "prepare_created_then_unchanged": (
+            prep1["action"] == "created"
+            and prep2["action"] == "unchanged"
+            and prep1["sources"] == 40
+            and prep1["versions"] == 45
+            and prep1["chunks"] == prep1["embeddings"]
+            and prep2 == {**prep1, "action": "unchanged"}
+        ),
+        "validate_dataset": (
+            validate_out["status"] == "completed"
+            and validate_out["counts"]["questions_total"] == 40
+            and validate_out["counts"]["answerable_questions"] == 30
+            and validate_out["counts"]["unanswerable_questions"] == 10
+            and validate_out["counts"]["multi_source_questions"] == 10
+            and validate_out["counts"]["dev_questions"] == 25
+            and validate_out["counts"]["held_out_questions"] == 15
+        ),
+        "run_completed": (
+            run_out["status"] == "completed"
+            and run_out["run_status"] == "completed"
+            and run_out["run_id"] == run_id
+            and run_out["error_code"] is None
+        ),
+        "dataset_manifest": (
+            artifact["dataset"]["basename"] == "eval_dataset.v1.json"
+            and artifact["dataset"]["sha256"]
+            == "a80fb8aec73e4c75f478304e784460cf00bb0cfe2c48f8135e0b878fa662ddf8"
+            and artifact["dataset"]["counts"]["questions_total"] == 40
+            and artifact["dataset"]["counts"]["dev_questions"] == 25
+            and artifact["dataset"]["counts"]["held_out_questions"] == 15
+            and artifact["dataset"]["counts"]["unanswerable_questions"] == 10
+            and artifact["dataset"]["counts"]["multi_source_questions"] == 10
+            and str(evidence_dir) not in json.dumps(artifact)
+        ),
+        "same_snapshot_and_config": (
+            artifact["corpus"]["versions_count"] == 40
+            and artifact["corpus"]["snapshot_digest"].startswith("sha256:")
+            and set(artifact["retrieval"]) == {"vector", "lexical", "hybrid"}
+        ),
+        "retrieval_metrics_and_raw_records": full_retrieval_ok,
+        "answer_refusals_and_citations": (
+            answer_summary["questions_total"] == 40
+            and answer_summary["failed_questions"] == 0
+            and answer_summary["outcome_matches_expected"] == 40
+            and answer_summary["correct_refusals"] >= 8
+            and answer_summary["refusal_target"]
+            == {"minimum_correct_refusals": 8, "target_status": "met"}
+            and answer_summary["fabricated_citations_final"] == 0
+            and answer_summary["citation_validity_rate"] == 1.0
+            and answer_summary["cost_estimate_total"] == 0.0
+            and artifact["manual_claim_support"]["status"] == "not_reviewed"
+            and artifact["manual_claim_support"]["reviewed_claims"] == 0
+        ),
+        "live_not_run_without_key": (
+            artifact["model_evaluation"]["live_model"]["status"] == "not_run"
+            and artifact["model_evaluation"]["live_model"]["reason"] == "live_model_not_requested"
+            and artifact["model_evaluation"]["live_model"]["calls_made"] == 0
+            and artifact["model_evaluation"]["demo_reference"]["status"] == "completed"
+            and "passed" not in all_keys(artifact)
+        ),
+        "traces_redacted": (
+            len(events) == 162
+            and events[0]["event"] == "run_started"
+            and events[-1]["event"] == "run_completed"
+            and sum(1 for item in events if item["event"] == "retrieval_completed") == 120
+            and sum(1 for item in events if item["event"] == "answer_completed") == 40
+            and artifact["trace_export"]["enabled"] is False
+            and artifact["trace_export"]["reason"] == "langfuse_disabled"
+        ),
+        "privacy_no_raw_text_or_passed_word": privacy_ok
+        and "passed" not in report.lower()
+        and "claim_text" not in json.dumps(artifact),
+    }
+    evidence["positives"] = positives
+    evidence["metrics"] = {
+        "dataset_sha256": artifact["dataset"]["sha256"],
+        "snapshot_digest": artifact["corpus"]["snapshot_digest"],
+        "retrieval": retrieval_metrics,
+        "correct_refusals": answer_summary["correct_refusals"],
+        "refusal_target": answer_summary["refusal_target"],
+        "claims_count": answer_summary["claims_count"],
+        "trace_events": len(events),
+        "prepare_chunks": prep1["chunks"],
+    }
+    evidence["retrieval_metrics"] = retrieval_metrics
+    evidence["live_model"] = artifact["model_evaluation"]["live_model"]
+    _write_json(evidence_dir / "s08-evaluation.json", evidence)
+    _check(
+        checks,
+        "s08_evaluation",
+        all(positives.values()),
+        positives,
+    )
+
+
 def _check(checks: dict[str, Any], name: str, condition: bool, detail: Any = None) -> None:
     checks[name] = {"passed": bool(condition), "detail": detail}
     if not condition:
@@ -3145,6 +3370,7 @@ def run_acceptance(args: argparse.Namespace) -> int:
         _run_s05_acceptance(demo_url, env_vars, evidence_dir, checks)
         _run_s06_acceptance(demo_url, env_vars, evidence_dir, checks)
         _run_s07_acceptance(demo_url, env_vars, evidence_dir, checks)
+        _run_s08_acceptance(env_vars, evidence_dir, checks)
 
         delay_log = evidence_dir / "delay-uvicorn.log"
         delay_process, delay_handle = _start_uvicorn(

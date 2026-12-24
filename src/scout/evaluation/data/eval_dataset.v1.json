@@ -1,0 +1,798 @@
+{
+  "schema_revision": "scout-eval-dataset-v1",
+  "dataset_revision": "s08-eval-v1",
+  "corpus_revision": "s01-v1",
+  "corpus_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+  "questions": [
+    {
+      "id": "q-001",
+      "question": "Which company is hiring a Backend Python Engineer for its shipment tracking platform?",
+      "language": "en",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-001",
+          "revision": 1,
+          "quote": "Blue Harbor Logistics is hiring a Backend Python Engineer for its shipment tracking platform.",
+          "char_start": 0,
+          "char_end": 93
+        }
+      ]
+    },
+    {
+      "id": "q-002",
+      "question": "Which orchestration tool is required in production for the Senior Data Engineer role at Cedar Peak Retail?",
+      "language": "en",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-002",
+          "revision": 1,
+          "quote": "- Apache Airflow orchestration in production.",
+          "char_start": 172,
+          "char_end": 217
+        }
+      ]
+    },
+    {
+      "id": "q-003",
+      "question": "What kind of quality work is the ML Engineer role at Quiet Current AI focused on?",
+      "language": "en",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-003",
+          "revision": 1,
+          "quote": "Quiet Current AI is seeking an ML Engineer for recommendation quality work.",
+          "char_start": 0,
+          "char_end": 75
+        }
+      ]
+    },
+    {
+      "id": "q-004",
+      "question": "Which SQL Server skills are required for the .NET Backend Developer role at Granite Rail Systems?",
+      "language": "en",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-005",
+          "revision": 1,
+          "quote": "- SQL Server queries and performance tuning.",
+          "char_start": 146,
+          "char_end": 190
+        }
+      ]
+    },
+    {
+      "id": "q-005",
+      "question": "Which framework experience is required for the Java Platform Engineer role at Sable Water Utilities?",
+      "language": "en",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-007",
+          "revision": 1,
+          "quote": "- Spring Boot experience.",
+          "char_start": 149,
+          "char_end": 174
+        }
+      ]
+    },
+    {
+      "id": "q-006",
+      "question": "Which tools are required in production environments for the DevOps Engineer role at Timberline Cloud?",
+      "language": "en",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-009",
+          "revision": 1,
+          "quote": "- Kubernetes and Terraform in production environments.",
+          "char_start": 109,
+          "char_end": 163
+        }
+      ]
+    },
+    {
+      "id": "q-007",
+      "question": "What does the Retrieval Engineer role at Summit Meridian Search need someone to implement?",
+      "language": "en",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-012",
+          "revision": 1,
+          "quote": "- Implement hybrid retrieval experiments.",
+          "char_start": 275,
+          "char_end": 316
+        }
+      ]
+    },
+    {
+      "id": "q-008",
+      "question": "What kind of tests are required for posting rules in the Go Platform Engineer role at Alder Creek Payments?",
+      "language": "en",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-014",
+          "revision": 1,
+          "quote": "- Write property-based tests for posting rules.",
+          "char_start": 283,
+          "char_end": 330
+        }
+      ]
+    },
+    {
+      "id": "q-009",
+      "question": "How many years of commercial experience does the resume summary claim for the synthetic candidate?",
+      "language": "en",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "profile-resume",
+          "revision": 1,
+          "quote": "Junior backend engineer with two years of commercial experience building TypeScript services and REST APIs.",
+          "char_start": 83,
+          "char_end": 190
+        }
+      ]
+    },
+    {
+      "id": "q-010",
+      "question": "Какие технологии обязательны для Python-разработчика в команде внутренних сервисов Северный Контур?",
+      "language": "ru",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-015",
+          "revision": 1,
+          "quote": "- Python и FastAPI в коммерческих проектах.",
+          "char_start": 108,
+          "char_end": 151
+        }
+      ]
+    },
+    {
+      "id": "q-011",
+      "question": "Какие регулярные отчёты поручено готовить аналитику данных в команде Речной Берег Аналитика?",
+      "language": "ru",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-016",
+          "revision": 1,
+          "quote": "- Готовить регулярные отчёты по воронке продукта.",
+          "char_start": 263,
+          "char_end": 312
+        }
+      ]
+    },
+    {
+      "id": "q-012",
+      "question": "Что кандидат должен понимать в области доступности интерфейсов на позиции frontend-разработчика в Липовый Двор?",
+      "language": "ru",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-017",
+          "revision": 1,
+          "quote": "- Понимание доступности интерфейсов и клавиатурной навигации.",
+          "char_start": 117,
+          "char_end": 178
+        }
+      ]
+    },
+    {
+      "id": "q-013",
+      "question": "Какие базовые принципы поиска перечислены в программе курса по RAG?",
+      "language": "ru",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "profile-course-rag-intro",
+          "revision": 1,
+          "quote": "- Базовые принципы поиска по документам и векторным представлениям.",
+          "char_start": 88,
+          "char_end": 155
+        }
+      ]
+    },
+    {
+      "id": "q-014",
+      "question": "Between Blue Harbor Logistics and Cedar Peak Retail, which role is remote and which offers a hybrid work mode?",
+      "language": "en",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": true,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-001",
+          "revision": 1,
+          "quote": "Work mode: remote. Posted: 2026-10-12.",
+          "char_start": 399,
+          "char_end": 437
+        },
+        {
+          "span_id": "s2",
+          "source_slug": "vacancy-002",
+          "revision": 1,
+          "quote": "Work mode: hybrid. Posted: 2026-10-14.",
+          "char_start": 412,
+          "char_end": 450
+        }
+      ]
+    },
+    {
+      "id": "q-015",
+      "question": "Какой коммерческий опыт RAG указан в резюме и что сказано о коммерческом опыте оценки RAG в описании курса?",
+      "language": "ru",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": true,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "profile-resume",
+          "revision": 1,
+          "quote": "- Retrieval-augmented generation (RAG): no commercial experience claimed. Completed an introductory course only.",
+          "char_start": 490,
+          "char_end": 602
+        },
+        {
+          "span_id": "s2",
+          "source_slug": "profile-course-rag-intro",
+          "revision": 1,
+          "quote": "- Учебное знакомство с RAG: в рамках курса собран учебный прототип поиска по конспектам; промышленного внедрения и коммерческого опыта оценки RAG нет.",
+          "char_start": 290,
+          "char_end": 440
+        }
+      ]
+    },
+    {
+      "id": "q-016",
+      "question": "Which of the candidate's projects is a kanban board built with TypeScript, React and a Node.js API, and which turns monthly CSV exports into SQL reports?",
+      "language": "en",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": true,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "profile-project-taskflow",
+          "revision": 1,
+          "quote": "- A kanban board using TypeScript, React and a Node.js API.",
+          "char_start": 86,
+          "char_end": 145
+        },
+        {
+          "span_id": "s2",
+          "source_slug": "profile-project-ledger-etl",
+          "revision": 1,
+          "quote": "Ledger ETL is a personal project for turning monthly CSV exports into SQL reports.",
+          "char_start": 0,
+          "char_end": 82
+        }
+      ]
+    },
+    {
+      "id": "q-017",
+      "question": "Что сказано в актуальных заметках о готовности к релокации и о предпочтительном формате работы?",
+      "language": "ru",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": true,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "note-relocation",
+          "revision": 2,
+          "quote": "Готовность к релокации: да, рассматриваю переезд",
+          "char_start": 0,
+          "char_end": 48
+        },
+        {
+          "span_id": "s2",
+          "source_slug": "note-work-format",
+          "revision": 2,
+          "quote": "Предпочтительный формат работы: гибрид с офисом",
+          "char_start": 0,
+          "char_end": 47
+        }
+      ]
+    },
+    {
+      "id": "q-018",
+      "question": "Which of these employers, Northwind Analytics or Juniper Grid, lists evaluating RAG pipelines as a nice-to-have, and which one requires TypeScript for commercial web applications?",
+      "language": "en",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": true,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-control-a",
+          "revision": 1,
+          "quote": "- Experience evaluating RAG pipelines (retrieval-augmented generation) and their answer quality.",
+          "char_start": 264,
+          "char_end": 360
+        },
+        {
+          "span_id": "s2",
+          "source_slug": "vacancy-control-c",
+          "revision": 1,
+          "quote": "- TypeScript: strong commercial experience building web applications.",
+          "char_start": 106,
+          "char_end": 175
+        }
+      ]
+    },
+    {
+      "id": "q-019",
+      "question": "Какая целевая роль указана в актуальной заметке и какую должность ищет Vector Grove Labs?",
+      "language": "ru",
+      "split": "dev",
+      "answerable": true,
+      "multi_source": true,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "note-target-role",
+          "revision": 2,
+          "quote": "Целевая роль для поиска работы: инженер по данным и поисковым системам",
+          "char_start": 0,
+          "char_end": 70
+        },
+        {
+          "span_id": "s2",
+          "source_slug": "vacancy-control-b",
+          "revision": 1,
+          "quote": "Vector Grove Labs is looking for a RAG Engineer to own its knowledge assistant.",
+          "char_start": 0,
+          "char_end": 79
+        }
+      ]
+    },
+    {
+      "id": "q-020",
+      "question": "Which Lisbon bakery sells sourdough bread?",
+      "language": "en",
+      "split": "dev",
+      "answerable": false,
+      "multi_source": false,
+      "expected_outcome": "insufficient_evidence",
+      "refusal_reason": "not_in_corpus",
+      "reference_spans": []
+    },
+    {
+      "id": "q-021",
+      "question": "Is a scuba diving instructor license from Bali accepted?",
+      "language": "en",
+      "split": "dev",
+      "answerable": false,
+      "multi_source": false,
+      "expected_outcome": "insufficient_evidence",
+      "refusal_reason": "unsupported_claim",
+      "reference_spans": []
+    },
+    {
+      "id": "q-022",
+      "question": "How many medals did Norway win at the 1994 Winter Olympics?",
+      "language": "en",
+      "split": "dev",
+      "answerable": false,
+      "multi_source": false,
+      "expected_outcome": "insufficient_evidence",
+      "refusal_reason": "not_in_corpus",
+      "reference_spans": []
+    },
+    {
+      "id": "q-023",
+      "question": "Сколько стоит годовой абонемент в бассейн?",
+      "language": "ru",
+      "split": "dev",
+      "answerable": false,
+      "multi_source": false,
+      "expected_outcome": "insufficient_evidence",
+      "refusal_reason": "not_in_corpus",
+      "reference_spans": []
+    },
+    {
+      "id": "q-024",
+      "question": "Какой сорт сыра производят в Швейцарии?",
+      "language": "ru",
+      "split": "dev",
+      "answerable": false,
+      "multi_source": false,
+      "expected_outcome": "insufficient_evidence",
+      "refusal_reason": "not_in_corpus",
+      "reference_spans": []
+    },
+    {
+      "id": "q-025",
+      "question": "Действителен ли диплом кардиолога из Казани?",
+      "language": "ru",
+      "split": "dev",
+      "answerable": false,
+      "multi_source": false,
+      "expected_outcome": "insufficient_evidence",
+      "refusal_reason": "unsupported_claim",
+      "reference_spans": []
+    },
+    {
+      "id": "q-026",
+      "question": "Which language is listed as nice to have for test harnesses in the C++ Simulation Engineer role at Orbital Kite Robotics?",
+      "language": "en",
+      "split": "held_out",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-006",
+          "revision": 1,
+          "quote": "- Python scripting for test harnesses.",
+          "char_start": 249,
+          "char_end": 287
+        }
+      ]
+    },
+    {
+      "id": "q-027",
+      "question": "Which JavaScript framework is required for interactive dashboards in the JavaScript Frontend Developer role at Mosaic Leaf Media?",
+      "language": "en",
+      "split": "held_out",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-008",
+          "revision": 1,
+          "quote": "- JavaScript and Vue for interactive dashboards.",
+          "char_start": 112,
+          "char_end": 160
+        }
+      ]
+    },
+    {
+      "id": "q-028",
+      "question": "Что указано в обязанностях ML-инженера в Тихая Бухта Лабс по результатам экспериментов?",
+      "language": "ru",
+      "split": "held_out",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-018",
+          "revision": 1,
+          "quote": "- Описывать результаты экспериментов и ограничения.",
+          "char_start": 253,
+          "char_end": 304
+        }
+      ]
+    },
+    {
+      "id": "q-029",
+      "question": "Какие языки программирования обязательны для backend-разработчика в платёжной команде Гранитный Путь?",
+      "language": "ru",
+      "split": "held_out",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-019",
+          "revision": 1,
+          "quote": "- Java или Kotlin для серверной разработки.",
+          "char_start": 95,
+          "char_end": 138
+        }
+      ]
+    },
+    {
+      "id": "q-030",
+      "question": "Какие инструменты обязательны для API-тестов на позиции инженера по автоматизации тестирования в компании Мозаичный Лист?",
+      "language": "ru",
+      "split": "held_out",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-020",
+          "revision": 1,
+          "quote": "- Python и pytest для API-тестов.",
+          "char_start": 87,
+          "char_end": 120
+        }
+      ]
+    },
+    {
+      "id": "q-031",
+      "question": "Какие инструменты обязательны для DevOps-инженера в компании Тайга Клауд?",
+      "language": "ru",
+      "split": "held_out",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-021",
+          "revision": 1,
+          "quote": "- Docker и Kubernetes.",
+          "char_start": 94,
+          "char_end": 116
+        }
+      ]
+    },
+    {
+      "id": "q-032",
+      "question": "What minimum monthly salary and currency are targeted in the latest salary note?",
+      "language": "en",
+      "split": "held_out",
+      "answerable": true,
+      "multi_source": false,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "note-salary-currency",
+          "revision": 2,
+          "quote": "Target salary: from 3,000 USD per month",
+          "char_start": 0,
+          "char_end": 39
+        }
+      ]
+    },
+    {
+      "id": "q-033",
+      "question": "What Python task is required for the Security Engineer role at Copper Finch Labs, and which PostgreSQL skill is required for the Database Administrator role at Stonebridge Census?",
+      "language": "en",
+      "split": "held_out",
+      "answerable": true,
+      "multi_source": true,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-022",
+          "revision": 1,
+          "quote": "- Python scripting for automation and threat modeling.",
+          "char_start": 108,
+          "char_end": 162
+        },
+        {
+          "span_id": "s2",
+          "source_slug": "vacancy-024",
+          "revision": 1,
+          "quote": "- PostgreSQL administration and SQL tuning.",
+          "char_start": 111,
+          "char_end": 154
+        }
+      ]
+    },
+    {
+      "id": "q-034",
+      "question": "Какой уровень seniority указан в актуальной заметке и какой уровень опыта заявлен в резюме?",
+      "language": "ru",
+      "split": "held_out",
+      "answerable": true,
+      "multi_source": true,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "note-seniority",
+          "revision": 2,
+          "quote": "Target seniority for the next role: senior",
+          "char_start": 0,
+          "char_end": 42
+        },
+        {
+          "span_id": "s2",
+          "source_slug": "profile-resume",
+          "revision": 1,
+          "quote": "Junior backend engineer with two years of commercial experience building TypeScript services and REST APIs.",
+          "char_start": 83,
+          "char_end": 190
+        }
+      ]
+    },
+    {
+      "id": "q-035",
+      "question": "What does the SQL Practice Notebook repository contain, and what does Ledger ETL turn monthly CSV exports into?",
+      "language": "en",
+      "split": "held_out",
+      "answerable": true,
+      "multi_source": true,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "profile-project-sql-notebook",
+          "revision": 1,
+          "quote": "- Fifty PostgreSQL queries covering joins, window functions and aggregation.",
+          "char_start": 116,
+          "char_end": 192
+        },
+        {
+          "span_id": "s2",
+          "source_slug": "profile-project-ledger-etl",
+          "revision": 1,
+          "quote": "Ledger ETL is a personal project for turning monthly CSV exports into SQL reports.",
+          "char_start": 0,
+          "char_end": 82
+        }
+      ]
+    },
+    {
+      "id": "q-036",
+      "question": "Для какой вакансии требуется редактирование английских текстов и Markdown, а для какой — TypeScript и Playwright?",
+      "language": "ru",
+      "split": "held_out",
+      "answerable": true,
+      "multi_source": true,
+      "expected_outcome": "answered",
+      "refusal_reason": null,
+      "reference_spans": [
+        {
+          "span_id": "s1",
+          "source_slug": "vacancy-023",
+          "revision": 1,
+          "quote": "- English editing and Markdown documentation.",
+          "char_start": 101,
+          "char_end": 146
+        },
+        {
+          "span_id": "s2",
+          "source_slug": "vacancy-025",
+          "revision": 1,
+          "quote": "- TypeScript and Playwright for end-to-end tests.",
+          "char_start": 93,
+          "char_end": 142
+        }
+      ]
+    },
+    {
+      "id": "q-037",
+      "question": "What is the boiling point of mercury at sea level?",
+      "language": "en",
+      "split": "held_out",
+      "answerable": false,
+      "multi_source": false,
+      "expected_outcome": "insufficient_evidence",
+      "refusal_reason": "not_in_corpus",
+      "reference_spans": []
+    },
+    {
+      "id": "q-038",
+      "question": "Was the Lisbon treaty signed aboard a submarine?",
+      "language": "en",
+      "split": "held_out",
+      "answerable": false,
+      "multi_source": false,
+      "expected_outcome": "insufficient_evidence",
+      "refusal_reason": "unsupported_claim",
+      "reference_spans": []
+    },
+    {
+      "id": "q-039",
+      "question": "Сколько километров от Москвы до Владивостока по железной дороге?",
+      "language": "ru",
+      "split": "held_out",
+      "answerable": false,
+      "multi_source": false,
+      "expected_outcome": "insufficient_evidence",
+      "refusal_reason": "not_in_corpus",
+      "reference_spans": []
+    },
+    {
+      "id": "q-040",
+      "question": "Эйфелева башня находится в Риме?",
+      "language": "ru",
+      "split": "held_out",
+      "answerable": false,
+      "multi_source": false,
+      "expected_outcome": "insufficient_evidence",
+      "refusal_reason": "unsupported_claim",
+      "reference_spans": []
+    }
+  ]
+}

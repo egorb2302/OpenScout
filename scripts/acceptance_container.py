@@ -2,9 +2,11 @@ import argparse
 import json
 import os
 import secrets
+import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -207,9 +209,16 @@ def main(argv: list[str] | None = None) -> int:
     evidence_dir = (PROJECT_ROOT / args.evidence_dir).resolve()
     api_port = _pick_port(args.api_port)
     db_port = _pick_port(args.db_port)
-    project = f"scout_s07_acceptance_{secrets.token_hex(3)}"
+    project = f"scout_s08_acceptance_{secrets.token_hex(3)}"
     password = secrets.token_urlsafe(24)
-    env = os.environ.copy()
+    stripped_prefixes = (
+        "SCOUT_LIVE_MODEL",
+        "SCOUT_LANGFUSE",
+        "SCOUT_TRACING",
+        "LANGFUSE_",
+        "OTEL_",
+    )
+    env = {key: value for key, value in os.environ.items() if not key.startswith(stripped_prefixes)}
     env.update(
         {
             "SCOUT_API_PORT": str(api_port),
@@ -1670,6 +1679,231 @@ def main(argv: list[str] | None = None) -> int:
             and s07_scrub_ok,
             s07_details,
         )
+
+        container_s08_details: dict[str, Any] = {}
+        container_s08_ok = False
+        container_s08_tmp: Path | None = None
+        try:
+            s08_prepare_1 = _compose(
+                project,
+                env,
+                "exec",
+                "-T",
+                "api",
+                "python",
+                "-m",
+                "scout.evaluation",
+                "prepare",
+                timeout=180,
+            )
+            s08_prepare_2 = _compose(
+                project,
+                env,
+                "exec",
+                "-T",
+                "api",
+                "python",
+                "-m",
+                "scout.evaluation",
+                "prepare",
+                timeout=180,
+            )
+            s08_validate = _compose(
+                project,
+                env,
+                "exec",
+                "-T",
+                "api",
+                "python",
+                "-m",
+                "scout.evaluation",
+                "validate-dataset",
+                timeout=60,
+            )
+            s08_run_id = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+            s08_run = _compose(
+                project,
+                env,
+                "exec",
+                "-T",
+                "api",
+                "python",
+                "-m",
+                "scout.evaluation",
+                "run",
+                "--output-dir",
+                "/tmp/s08-evidence",
+                "--run-id",
+                s08_run_id,
+                "--answer-model",
+                "demo",
+                "--answer-strategy",
+                "hybrid",
+                "--reranker",
+                "none",
+                "--limit",
+                "10",
+                "--context-top-k",
+                "5",
+                timeout=240,
+            )
+            s08_prep1 = _parse_seed_json(s08_prepare_1["stdout"])
+            s08_prep2 = _parse_seed_json(s08_prepare_2["stdout"])
+            s08_validation = _parse_seed_json(s08_validate["stdout"])
+            s08_run_out = _parse_seed_json(s08_run["stdout"])
+            container_id = _container_id(project, "api", env)
+            container_s08_tmp = Path(tempfile.mkdtemp(prefix="scout_s08_container_"))
+            copied = {}
+            for name in ("evaluation-run.json", "traces.jsonl", "evaluation-report.md"):
+                cp = _run(
+                    [
+                        "docker",
+                        "cp",
+                        f"{container_id}:/tmp/s08-evidence/{name}",
+                        str(container_s08_tmp / name),
+                    ],
+                    env,
+                    timeout=60,
+                )
+                copied[name] = cp["returncode"]
+            s08_artifact = json.loads(
+                (container_s08_tmp / "evaluation-run.json").read_text(encoding="utf-8")
+            )
+            s08_report = (container_s08_tmp / "evaluation-report.md").read_text(encoding="utf-8")
+            s08_trace_lines = (
+                (container_s08_tmp / "traces.jsonl").read_text(encoding="utf-8").splitlines()
+            )
+            s08_events = [json.loads(line) for line in s08_trace_lines]
+            from scout.evaluation.dataset import load_dataset
+
+            container_dataset = load_dataset()
+            s08_combined = "\n".join(
+                [
+                    json.dumps(s08_artifact, ensure_ascii=False),
+                    s08_report,
+                    "\n".join(s08_trace_lines),
+                ]
+            )
+            s08_retrieval_ok = True
+            for strategy in ("vector", "lexical", "hybrid"):
+                splits = s08_artifact["retrieval"][strategy]
+                summary = splits["full"]["summary"]
+                rows = splits["full"]["questions"]
+                s08_retrieval_ok = s08_retrieval_ok and (
+                    set(splits) == {"full", "dev", "held_out"}
+                    and summary["questions_total"] == 40
+                    and summary["answerable_questions"] == 30
+                    and summary["unanswerable_questions"] == 10
+                    and summary["errors"] == 0
+                    and summary["workspace_mix_violations"] == 0
+                    and summary["space_mix_violations"] == 0
+                    and summary["incompatible_skipped_total"] == 0
+                    and isinstance(summary["recall_at_5"], float)
+                    and isinstance(summary["mrr"], float)
+                    and isinstance(summary["p50_ms"], float)
+                    and isinstance(summary["p95_ms"], float)
+                    and len(rows) == 40
+                    and all(
+                        row["observed_corpus_revision"] == s08_artifact["corpus"]["snapshot_digest"]
+                        and row["observed_config"]["strategy"] == strategy
+                        and row["coverage"]["skipped"]["deleted"] == 0
+                        and len(row["candidates"]) <= 10
+                        for row in rows
+                    )
+                )
+            s08_answer_summary = s08_artifact["answers"]["demo_reference"]["full"]["summary"]
+            container_s08_ok = (
+                s08_prepare_1["returncode"] == 0
+                and s08_prepare_2["returncode"] == 0
+                and s08_validate["returncode"] == 0
+                and s08_run["returncode"] == 0
+                and all(code == 0 for code in copied.values())
+                and s08_prep1["action"] == "created"
+                and s08_prep2["action"] == "unchanged"
+                and s08_prep1["sources"] == 40
+                and s08_prep1["versions"] == 45
+                and s08_prep1["chunks"] == s08_prep1["embeddings"]
+                and s08_prep2 == {**s08_prep1, "action": "unchanged"}
+                and s08_validation["status"] == "completed"
+                and s08_validation["counts"]["questions_total"] == 40
+                and s08_validation["counts"]["answerable_questions"] == 30
+                and s08_validation["counts"]["unanswerable_questions"] == 10
+                and s08_validation["counts"]["multi_source_questions"] == 10
+                and s08_validation["counts"]["dev_questions"] == 25
+                and s08_validation["counts"]["held_out_questions"] == 15
+                and s08_run_out["status"] == "completed"
+                and s08_run_out["run_status"] == "completed"
+                and s08_run_out["run_id"] == s08_run_id
+                and s08_run_out["error_code"] is None
+                and s08_artifact["schema_revision"] == "s08-evaluation-v1"
+                and s08_artifact["run_status"] == "completed"
+                and s08_artifact["errors"] == []
+                and s08_artifact["dataset"]["basename"] == "eval_dataset.v1.json"
+                and s08_artifact["dataset"]["counts"]["questions_total"] == 40
+                and s08_artifact["dataset"]["counts"]["dev_questions"] == 25
+                and s08_artifact["dataset"]["counts"]["held_out_questions"] == 15
+                and s08_artifact["dataset"]["counts"]["unanswerable_questions"] == 10
+                and s08_artifact["dataset"]["counts"]["multi_source_questions"] == 10
+                and s08_artifact["corpus"]["versions_count"] == 40
+                and s08_artifact["corpus"]["snapshot_digest"].startswith("sha256:")
+                and set(s08_artifact["retrieval"]) == {"vector", "lexical", "hybrid"}
+                and s08_retrieval_ok
+                and s08_answer_summary["questions_total"] == 40
+                and s08_answer_summary["failed_questions"] == 0
+                and s08_answer_summary["outcome_matches_expected"] == 40
+                and s08_answer_summary["correct_refusals"] >= 8
+                and s08_answer_summary["refusal_target"]
+                == {"minimum_correct_refusals": 8, "target_status": "met"}
+                and s08_answer_summary["fabricated_citations_final"] == 0
+                and s08_answer_summary["citation_validity_rate"] == 1.0
+                and s08_artifact["manual_claim_support"]["status"] == "not_reviewed"
+                and s08_artifact["manual_claim_support"]["reviewed_claims"] == 0
+                and s08_artifact["model_evaluation"]["demo_reference"]["status"] == "completed"
+                and s08_artifact["model_evaluation"]["live_model"]["status"] == "not_run"
+                and s08_artifact["model_evaluation"]["live_model"]["reason"]
+                == "live_model_not_requested"
+                and s08_artifact["model_evaluation"]["live_model"]["calls_made"] == 0
+                and s08_artifact["trace_export"]["enabled"] is False
+                and s08_artifact["trace_export"]["reason"] == "langfuse_disabled"
+                and len(s08_events) == 162
+                and s08_events[0]["event"] == "run_started"
+                and s08_events[-1]["event"] == "run_completed"
+                and sum(1 for item in s08_events if item["event"] == "retrieval_completed") == 120
+                and sum(1 for item in s08_events if item["event"] == "answer_completed") == 40
+                and all(item.question not in s08_combined for item in container_dataset.questions)
+                and "claim_text" not in json.dumps(s08_artifact)
+                and '"passed"' not in s08_combined
+                and "passed" not in s08_report.lower()
+            )
+            container_s08_details = {
+                "prepare_actions": [s08_prep1["action"], s08_prep2["action"]],
+                "sources": s08_prep1["sources"],
+                "versions": s08_prep1["versions"],
+                "chunks": s08_prep1["chunks"],
+                "snapshot_digest": s08_artifact["corpus"]["snapshot_digest"],
+                "dataset_sha256": s08_artifact["dataset"]["sha256"],
+                "correct_refusals": s08_answer_summary["correct_refusals"],
+                "refusal_target": s08_answer_summary["refusal_target"],
+                "claims_count": s08_answer_summary["claims_count"],
+                "live_model": s08_artifact["model_evaluation"]["live_model"],
+                "trace_events": len(s08_events),
+                "retrieval": {
+                    strategy: {
+                        "recall_at_5": s08_artifact["retrieval"][strategy]["full"]["summary"][
+                            "recall_at_5"
+                        ],
+                        "mrr": s08_artifact["retrieval"][strategy]["full"]["summary"]["mrr"],
+                        "p50_ms": s08_artifact["retrieval"][strategy]["full"]["summary"]["p50_ms"],
+                        "p95_ms": s08_artifact["retrieval"][strategy]["full"]["summary"]["p95_ms"],
+                    }
+                    for strategy in ("vector", "lexical", "hybrid")
+                },
+            }
+        finally:
+            if container_s08_tmp is not None:
+                shutil.rmtree(container_s08_tmp, ignore_errors=True)
+        results["steps"]["s08_evaluation"] = container_s08_details
+        check("container_s08_evaluation", container_s08_ok, container_s08_details)
 
         delay_env = dict(env)
         delay_env["SCOUT_DEMO_SOURCE_DELAY_MS"] = "2000"

@@ -1,0 +1,796 @@
+import json
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import pytest
+
+from scout.config import Settings
+from scout.evaluation.dataset import LoadedDataset, LoadedQuestion
+from scout.evaluation.errors import EvaluationError
+from scout.evaluation.manual import apply_manual_review
+from scout.evaluation.runner import (
+    LiveBudget,
+    _evaluate_answers,
+    _evaluate_single_answer,
+    _manual_rows_for_question,
+    run_evaluation,
+)
+from scout.evaluation.traces import TraceRecorder
+from scout.rag import (
+    ModelCallError,
+    ReferenceAnswerModel,
+    ValidatedCitation,
+    ValidatedClaim,
+    ValidatedDraft,
+)
+from tests.s08_support import (
+    RecordingServer,
+    ScriptedModel,
+    make_eval_settings,
+    make_passage,
+    make_question,
+    make_reference,
+    openai_envelope,
+    prepare_eval_workspace,
+)
+
+RUN_ID = UUID("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee")
+PASSAGE_QUOTE = "Python engineering experience is required."
+
+
+def _draft_dict(chunk_id: object, quote: str) -> dict[str, object]:
+    return {
+        "outcome": "answered",
+        "claims": [
+            {
+                "text": "The role requires Python engineering experience.",
+                "status": "cited",
+                "citations": [{"chunk_id": str(chunk_id), "quote": quote}],
+            }
+        ],
+        "missing_evidence": [],
+    }
+
+
+def _mini_dataset(questions: tuple[LoadedQuestion, ...]) -> LoadedDataset:
+    return LoadedDataset(
+        schema_revision="scout-eval-dataset-v1",
+        dataset_revision="test-mini",
+        corpus_revision="s01-v1",
+        corpus_digest="sha256:" + "0" * 64,
+        basename="mini.json",
+        sha256="f" * 64,
+        questions=questions,
+        counts={},
+        split_counts={},
+    )
+
+
+def _live_settings(server: RecordingServer, **overrides):
+    kwargs: dict[str, object] = {
+        "_env_file": None,
+        "mode": "live",
+        "live_model_base_url": f"{server.base_url}/v1",
+        "live_model_api_key": "local-stub-key",
+        "live_model_id": "stub-model-1",
+        "live_model_max_output_tokens": 1000,
+        "live_model_max_cost_usd": 1.0,
+        "live_model_chat_overhead_tokens": 64,
+        "live_model_input_cost_per_mtok": 1.0,
+        "live_model_output_cost_per_mtok": 1.0,
+    }
+    kwargs.update(overrides)
+    return Settings(**kwargs)
+
+
+def _budget(
+    *,
+    deadline_seconds: float = 300.0,
+    calls_limit: int = 8,
+    cost_ceiling: float = 1.0,
+) -> LiveBudget:
+    import time
+
+    return LiveBudget(
+        started=time.perf_counter(),
+        deadline_seconds=deadline_seconds,
+        calls_limit=calls_limit,
+        cost_ceiling=cost_ceiling,
+    )
+
+
+async def test_reference_answer_answerable_and_refusal_paths() -> None:
+    settings = make_eval_settings(
+        "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout_test",
+        Path("."),
+    )
+    passage = make_passage(
+        quote=PASSAGE_QUOTE,
+        char_start=0,
+        char_end=len(PASSAGE_QUOTE),
+    )
+    reference = make_reference(
+        source_id=passage.source_id,
+        version_id=passage.version_id,
+        char_start=0,
+        char_end=len(PASSAGE_QUOTE),
+        quote=PASSAGE_QUOTE,
+    )
+    question = make_question(
+        question="What engineering experience is required?",
+        references=(reference,),
+    )
+    row, fatal, draft = await _evaluate_single_answer(
+        question,
+        [passage],
+        settings,
+        ReferenceAnswerModel(),
+        provider="reference",
+        model_id="demo-extractive-v1",
+        context_top_k=5,
+        budget=None,
+    )
+    assert fatal is None
+    assert draft is not None
+    assert row["status"] == "ok"
+    assert row["outcome"] == "answered"
+    assert row["outcome_matches_expected"] is True
+    assert row["claims_count"] == 1
+    assert row["cited_claims"] == 1
+    assert row["cited_claims_with_supported_citation"] == 1
+    assert row["citations_attempted"] == 1
+    assert row["citations_accepted"] == 1
+    assert row["citations_rejected"] == 0
+    assert row["fabricated_citations_final"] == 0
+    assert row["final_accepted_citations"] == 1
+    assert row["model_calls"] == 1
+    assert row["validation_attempts"] == 0
+    assert row["cost_estimate"] == 0.0
+
+    unanswerable = make_question(
+        question_id="q-refuse",
+        question="Which quantum telescope observes exoplanets?",
+        answerable=False,
+        expected_outcome="insufficient_evidence",
+        refusal_reason="not_in_corpus",
+    )
+    refused, fatal, draft = await _evaluate_single_answer(
+        unanswerable,
+        [passage],
+        settings,
+        ReferenceAnswerModel(),
+        provider="reference",
+        model_id="demo-extractive-v1",
+        context_top_k=5,
+        budget=None,
+    )
+    assert fatal is None
+    assert draft is not None
+    assert refused["status"] == "ok"
+    assert refused["outcome"] == "insufficient_evidence"
+    assert refused["outcome_matches_expected"] is True
+    assert refused["correct_refusal"] is True
+    assert refused["claims_count"] == 0
+    assert refused["cited_claims"] == 0
+    assert refused["final_accepted_citations"] == 0
+    assert refused["fabricated_citations_final"] == 0
+    assert refused["model_calls"] == 1
+    assert refused["cost_estimate"] == 0.0
+
+    unanswered = make_question(
+        question_id="q-empty",
+        question="Which quantum telescope observes exoplanets?",
+        answerable=False,
+        expected_outcome="insufficient_evidence",
+        refusal_reason="not_in_corpus",
+    )
+    empty, fatal, draft = await _evaluate_single_answer(
+        unanswered,
+        [],
+        settings,
+        ReferenceAnswerModel(),
+        provider="reference",
+        model_id="demo-extractive-v1",
+        context_top_k=5,
+        budget=None,
+    )
+    assert fatal is None
+    assert draft is None
+    assert empty["status"] == "ok"
+    assert empty["outcome"] == "insufficient_evidence"
+    assert empty["correct_refusal"] is True
+    assert empty["model_calls"] == 0
+    assert empty["cost_estimate"] == 0.0
+
+
+async def test_repair_success_failure_and_model_exception_not_repaired() -> None:
+    settings = make_eval_settings(
+        "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout_test",
+        Path("."),
+    )
+    passage = make_passage(
+        quote=PASSAGE_QUOTE,
+        char_start=0,
+        char_end=len(PASSAGE_QUOTE),
+    )
+    question = make_question(
+        question="Python engineering experience?",
+        references=(
+            make_reference(
+                source_id=passage.source_id,
+                version_id=passage.version_id,
+                char_start=0,
+                char_end=len(PASSAGE_QUOTE),
+                quote=PASSAGE_QUOTE,
+            ),
+        ),
+    )
+    bad_quote = "This quote is not in the passage."
+    good = _draft_dict(passage.chunk_id, PASSAGE_QUOTE)
+    bad = _draft_dict(passage.chunk_id, bad_quote)
+    model = ScriptedModel([bad, good])
+    row, fatal, draft = await _evaluate_single_answer(
+        question,
+        [passage],
+        settings,
+        model,
+        provider="reference",
+        model_id="demo-extractive-v1",
+        context_top_k=5,
+        budget=None,
+    )
+    assert fatal is None
+    assert draft is not None
+    assert row["status"] == "ok"
+    assert row["model_calls"] == 2
+    assert row["validation_attempts"] == 1
+    assert row["validation_error_codes"] == ["quote_not_exact"]
+    assert len(model.requests) == 2
+    assert model.requests[1].repair_errors == ("quote_not_exact",)
+    assert row["citations_attempted"] == 2
+    assert row["citations_accepted"] == 1
+    assert row["citations_rejected"] == 1
+    assert row["fabricated_citations_final"] == 0
+
+    model_fail = ScriptedModel([bad, bad])
+    failed, fatal, draft = await _evaluate_single_answer(
+        question,
+        [passage],
+        settings,
+        model_fail,
+        provider="reference",
+        model_id="demo-extractive-v1",
+        context_top_k=5,
+        budget=None,
+    )
+    assert fatal is None
+    assert draft is None
+    assert failed["status"] == "failed"
+    assert failed["error_code"] == "answer_invalid"
+    assert failed["model_calls"] == 2
+    assert failed["validation_attempts"] == 2
+    assert failed["fabricated_citations_final"] == 1
+    assert failed["citations_attempted"] == 2
+    assert failed["citations_accepted"] == 0
+    assert failed["citations_rejected"] == 2
+
+    model_error = ScriptedModel([ModelCallError("model_rejected")])
+    errored, fatal, draft = await _evaluate_single_answer(
+        question,
+        [passage],
+        settings,
+        model_error,
+        provider="reference",
+        model_id="demo-extractive-v1",
+        context_top_k=5,
+        budget=None,
+    )
+    assert fatal == "model_rejected"
+    assert draft is None
+    assert errored["status"] == "failed"
+    assert errored["error_code"] == "model_rejected"
+    assert errored["model_calls"] == 1
+    assert len(model_error.requests) == 1
+    assert errored["fabricated_citations_final"] == 0
+
+
+def test_live_blocked_gate_reasons_without_provider_calls() -> None:
+    question = make_question(question_id="q1", question="Python?")
+    dataset = _mini_dataset((question,))
+    candidate_map = {("hybrid", "q1"): [make_passage(quote=PASSAGE_QUOTE)]}
+    called = False
+
+    def factory(settings, provider, model_id):
+        nonlocal called
+        called = True
+        raise AssertionError("blocked live run must not create model")
+
+    import asyncio
+
+    for settings, reason in (
+        (
+            Settings(
+                _env_file=None,
+                mode="demo",
+                database_url="postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout_test",
+            ),
+            "demo_mode",
+        ),
+        (
+            Settings(
+                _env_file=None,
+                mode="live",
+                database_url="postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout_test",
+                live_model_base_url="http://127.0.0.1:1/v1",
+                live_model_id="stub-model",
+            ),
+            "live_model_unconfigured",
+        ),
+        (
+            Settings(
+                _env_file=None,
+                mode="live",
+                database_url="postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout_test",
+                live_model_base_url="http://127.0.0.1:1/v1",
+                live_model_id="stub-model",
+                live_model_api_key="local-stub-key",
+                live_model_max_cost_usd=1.0,
+            ),
+            "live_cost_policy_unavailable",
+        ),
+    ):
+        recorder = TraceRecorder(RUN_ID)
+        answers, model_evaluation, manual_rows, run_status, error, _ = asyncio.run(
+            _evaluate_answers(
+                settings,
+                dataset,
+                candidate_map,
+                answer_model="live",
+                answer_strategy="hybrid",
+                context_top_k=5,
+                run_id=RUN_ID,
+                model_factory=factory,
+                recorder=recorder,
+                collect_manual=False,
+            )
+        )
+        assert called is False
+        assert answers == {}
+        assert manual_rows == []
+        assert run_status == "incomplete"
+        assert error == reason
+        assert model_evaluation["live_model"]["status"] == "not_run"
+        assert model_evaluation["live_model"]["reason"] == reason
+        assert model_evaluation["live_model"]["requested"] is True
+        assert model_evaluation["live_model"]["calls_made"] == 0
+        assert model_evaluation["demo_reference"]["status"] == "not_run"
+        assert "passed" not in json.dumps(model_evaluation)
+        assert "passed" not in json.dumps([event.json_payload(RUN_ID) for event in recorder.events])
+
+
+async def test_live_loopback_configured_success_and_model_evaluation_block() -> None:
+    question = make_question(question_id="q1", question="Python engineering?")
+    dataset = _mini_dataset((question,))
+    passage = make_passage(
+        quote=PASSAGE_QUOTE,
+        char_start=0,
+        char_end=len(PASSAGE_QUOTE),
+    )
+    candidate_map = {("hybrid", "q1"): [passage]}
+    draft = _draft_dict(passage.chunk_id, PASSAGE_QUOTE)
+    with RecordingServer([{"status": 200, "body": openai_envelope(draft)}]) as server:
+        settings = _live_settings(server)
+        recorder = TraceRecorder(RUN_ID)
+        answers, model_evaluation, manual_rows, run_status, error, _ = await _evaluate_answers(
+            settings,
+            dataset,
+            candidate_map,
+            answer_model="live",
+            answer_strategy="hybrid",
+            context_top_k=5,
+            run_id=RUN_ID,
+            model_factory=lambda settings, provider, model_id: __import__(
+                "scout.rag", fromlist=["default_answer_model_factory"]
+            ).default_answer_model_factory(settings, provider, model_id),
+            recorder=recorder,
+            collect_manual=False,
+        )
+        assert run_status == "completed"
+        assert error is None
+        assert manual_rows == []
+        assert set(answers) == {"live_model"}
+        summary = answers["live_model"]["full"]["summary"]
+        assert summary["questions_total"] == 1
+        assert summary["failed_questions"] == 0
+        assert summary["citations_accepted"] == 1
+        assert summary["citations_attempted"] == 1
+        assert summary["fabricated_citations_final"] == 0
+        assert summary["cost_known"] is True
+        assert summary["cost_estimate_total"] > 0
+        live = model_evaluation["live_model"]
+        assert live["status"] == "completed"
+        assert live["reason"] is None
+        assert live["requested"] is True
+        assert live["configured"] is True
+        assert live["calls_made"] == 1
+        assert live["calls_limit"] == 2
+        assert live["cost_known"] is True
+        assert live["cost_spent_usd"] > 0
+        assert live["deadline_ms"] == 300_000
+        assert "passed" not in json.dumps(model_evaluation)
+        assert len(server.records) == 1
+        record = server.records[0]
+        assert record["path"] == "/v1/chat/completions"
+        assert record["headers"]["authorization"] == "Bearer local-stub-key"
+        assert record["body"]["model"] == "stub-model-1"
+        assert "local-stub-key" not in json.dumps(answers)
+        assert "local-stub-key" not in json.dumps(model_evaluation)
+
+
+async def test_live_loopback_unknown_usage_and_failure_stops_further_calls() -> None:
+    question = make_question(question_id="q1", question="Python engineering?")
+    passage = make_passage(
+        quote=PASSAGE_QUOTE,
+        char_start=0,
+        char_end=len(PASSAGE_QUOTE),
+    )
+    draft = _draft_dict(passage.chunk_id, PASSAGE_QUOTE)
+    with RecordingServer(
+        [
+            {
+                "status": 200,
+                "body": {
+                    "choices": [
+                        {
+                            "message": {
+                                "content": json.dumps(draft, ensure_ascii=False),
+                            }
+                        }
+                    ],
+                    "usage": {"prompt_tokens": "bad", "completion_tokens": None},
+                },
+            }
+        ]
+    ) as server:
+        settings = _live_settings(server)
+        budget = _budget()
+        row, fatal, result = await _evaluate_single_answer(
+            question,
+            [passage],
+            settings,
+            __import__(
+                "scout.rag", fromlist=["default_answer_model_factory"]
+            ).default_answer_model_factory(settings, "live", "stub-model-1"),
+            provider="live",
+            model_id="stub-model-1",
+            context_top_k=5,
+            budget=budget,
+        )
+        assert fatal == "model_cost_unknown"
+        assert result is None
+        assert row["status"] == "failed"
+        assert row["error_code"] == "model_cost_unknown"
+        assert row["cost_estimate"] is None
+        assert budget.cost_known is False
+        assert budget.calls_used == 1
+
+    questions = (
+        make_question(question_id="q1", question="Python engineering?"),
+        make_question(question_id="q2", question="Python engineering?"),
+    )
+    dataset = _mini_dataset(questions)
+    candidate_map = {
+        ("hybrid", "q1"): [passage],
+        ("hybrid", "q2"): [passage],
+    }
+    model = ScriptedModel([ModelCallError("model_unavailable")])
+    with RecordingServer([{}]) as server:
+        settings = _live_settings(server)
+        recorder = TraceRecorder(RUN_ID)
+        answers, model_evaluation, _, run_status, error, _ = await _evaluate_answers(
+            settings,
+            dataset,
+            candidate_map,
+            answer_model="live",
+            answer_strategy="hybrid",
+            context_top_k=5,
+            run_id=RUN_ID,
+            model_factory=lambda settings, provider, model_id: model,
+            recorder=recorder,
+            collect_manual=False,
+        )
+        assert run_status == "incomplete"
+        assert error == "model_unavailable"
+        assert model_evaluation["live_model"]["status"] == "failed"
+        assert model_evaluation["live_model"]["reason"] == "model_unavailable"
+        assert model_evaluation["live_model"]["calls_made"] == 1
+        assert len(model.requests) == 1
+        assert answers["live_model"]["full"]["summary"]["questions_total"] == 1
+        assert answers["live_model"]["full"]["questions"][0]["status"] == "failed"
+        assert "passed" not in json.dumps(model_evaluation)
+
+
+async def test_live_timeout_cost_and_call_limits_fail_closed() -> None:
+    question = make_question(question_id="q1", question="Python engineering?")
+    passage = make_passage(
+        quote=PASSAGE_QUOTE,
+        char_start=0,
+        char_end=len(PASSAGE_QUOTE),
+    )
+    settings = Settings(
+        _env_file=None,
+        mode="live",
+        database_url="postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout_test",
+        live_model_base_url="http://127.0.0.1:1/v1",
+        live_model_api_key="local-stub-key",
+        live_model_id="stub-model-1",
+        live_model_max_cost_usd=1.0,
+        live_model_chat_overhead_tokens=64,
+        live_model_input_cost_per_mtok=1.0,
+        live_model_output_cost_per_mtok=1.0,
+    )
+    model = ScriptedModel([_draft_dict(passage.chunk_id, PASSAGE_QUOTE)])
+    row, fatal, _ = await _evaluate_single_answer(
+        question,
+        [passage],
+        settings,
+        model,
+        provider="live",
+        model_id="stub-model-1",
+        context_top_k=5,
+        budget=_budget(calls_limit=0),
+    )
+    assert fatal == "live_call_limit_exceeded"
+    assert row["error_code"] == "live_call_limit_exceeded"
+    assert row["model_calls"] == 0
+    assert model.requests == []
+
+    row, fatal, _ = await _evaluate_single_answer(
+        question,
+        [passage],
+        settings,
+        model,
+        provider="live",
+        model_id="stub-model-1",
+        context_top_k=5,
+        budget=_budget(cost_ceiling=0.0000001),
+    )
+    assert fatal == "live_cost_limit_exceeded"
+    assert row["error_code"] == "live_cost_limit_exceeded"
+    assert row["model_calls"] == 0
+    assert model.requests == []
+
+    row, fatal, _ = await _evaluate_single_answer(
+        question,
+        [passage],
+        settings,
+        model,
+        provider="live",
+        model_id="stub-model-1",
+        context_top_k=5,
+        budget=_budget(deadline_seconds=0.0),
+    )
+    assert fatal == "live_time_limit_exceeded"
+    assert row["error_code"] == "live_time_limit_exceeded"
+    assert row["model_calls"] == 0
+
+    slow = ScriptedModel([ModelCallError("model_timeout")])
+    row, fatal, _ = await _evaluate_single_answer(
+        question,
+        [passage],
+        settings,
+        slow,
+        provider="live",
+        model_id="stub-model-1",
+        context_top_k=5,
+        budget=_budget(),
+    )
+    assert fatal == "model_timeout"
+    assert row["error_code"] == "model_timeout"
+    assert row["model_calls"] == 1
+    assert row["cost_estimate"] is None
+
+    delayed = ScriptedModel([_draft_dict(passage.chunk_id, PASSAGE_QUOTE)], delay=0.2)
+    row, fatal, _ = await _evaluate_single_answer(
+        question,
+        [passage],
+        settings,
+        delayed,
+        provider="live",
+        model_id="stub-model-1",
+        context_top_k=5,
+        budget=_budget(deadline_seconds=0.05),
+    )
+    assert fatal == "live_time_limit_exceeded"
+    assert row["error_code"] == "live_time_limit_exceeded"
+    assert row["model_calls"] == 1
+    assert row["cost_estimate"] is None
+    assert len(delayed.requests) == 1
+
+    per_call_timeout = ScriptedModel([_draft_dict(passage.chunk_id, PASSAGE_QUOTE)], delay=0.2)
+    short_timeout_settings = settings.model_copy(update={"answer_model_timeout_seconds": 0.01})
+    row, fatal, _ = await _evaluate_single_answer(
+        question,
+        [passage],
+        short_timeout_settings,
+        per_call_timeout,
+        provider="live",
+        model_id="stub-model-1",
+        context_top_k=5,
+        budget=_budget(),
+    )
+    assert fatal == "model_timeout"
+    assert row["error_code"] == "model_timeout"
+    assert row["model_calls"] == 1
+    assert row["cost_estimate"] is None
+    assert len(per_call_timeout.requests) == 1
+
+
+async def test_manual_review_opt_in_export_and_apply_validation(
+    test_url: str, tmp_path: Path
+) -> None:
+    settings = make_eval_settings(test_url, tmp_path)
+    await prepare_eval_workspace(settings)
+    output = tmp_path / "run"
+    manual_path = tmp_path / "manual-review.jsonl"
+    result = await run_evaluation(
+        settings,
+        output_dir=output,
+        run_id=RUN_ID,
+        answer_model="demo",
+        manual_review_out=manual_path,
+    )
+    assert result["exit_code"] == 0
+    artifact = json.loads((output / "evaluation-run.json").read_text(encoding="utf-8"))
+    assert artifact["manual_claim_support"] == {
+        "status": "not_reviewed",
+        "reviewed_claims": 0,
+        "total_claims": artifact["answers"]["demo_reference"]["full"]["summary"]["claims_count"],
+        "support_rate": None,
+        "verdict_source": None,
+    }
+    raw_run = (output / "evaluation-run.json").read_text(encoding="utf-8")
+    assert "claim_text" not in raw_run
+    assert '"verdict"' not in raw_run
+    lines = [
+        json.loads(line)
+        for line in manual_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert lines
+    for line in lines:
+        assert line["run_id"] == str(RUN_ID)
+        assert line["dataset_sha256"] == artifact["dataset"]["sha256"]
+        assert isinstance(line["claim_index"], int)
+        assert line["verdict"] is None
+        assert isinstance(line["claim_text"], str)
+        assert "exact_verified" in line["citations"][0] if line["citations"] else True
+    total_claims = len(lines)
+    first = dict(lines[0])
+    first["verdict"] = "supported"
+    review_file = tmp_path / "review.jsonl"
+    review_file.write_text(json.dumps(first) + "\n", encoding="utf-8")
+    out_file = tmp_path / "reviewed.json"
+    summary = apply_manual_review(output / "evaluation-run.json", review_file, out_file)
+    assert summary["status"] == "partial" if total_claims > 1 else summary["status"] == "reviewed"
+    assert summary["reviewed_claims"] == 1
+    assert summary["total_claims"] == total_claims
+    assert summary["support_rate"] == 1.0
+    assert summary["verdict_source"] == "manual_review_file"
+    reviewed = json.loads(out_file.read_text(encoding="utf-8"))
+    assert reviewed["manual_claim_support"] == summary
+    assert "passed" not in reviewed
+
+    full_review = tmp_path / "full-review.jsonl"
+    full_rows = []
+    for index, line in enumerate(lines):
+        row = dict(line)
+        row["verdict"] = "supported" if index % 2 == 0 else "unsupported"
+        full_rows.append(json.dumps(row))
+    full_review.write_text("\n".join(full_rows) + "\n", encoding="utf-8")
+    full_out = tmp_path / "full-reviewed.json"
+    full_summary = apply_manual_review(output / "evaluation-run.json", full_review, full_out)
+    assert full_summary["status"] == "reviewed"
+    assert full_summary["reviewed_claims"] == total_claims
+    assert full_summary["support_rate"] == round(
+        sum(1 for index in range(total_claims) if index % 2 == 0) / total_claims, 6
+    )
+
+    bad_cases: list[list[dict[str, object]]] = []
+    bad_verdict = dict(lines[0])
+    bad_verdict["verdict"] = "model_judged"
+    bad_cases.append([bad_verdict])
+    bad_index = dict(lines[0])
+    bad_index["verdict"] = "supported"
+    bad_index["claim_index"] = 999
+    bad_cases.append([bad_index])
+    bad_question = dict(lines[0])
+    bad_question["verdict"] = "supported"
+    bad_question["question_id"] = "q-unknown"
+    bad_cases.append([bad_question])
+    bad_run = dict(lines[0])
+    bad_run["verdict"] = "supported"
+    bad_run["run_id"] = str(uuid4())
+    bad_cases.append([bad_run])
+    duplicate = dict(lines[0])
+    duplicate["verdict"] = "supported"
+    bad_cases.append([duplicate, duplicate])
+    for index, rows in enumerate(bad_cases):
+        path = tmp_path / f"bad-{index}.jsonl"
+        path.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
+        with pytest.raises(EvaluationError) as error:
+            apply_manual_review(
+                output / "evaluation-run.json", path, tmp_path / f"bad-out-{index}.json"
+            )
+        assert error.value.code == "manual_review_invalid"
+
+
+async def test_manual_review_rows_and_tiny_dataset_model_blocks() -> None:
+    settings = make_eval_settings(
+        "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout_test",
+        Path("."),
+    )
+    passage = make_passage(
+        quote=PASSAGE_QUOTE,
+        char_start=0,
+        char_end=len(PASSAGE_QUOTE),
+    )
+    question = make_question(
+        question_id="q1",
+        question="Python engineering?",
+    )
+    draft = ValidatedDraft(
+        outcome="answered",
+        claims=(
+            ValidatedClaim(
+                text=PASSAGE_QUOTE,
+                status="cited",
+                citations=(
+                    ValidatedCitation(
+                        chunk_id=passage.chunk_id,
+                        quote=PASSAGE_QUOTE,
+                        char_start=0,
+                        char_end=len(PASSAGE_QUOTE),
+                        page=None,
+                        heading=None,
+                        content_hash=passage.content_hash,
+                        passage=passage,
+                    ),
+                ),
+            ),
+        ),
+        missing_evidence=(),
+        citations=(),
+    )
+    rows = _manual_rows_for_question(
+        draft,
+        question,
+        run_id=RUN_ID,
+        dataset_sha256="a" * 64,
+    )
+    assert len(rows) == 1
+    assert rows[0]["claim_index"] == 0
+    assert rows[0]["citations"][0]["quote"] == PASSAGE_QUOTE
+    assert rows[0]["verdict"] is None
+
+    dataset = _mini_dataset((question,))
+    recorder = TraceRecorder(RUN_ID)
+    answers, model_evaluation, manual_rows, run_status, error, _ = await _evaluate_answers(
+        settings,
+        dataset,
+        {("hybrid", "q1"): [passage]},
+        answer_model="none",
+        answer_strategy="hybrid",
+        context_top_k=5,
+        run_id=RUN_ID,
+        model_factory=lambda settings, provider, model_id: ReferenceAnswerModel(),
+        recorder=recorder,
+        collect_manual=False,
+    )
+    assert answers == {}
+    assert manual_rows == []
+    assert run_status == "completed"
+    assert error is None
+    assert model_evaluation["demo_reference"]["status"] == "not_run"
+    assert model_evaluation["live_model"]["reason"] == "live_model_not_requested"
+    assert "passed" not in json.dumps(model_evaluation)

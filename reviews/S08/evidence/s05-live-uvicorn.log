@@ -1,0 +1,11 @@
+INFO:     Started server process [14440]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:56038 (Press CTRL+C to quit)
+{"duration_ms": 20.587, "event": "http_request", "method": "GET", "mode": "live", "request_id": "2796bce6a427291e05bb36af688b1c7b", "route_template": "/api/v1/health/live", "status": 200}
+{"duration_ms": 43.212, "event": "http_request", "method": "GET", "mode": "live", "request_id": "b5f6442ba3f34c8c67dcb56de1a5788e", "route_template": "/api/v1/health/ready", "status": 200}
+{"duration_ms": 89.854, "event": "http_request", "method": "POST", "mode": "live", "request_id": "f78163271e9743a0b803d563a5495be7", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 202}
+{"duration_ms": 16.843, "event": "http_request", "method": "POST", "mode": "live", "request_id": "1735911411207f9ce39557551f9e6722", "route_template": "/api/v1/spaces/{space_id}/questions", "status": 202}
+{"duration_ms": 17.339, "event": "http_request", "method": "GET", "mode": "live", "request_id": "f61769b6bf2faa73c77354a1d4c69cd5", "route_template": "/api/v1/runs/{run_id}", "status": 200}
+{"duration_ms": 16.261, "event": "http_request", "method": "GET", "mode": "live", "request_id": "0349b1d13f578de655ad3af5f2ea995a", "route_template": "/api/v1/runs/{run_id}", "status": 200}
+{"duration_ms": 27.766, "event": "http_request", "method": "GET", "mode": "live", "request_id": "97caece446b1704a7f562507ce849d1f", "route_template": "/api/v1/versions/{version_id}/passages/{chunk_id}", "status": 200}

@@ -1,0 +1,185 @@
+import json
+import re
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+from .dataset import DATASET_REVISION, SCHEMA_REVISION
+from .errors import EvaluationError
+from .traces import atomic_write_bytes
+
+ARTIFACT_SCHEMA_REVISION = "s08-evaluation-v1"
+HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+MAX_REVIEW_FILE_BYTES = 1_048_576
+MAX_REVIEW_LINES = 2000
+
+
+def _invalid() -> EvaluationError:
+    return EvaluationError("manual_review_invalid")
+
+
+def _read_json_object(path: Path, *, max_bytes: int | None = None) -> dict[str, Any]:
+    try:
+        if max_bytes is not None and path.stat().st_size > max_bytes:
+            raise _invalid()
+        raw = path.read_bytes()
+        if max_bytes is not None and len(raw) > max_bytes:
+            raise _invalid()
+        decoded = json.loads(raw.decode("utf-8"))
+    except EvaluationError:
+        raise
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError):
+        raise _invalid() from None
+    if not isinstance(decoded, dict):
+        raise _invalid()
+    return decoded
+
+
+def _load_run_claims(artifact: dict[str, Any]) -> tuple[str, str, dict[str, int], int]:
+    if artifact.get("schema_revision") != ARTIFACT_SCHEMA_REVISION:
+        raise _invalid()
+    run_id = artifact.get("run_id")
+    if not isinstance(run_id, str):
+        raise _invalid()
+    try:
+        UUID(run_id)
+    except ValueError:
+        raise _invalid() from None
+    dataset = artifact.get("dataset")
+    if not isinstance(dataset, dict):
+        raise _invalid()
+    if dataset.get("corpus_revision") != "s01-v1":
+        raise _invalid()
+    sha = dataset.get("sha256")
+    if not isinstance(sha, str) or not HEX_RE.fullmatch(sha):
+        raise _invalid()
+    answers = artifact.get("answers")
+    if not isinstance(answers, dict):
+        raise _invalid()
+    claims_by_question: dict[str, int] = {}
+    for split_payloads in answers.values():
+        if not isinstance(split_payloads, dict):
+            raise _invalid()
+        full = split_payloads.get("full")
+        if not isinstance(full, dict):
+            raise _invalid()
+        questions = full.get("questions")
+        if not isinstance(questions, list):
+            raise _invalid()
+        for row in questions:
+            if not isinstance(row, dict):
+                raise _invalid()
+            question_id = row.get("question_id")
+            count = row.get("claims_count")
+            if not isinstance(question_id, str) or type(count) is not int or count < 0:
+                raise _invalid()
+            existing = claims_by_question.get(question_id)
+            if existing is not None and existing != count:
+                raise _invalid()
+            claims_by_question[question_id] = count
+    total_claims = sum(claims_by_question.values())
+    return run_id, sha, claims_by_question, total_claims
+
+
+def _load_review_verdicts(
+    review_file: Path,
+    *,
+    run_id: str,
+    dataset_sha256: str,
+    claims_by_question: dict[str, int],
+) -> dict[tuple[str, int], str]:
+    try:
+        if review_file.stat().st_size > MAX_REVIEW_FILE_BYTES:
+            raise _invalid()
+        raw = review_file.read_bytes()
+        if len(raw) > MAX_REVIEW_FILE_BYTES:
+            raise _invalid()
+        lines = raw.decode("utf-8").splitlines()
+    except EvaluationError:
+        raise
+    except (OSError, UnicodeDecodeError, ValueError):
+        raise _invalid() from None
+    if len(lines) > MAX_REVIEW_LINES:
+        raise _invalid()
+    verdicts: dict[tuple[str, int], str] = {}
+    allowed_verdicts = {"supported", "unsupported", "unclear"}
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except (json.JSONDecodeError, ValueError, RecursionError):
+            raise _invalid() from None
+        if not isinstance(record, dict):
+            raise _invalid()
+        if record.get("run_id") != run_id or record.get("dataset_sha256") != dataset_sha256:
+            raise _invalid()
+        question_id = record.get("question_id")
+        claim_index = record.get("claim_index")
+        verdict = record.get("verdict")
+        if not isinstance(question_id, str) or question_id not in claims_by_question:
+            raise _invalid()
+        if type(claim_index) is not int:
+            raise _invalid()
+        if not (0 <= claim_index < claims_by_question[question_id]):
+            raise _invalid()
+        if verdict not in allowed_verdicts:
+            raise _invalid()
+        key = (question_id, claim_index)
+        if key in verdicts:
+            raise _invalid()
+        verdicts[key] = verdict
+    return verdicts
+
+
+def apply_manual_review(
+    run_file: Path,
+    review_file: Path,
+    output: Path,
+) -> dict[str, Any]:
+    artifact = _read_json_object(run_file)
+    run_id, dataset_sha256, claims_by_question, total_claims = _load_run_claims(artifact)
+    verdicts = _load_review_verdicts(
+        review_file,
+        run_id=run_id,
+        dataset_sha256=dataset_sha256,
+        claims_by_question=claims_by_question,
+    )
+    reviewed_claims = len(verdicts)
+    supported_claims = sum(1 for verdict in verdicts.values() if verdict == "supported")
+    if reviewed_claims == 0:
+        status = "not_reviewed"
+    elif reviewed_claims == total_claims:
+        status = "reviewed"
+    else:
+        status = "partial"
+    support_rate = round(supported_claims / reviewed_claims, 6) if reviewed_claims else None
+    manual_support = {
+        "status": status,
+        "reviewed_claims": reviewed_claims,
+        "total_claims": total_claims,
+        "support_rate": support_rate,
+        "verdict_source": "manual_review_file",
+    }
+    updated = dict(artifact)
+    updated["manual_claim_support"] = manual_support
+    payload = (
+        json.dumps(
+            updated,
+            ensure_ascii=False,
+            indent=2,
+            sort_keys=True,
+            allow_nan=False,
+        )
+        + "\n"
+    ).encode("utf-8")
+    atomic_write_bytes(output, payload)
+    return manual_support
+
+
+__all__ = [
+    "ARTIFACT_SCHEMA_REVISION",
+    "DATASET_REVISION",
+    "SCHEMA_REVISION",
+    "apply_manual_review",
+]

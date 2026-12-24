@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     live_model_chat_overhead_tokens: int | None = Field(default=None, ge=64, le=8192)
     live_model_input_cost_per_mtok: float | None = Field(default=None, ge=0)
     live_model_output_cost_per_mtok: float | None = Field(default=None, ge=0)
+    langfuse_enabled: bool = False
+    langfuse_base_url: str | None = None
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_timeout_seconds: float = Field(default=5.0, ge=0.5, le=30)
 
     @field_validator(
         "live_model_base_url",
@@ -57,6 +62,9 @@ class Settings(BaseSettings):
         "live_model_chat_overhead_tokens",
         "live_model_input_cost_per_mtok",
         "live_model_output_cost_per_mtok",
+        "langfuse_base_url",
+        "langfuse_public_key",
+        "langfuse_secret_key",
         mode="before",
     )
     @classmethod
@@ -98,6 +106,37 @@ class Settings(BaseSettings):
                 raise ValueError("Invalid live model id")
             else:
                 self.live_model_id = stripped_id
+        if self.langfuse_base_url is not None:
+            url = self.langfuse_base_url.strip()
+            if not url or any(char.isspace() for char in url):
+                raise ValueError("Invalid Langfuse base URL")
+            parsed = urlsplit(url)
+            if parsed.username is not None or parsed.password is not None:
+                raise ValueError("Langfuse base URL must not contain credentials")
+            if parsed.query or parsed.fragment:
+                raise ValueError("Langfuse base URL must not contain query or fragment")
+            if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+                raise ValueError("Invalid Langfuse base URL")
+            if parsed.scheme == "http" and parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
+                raise ValueError("Langfuse base URL must use HTTPS except loopback")
+            self.langfuse_base_url = url.rstrip("/")
+        for field_name in ("langfuse_public_key", "langfuse_secret_key"):
+            value = getattr(self, field_name)
+            raw = value.get_secret_value() if isinstance(value, SecretStr) else value
+            if raw is None:
+                continue
+            if not isinstance(raw, str):
+                raise ValueError("Invalid Langfuse key")
+            stripped = raw.strip()
+            if not stripped:
+                setattr(self, field_name, None)
+                continue
+            if len(stripped) > 512 or any(ord(char) < 32 or ord(char) == 127 for char in raw):
+                raise ValueError("Invalid Langfuse key")
+            if field_name == "langfuse_secret_key":
+                setattr(self, field_name, SecretStr(stripped))
+            else:
+                setattr(self, field_name, stripped)
         return self
 
     def live_api_key_text(self) -> str | None:
@@ -105,6 +144,18 @@ class Settings(BaseSettings):
             return None
         value = self.live_model_api_key.get_secret_value()
         return value if value.strip() else None
+
+    def langfuse_secret_text(self) -> str | None:
+        if self.langfuse_secret_key is None:
+            return None
+        value = self.langfuse_secret_key.get_secret_value()
+        return value if value.strip() else None
+
+    @property
+    def langfuse_configured(self) -> bool:
+        return bool(
+            self.langfuse_base_url and self.langfuse_public_key and self.langfuse_secret_text()
+        )
 
     @property
     def live_model_configured(self) -> bool:

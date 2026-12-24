@@ -1,0 +1,36 @@
+{
+  "metrics": {
+    "report1": {
+      "duplicates_removed": 1,
+      "matched_sources": 4,
+      "matched_unique_documents": 3,
+      "python_required": 2,
+      "rag_learning_only": 2,
+      "rag_preferred": 1,
+      "rag_profile_status": "not_confirmed",
+      "rag_required": 1,
+      "typescript_required": 1,
+      "valid_unique_vacancies": 3
+    },
+    "report2": {
+      "rag_preferred": 1,
+      "rag_required": 0,
+      "rag_required_share": 0.0,
+      "valid_unique_vacancies": 2
+    },
+    "report3": {
+      "rag_preferred": 0,
+      "rag_required": 1
+    }
+  },
+  "positives": {
+    "control_metrics": true,
+    "duplicate_delete_keeps_group": true,
+    "exclude_b_zero_two": true,
+    "export_markdown": true,
+    "old_export_not_mutated_by_other_report_patch": true,
+    "old_report_dated_reproducible": true,
+    "override_versioning_and_evidence_link": true,
+    "profile_source_delete_scrubs_evidence": true
+  }
+}
