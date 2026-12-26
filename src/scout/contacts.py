@@ -4,7 +4,8 @@ CONTACT_OMITTED = "[contact omitted]"
 EMAIL_RE = re.compile(r"(?<![\w.%+-])[\w.%+-]+@[\w-]+(?:\.[\w-]+)*")
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
 SCHEMELESS_URL_RE = re.compile(
-    r"(?<![\w.-])(?:[A-Za-z0-9_-]+\.)+[A-Za-z]{2,}(?::\d{1,5})?[/?][^\s]+",
+    r"(?<![\w.-])(?:(?:\d{1,3}\.){3}\d{1,3}|(?:[A-Za-z0-9_-]+\.)+[A-Za-z]{2,})"
+    r"(?::\d{1,5})?[/?#][^\s]+",
     re.IGNORECASE,
 )
 TECH_DOTTED_HOSTS = frozenset(
@@ -48,7 +49,9 @@ TECH_PATH_WORDS = frozenset(
         "dotnet",
         ".net",
         "express",
+        "express.js",
         "fastapi",
+        "core",
         "gcp",
         "git",
         "go",
@@ -140,7 +143,8 @@ def _merge_intervals(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
 
 def _schemeless_url_allowed(raw: str) -> bool:
     parsed = re.match(
-        r"(?i)((?:[A-Za-z0-9_-]+\.)+[A-Za-z]{2,})(?::(\d{1,5}))?([/?])([^\s]*)",
+        r"(?i)((?:(?:\d{1,3}\.){3}\d{1,3})|(?:(?:[A-Za-z0-9_-]+\.)+[A-Za-z]{2,}))"
+        r"(?::(\d{1,5}))?([/?#])([^\s]*)",
         raw,
     )
     if parsed is None:
@@ -149,7 +153,7 @@ def _schemeless_url_allowed(raw: str) -> bool:
     port = parsed.group(2)
     separator = parsed.group(3)
     path = parsed.group(4)
-    if port is not None or separator == "?":
+    if port is not None or separator != "/":
         return True
     if host.endswith(".js") or host in TECH_DOTTED_HOSTS:
         cleaned = _clean_tech_path(path)

@@ -312,7 +312,8 @@ def test_export_text_keeps_tech_slash_names() -> None:
         "ML.NET/Python and Node.js/NestJS and Node.js/Python/SQL and ASP.NET/REST "
         "and Node.js/Python? and ASP.NET/C# and Node.js/C#/SQL "
         "and Node.js/(Python) and Node.js/(Python/SQL) and Node.js/(Python.) "
-        "and [Node.js/Python] and {Node.js/Python/SQL}"
+        "and [Node.js/Python] and {Node.js/Python/SQL} "
+        "and Node.js/Express.js and ASP.NET/Core"
     )
     escaped = escape_export_text(tech)
     assert "[contact omitted]" not in escaped
@@ -366,6 +367,14 @@ def test_export_text_keeps_tech_slash_names() -> None:
     )
     assert "PrivateRoom" not in private_net
     assert "ml.net" not in private_net
+    for private_link in (
+        "192.0.2.1/join/PrivateRoomIp",
+        "meet.example.org#room=PrivateRoomFragment",
+    ):
+        rendered_private = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))
+        assert "contact omitted" in rendered_private
+        assert "PrivateRoomIp" not in rendered_private
+        assert "PrivateRoomFragment" not in rendered_private
 
 
 async def test_export_redacts_phones_after_links_and_keeps_control_text(

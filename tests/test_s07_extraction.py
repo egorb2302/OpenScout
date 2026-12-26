@@ -459,7 +459,8 @@ def test_tech_slash_names_are_not_contacts_or_missing_mentions() -> None:
         "- Node.js/Python?\n"
         "- ASP.NET/C# and Node.js/C#/SQL.\n"
         "- Node.js/(Python) and Node.js/(Python/SQL) and Node.js/(Python.).\n"
-        "- [Node.js/Python] and {Node.js/Python/SQL}.\n",
+        "- [Node.js/Python] and {Node.js/Python/SQL}.\n"
+        "- Node.js/Express.js and ASP.NET/Core.\n",
         title="Platform Engineer — Tech Co",
         metadata={},
     )
