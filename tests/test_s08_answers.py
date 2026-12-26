@@ -427,6 +427,57 @@ async def test_live_loopback_configured_success_and_model_evaluation_block() -> 
         assert "local-stub-key" not in json.dumps(model_evaluation)
 
 
+async def test_live_answer_cost_sum_is_rounded_only_at_summary() -> None:
+    questions = tuple(
+        make_question(question_id=f"q{index}", question="Python engineering?") for index in range(5)
+    )
+    dataset = _mini_dataset(questions)
+    passage = make_passage(
+        quote=PASSAGE_QUOTE,
+        char_start=0,
+        char_end=len(PASSAGE_QUOTE),
+    )
+    candidate_map = {("hybrid", question.id): [passage] for question in questions}
+    draft = _draft_dict(passage.chunk_id, PASSAGE_QUOTE)
+    settings = Settings(
+        _env_file=None,
+        mode="live",
+        database_url="postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout_test",
+        live_model_base_url="http://127.0.0.1:1/v1",
+        live_model_api_key="local-stub-key",
+        live_model_id="stub-model-1",
+        live_model_max_output_tokens=1000,
+        live_model_max_cost_usd=1.0,
+        live_model_chat_overhead_tokens=64,
+        live_model_input_cost_per_mtok=0.002,
+        live_model_output_cost_per_mtok=0.002,
+    )
+    model = ScriptedModel([draft])
+    recorder = TraceRecorder(RUN_ID)
+    answers, model_evaluation, _, run_status, error, _ = await _evaluate_answers(
+        settings,
+        dataset,
+        candidate_map,
+        answer_model="live",
+        answer_strategy="hybrid",
+        context_top_k=5,
+        run_id=RUN_ID,
+        model_factory=lambda settings, provider, model_id: model,
+        recorder=recorder,
+        collect_manual=False,
+    )
+    assert run_status == "completed"
+    assert error is None
+    rows = answers["live_model"]["full"]["questions"]
+    assert len(rows) == 5
+    assert all(0 < row["cost_estimate"] < 1e-6 for row in rows)
+    assert all(round(row["cost_estimate"], 6) == 0.0 for row in rows)
+    summary = answers["live_model"]["full"]["summary"]
+    assert summary["cost_estimate_total"] == round(sum(row["cost_estimate"] for row in rows), 6)
+    assert summary["cost_estimate_total"] > 0
+    assert model_evaluation["live_model"]["cost_spent_usd"] > 0
+
+
 async def test_live_loopback_unknown_usage_and_failure_stops_further_calls() -> None:
     question = make_question(question_id="q1", question="Python engineering?")
     passage = make_passage(
@@ -715,6 +766,12 @@ async def test_manual_review_opt_in_export_and_apply_validation(
     duplicate = dict(lines[0])
     duplicate["verdict"] = "supported"
     bad_cases.append([duplicate, duplicate])
+    bad_list_verdict = dict(lines[0])
+    bad_list_verdict["verdict"] = ["supported"]
+    bad_cases.append([bad_list_verdict])
+    bad_dict_verdict = dict(lines[0])
+    bad_dict_verdict["verdict"] = {"value": "supported"}
+    bad_cases.append([bad_dict_verdict])
     for index, rows in enumerate(bad_cases):
         path = tmp_path / f"bad-{index}.jsonl"
         path.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")

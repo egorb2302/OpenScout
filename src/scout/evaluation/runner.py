@@ -857,7 +857,7 @@ async def _evaluate_single_answer(
     row["citations_rejected"] = citations_rejected
     row["input_tokens"] = input_tokens
     row["output_tokens"] = output_tokens
-    row["cost_estimate"] = round(cost_total, 6) if cost_known else None
+    row["cost_estimate"] = cost_total if cost_known else None
     row["error_code"] = fatal_reason
     if fatal_reason is not None:
         row["fabricated_citations_final"] = 0
@@ -1392,6 +1392,21 @@ def _write_manual_review(path: Path, rows: list[dict[str, Any]]) -> None:
     atomic_write_bytes(path, payload)
 
 
+def _validate_manual_review_path(output_dir: Path, manual_review_out: Path | None) -> None:
+    if manual_review_out is None:
+        return
+    try:
+        target = manual_review_out.resolve()
+        artifact_paths = {
+            (output_dir / name).resolve()
+            for name in ("evaluation-run.json", "evaluation-report.md", "traces.jsonl")
+        }
+    except OSError:
+        raise EvaluationError("validation_error") from None
+    if target in artifact_paths:
+        raise EvaluationError("validation_error")
+
+
 async def run_evaluation(
     settings: Settings,
     *,
@@ -1416,6 +1431,7 @@ async def run_evaluation(
         answer_strategy=answer_strategy,
         reranker=reranker,
     )
+    _validate_manual_review_path(output_dir, manual_review_out)
     effective_run_id = run_id or uuid4()
     created_at = _utc_now()
     dataset = load_dataset(dataset_path)

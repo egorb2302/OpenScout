@@ -123,7 +123,7 @@ def _load_review_verdicts(
             raise _invalid()
         if not (0 <= claim_index < claims_by_question[question_id]):
             raise _invalid()
-        if verdict not in allowed_verdicts:
+        if not isinstance(verdict, str) or verdict not in allowed_verdicts:
             raise _invalid()
         key = (question_id, claim_index)
         if key in verdicts:

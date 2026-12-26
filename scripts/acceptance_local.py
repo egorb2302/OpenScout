@@ -406,6 +406,14 @@ def _scan_evidence_for_secrets(
     }
 
 
+_OFFLINE_LANGFUSE_ENV = {
+    "SCOUT_LANGFUSE_ENABLED": "false",
+    "SCOUT_LANGFUSE_BASE_URL": "",
+    "SCOUT_LANGFUSE_PROJECT_ID": "",
+    "SCOUT_LANGFUSE_SECRET_KEY": "",
+}
+
+
 def _clean_base_env() -> dict[str, str]:
     stripped_prefixes = (
         "SCOUT_LIVE_MODEL",
@@ -414,9 +422,9 @@ def _clean_base_env() -> dict[str, str]:
         "LANGFUSE_",
         "OTEL_",
     )
-    return {
-        key: value for key, value in os.environ.items() if not key.startswith(stripped_prefixes)
-    }
+    env = {key: value for key, value in os.environ.items() if not key.startswith(stripped_prefixes)}
+    env.update(_OFFLINE_LANGFUSE_ENV)
+    return env
 
 
 def _start_uvicorn(

@@ -1,4 +1,6 @@
 import json
+import threading
+from pathlib import Path
 from uuid import UUID
 
 import pytest
@@ -121,4 +123,46 @@ def test_atomic_write_replaces_file(tmp_path) -> None:
     assert path.read_bytes() == b"first"
     atomic_write_bytes(path, b"second")
     assert path.read_bytes() == b"second"
-    assert not (path.parent / f".{path.name}.tmp").exists()
+    assert list(path.parent.glob(f".{path.name}.*.tmp")) == []
+
+
+def test_atomic_write_uses_unique_temp_and_survives_concurrent_writers(
+    tmp_path, monkeypatch
+) -> None:
+    path = tmp_path / "artifact.json"
+    original_write_bytes = Path.write_bytes
+    written: list[str] = []
+
+    def capture(self, data):
+        written.append(self.name)
+        return original_write_bytes(self, data)
+
+    monkeypatch.setattr(Path, "write_bytes", capture)
+    atomic_write_bytes(path, b"payload")
+    assert written
+    assert written[0].startswith(f".{path.name}.")
+    assert written[0] != f".{path.name}.tmp"
+    monkeypatch.setattr(Path, "write_bytes", original_write_bytes)
+
+    payloads = [
+        json.dumps({"writer": index, "data": "x" * 4096}).encode("utf-8") for index in range(8)
+    ]
+    barrier = threading.Barrier(len(payloads))
+    errors: list[BaseException] = []
+
+    def worker(payload: bytes) -> None:
+        try:
+            barrier.wait(timeout=10)
+            for _ in range(20):
+                atomic_write_bytes(path, payload)
+        except BaseException as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker, args=(item,)) for item in payloads]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+    assert errors == []
+    assert path.read_bytes() in payloads
+    assert list(tmp_path.glob(f".{path.name}.*.tmp")) == []

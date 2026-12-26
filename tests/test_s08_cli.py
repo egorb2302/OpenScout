@@ -190,6 +190,21 @@ def test_cli_run_validation_limits_run_id_dataset_and_langfuse_config(
     assert code == 2
     assert json.loads(capsys.readouterr().out)["error_code"] == "evaluation_dataset_invalid"
 
+    for artifact_name in ("evaluation-run.json", "evaluation-report.md", "traces.jsonl"):
+        conflict_output = tmp_path / f"conflict-{artifact_name}"
+        code = cli.main(
+            [
+                "run",
+                "--output-dir",
+                str(conflict_output),
+                "--manual-review-out",
+                str(conflict_output / artifact_name),
+            ]
+        )
+        assert code == 2
+        assert json.loads(capsys.readouterr().out)["error_code"] == "validation_error"
+        assert not conflict_output.exists()
+
     langfuse_settings = make_eval_settings(
         test_url,
         tmp_path,
@@ -223,7 +238,7 @@ def test_cli_invalid_config_and_no_secret_output(
 ) -> None:
     sentinel = "secret-langfuse-value"
     monkeypatch.setenv("SCOUT_LANGFUSE_ENABLED", "true")
-    monkeypatch.setenv("SCOUT_LANGFUSE_PUBLIC_KEY", f"bad\n{sentinel}")
+    monkeypatch.setenv("SCOUT_LANGFUSE_PROJECT_ID", f"bad\n{sentinel}")
     code = cli.main(["run", "--output-dir", str(tmp_path / "out")])
     captured = capsys.readouterr()
     assert code == 2

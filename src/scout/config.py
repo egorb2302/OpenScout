@@ -51,7 +51,7 @@ class Settings(BaseSettings):
     live_model_output_cost_per_mtok: float | None = Field(default=None, ge=0)
     langfuse_enabled: bool = False
     langfuse_base_url: str | None = None
-    langfuse_public_key: str | None = None
+    langfuse_project_id: str | None = None
     langfuse_secret_key: SecretStr | None = None
     langfuse_timeout_seconds: float = Field(default=5.0, ge=0.5, le=30)
 
@@ -63,7 +63,7 @@ class Settings(BaseSettings):
         "live_model_input_cost_per_mtok",
         "live_model_output_cost_per_mtok",
         "langfuse_base_url",
-        "langfuse_public_key",
+        "langfuse_project_id",
         "langfuse_secret_key",
         mode="before",
     )
@@ -120,7 +120,7 @@ class Settings(BaseSettings):
             if parsed.scheme == "http" and parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
                 raise ValueError("Langfuse base URL must use HTTPS except loopback")
             self.langfuse_base_url = url.rstrip("/")
-        for field_name in ("langfuse_public_key", "langfuse_secret_key"):
+        for field_name in ("langfuse_project_id", "langfuse_secret_key"):
             value = getattr(self, field_name)
             raw = value.get_secret_value() if isinstance(value, SecretStr) else value
             if raw is None:
@@ -154,7 +154,7 @@ class Settings(BaseSettings):
     @property
     def langfuse_configured(self) -> bool:
         return bool(
-            self.langfuse_base_url and self.langfuse_public_key and self.langfuse_secret_text()
+            self.langfuse_base_url and self.langfuse_project_id and self.langfuse_secret_text()
         )
 
     @property

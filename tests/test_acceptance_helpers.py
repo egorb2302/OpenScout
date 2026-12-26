@@ -20,6 +20,68 @@ def _load_acceptance_module() -> Any:
     return module
 
 
+def test_offline_langfuse_env_overrides_enabled_dotenv(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scout.config import Settings
+
+    module = _load_acceptance_module()
+    for key in (
+        "SCOUT_LANGFUSE_ENABLED",
+        "SCOUT_LANGFUSE_BASE_URL",
+        "SCOUT_LANGFUSE_PROJECT_ID",
+        "SCOUT_LANGFUSE_SECRET_KEY",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("SCOUT_LANGFUSE_ENABLED", "true")
+    monkeypatch.setenv("SCOUT_LANGFUSE_SECRET_KEY", "sk-lf-enabled-in-shell")
+    dotenv = tmp_path / "dotenv-langfuse"
+    dotenv.write_text(
+        "SCOUT_LANGFUSE_ENABLED=true\n"
+        "SCOUT_LANGFUSE_BASE_URL=http://127.0.0.1:1\n"
+        "SCOUT_LANGFUSE_PROJECT_ID=project-sentinel\n"
+        "SCOUT_LANGFUSE_SECRET_KEY=sk-lf-enabled-in-dotenv\n",
+        encoding="utf-8",
+    )
+    raw = Settings(_env_file=dotenv, database_url="postgresql+asyncpg://scout:scout@127.0.0.1:1/x")
+    assert raw.langfuse_enabled is True
+    assert raw.langfuse_configured is True
+    clean = module._clean_base_env()
+    assert clean["SCOUT_LANGFUSE_ENABLED"] == "false"
+    assert clean["SCOUT_LANGFUSE_BASE_URL"] == ""
+    assert clean["SCOUT_LANGFUSE_PROJECT_ID"] == ""
+    assert clean["SCOUT_LANGFUSE_SECRET_KEY"] == ""
+    for key in (
+        "SCOUT_LANGFUSE_ENABLED",
+        "SCOUT_LANGFUSE_BASE_URL",
+        "SCOUT_LANGFUSE_PROJECT_ID",
+        "SCOUT_LANGFUSE_SECRET_KEY",
+    ):
+        monkeypatch.setenv(key, clean[key])
+    settings = Settings(
+        _env_file=dotenv, database_url="postgresql+asyncpg://scout:scout@127.0.0.1:1/x"
+    )
+    assert settings.langfuse_enabled is False
+    assert settings.langfuse_base_url is None
+    assert settings.langfuse_project_id is None
+    assert settings.langfuse_secret_text() is None
+    assert settings.langfuse_configured is False
+
+    container_path = PROJECT_ROOT / "scripts" / "acceptance_container.py"
+    container_spec = importlib.util.spec_from_file_location(
+        "acceptance_container_module", container_path
+    )
+    assert container_spec is not None and container_spec.loader is not None
+    container_module = importlib.util.module_from_spec(container_spec)
+    container_spec.loader.exec_module(container_module)
+    assert container_module.OFFLINE_LANGFUSE_ENV == {
+        "SCOUT_LANGFUSE_ENABLED": "false",
+        "SCOUT_LANGFUSE_BASE_URL": "",
+        "SCOUT_LANGFUSE_PROJECT_ID": "",
+        "SCOUT_LANGFUSE_SECRET_KEY": "",
+    }
+
+
 def test_build_database_url_drops_override_params() -> None:
     module = _load_acceptance_module()
     template = (

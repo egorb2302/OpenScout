@@ -25,6 +25,12 @@ GOLDEN_DIGEST = "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68
 QUESTION_EN = "Where do they require experience evaluating RAG and what in my work confirms it?"
 OWNER_ID = "b3f0a1c2-4d5e-4f60-8a7b-9c0d1e2f3a4b"
 COMPOSE_FILES = ["-f", "compose.yaml", "-f", "compose.dev.yaml"]
+OFFLINE_LANGFUSE_ENV = {
+    "SCOUT_LANGFUSE_ENABLED": "false",
+    "SCOUT_LANGFUSE_BASE_URL": "",
+    "SCOUT_LANGFUSE_PROJECT_ID": "",
+    "SCOUT_LANGFUSE_SECRET_KEY": "",
+}
 
 
 def _pick_port(preferred: int) -> int:
@@ -230,6 +236,7 @@ def main(argv: list[str] | None = None) -> int:
             "POSTGRES_USER": "scout",
             "POSTGRES_PASSWORD": password,
             "POSTGRES_DB": "scout",
+            **OFFLINE_LANGFUSE_ENV,
         }
     )
     base_url = f"http://127.0.0.1:{api_port}"

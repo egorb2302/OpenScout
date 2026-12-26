@@ -24,20 +24,27 @@ def test_langfuse_settings_validation_and_secret_handling() -> None:
     settings = _settings(
         langfuse_enabled=True,
         langfuse_base_url="https://cloud.langfuse.com/",
-        langfuse_public_key=" pk-lf-public ",
+        langfuse_project_id=" lf-project-123 ",
         langfuse_secret_key=" sk-lf-secret ",
         langfuse_timeout_seconds=0.5,
     )
     assert settings.langfuse_base_url == "https://cloud.langfuse.com"
-    assert settings.langfuse_public_key == "pk-lf-public"
+    assert settings.langfuse_project_id == "lf-project-123"
     assert settings.langfuse_secret_text() == "sk-lf-secret"
     assert settings.langfuse_secret_key is not None
     assert "sk-lf-secret" not in repr(settings)
     assert settings.langfuse_configured is True
     assert _settings(langfuse_base_url="").langfuse_base_url is None
-    assert _settings(langfuse_public_key="   ").langfuse_public_key is None
+    assert _settings(langfuse_project_id="   ").langfuse_project_id is None
     assert _settings(langfuse_secret_key="   ").langfuse_secret_text() is None
     assert _settings(langfuse_enabled=False).langfuse_configured is False
+    assert (
+        _settings(
+            langfuse_base_url="https://cloud.langfuse.com",
+            langfuse_secret_key="sk-lf-secret",
+        ).langfuse_configured
+        is False
+    )
     with pytest.raises(ValueError):
         _settings(langfuse_base_url="http://example.com")
     with pytest.raises(ValueError):
@@ -47,7 +54,7 @@ def test_langfuse_settings_validation_and_secret_handling() -> None:
     with pytest.raises(ValueError):
         _settings(langfuse_base_url="ftp://example.com")
     with pytest.raises(ValueError):
-        _settings(langfuse_public_key="bad\nkey")
+        _settings(langfuse_project_id="bad\nkey")
     with pytest.raises(ValueError):
         _settings(langfuse_secret_key="bad\x00key")
     with pytest.raises(ValueError):
@@ -107,12 +114,12 @@ async def test_langfuse_export_loopback_conformance_and_redaction() -> None:
     recorder.record("run_started", stage="run", status="started", counts={"questions_total": 1})
     recorder.record("run_completed", stage="run", status="completed", counts={"questions_total": 1})
     secret = "sk-lf-secret-sentinel"
-    public = "pk-lf-public-sentinel"
+    public = "project-lf-public-sentinel"
     with RecordingServer([{"status": 200, "body": {"partialSuccess": {}}}]) as server:
         settings = _settings(
             langfuse_enabled=True,
             langfuse_base_url=server.base_url,
-            langfuse_public_key=public,
+            langfuse_project_id=public,
             langfuse_secret_key=secret,
         )
         result = await export_langfuse(settings, run_id, recorder.events)
@@ -149,7 +156,7 @@ async def test_langfuse_export_failures_no_retries_and_no_secret_leak() -> None:
         settings = _settings(
             langfuse_enabled=True,
             langfuse_base_url=server.base_url,
-            langfuse_public_key="pk-public",
+            langfuse_project_id="pk-public",
             langfuse_secret_key=secret,
         )
         result = await export_langfuse(settings, run_id, recorder.events)
@@ -164,7 +171,7 @@ async def test_langfuse_export_failures_no_retries_and_no_secret_leak() -> None:
         settings = _settings(
             langfuse_enabled=True,
             langfuse_base_url=server.base_url,
-            langfuse_public_key="pk-public",
+            langfuse_project_id="pk-public",
             langfuse_secret_key=secret,
         )
         result = await export_langfuse(settings, run_id, recorder.events)
@@ -175,7 +182,7 @@ async def test_langfuse_export_failures_no_retries_and_no_secret_leak() -> None:
         settings = _settings(
             langfuse_enabled=True,
             langfuse_base_url=server.base_url,
-            langfuse_public_key="pk-public",
+            langfuse_project_id="pk-public",
             langfuse_secret_key=secret,
             langfuse_timeout_seconds=0.5,
         )
@@ -187,7 +194,7 @@ async def test_langfuse_export_failures_no_retries_and_no_secret_leak() -> None:
         settings = _settings(
             langfuse_enabled=True,
             langfuse_base_url="http://127.0.0.1:1",
-            langfuse_public_key="pk",
+            langfuse_project_id="pk",
         )
         await export_langfuse(settings, run_id, recorder.events)
     assert error.value.code == "langfuse_config_invalid"
@@ -196,14 +203,14 @@ async def test_langfuse_export_failures_no_retries_and_no_secret_leak() -> None:
 async def test_run_evaluation_langfuse_completed_export_loopback(test_url: str, tmp_path) -> None:
     await prepare_eval_workspace(make_eval_settings(test_url, tmp_path))
     secret = "sk-lf-integration-secret"
-    public = "pk-lf-integration"
+    public = "project-lf-integration"
     with RecordingServer([{"status": 200, "body": {"partialSuccess": {}}}]) as server:
         settings = make_eval_settings(
             test_url,
             tmp_path,
             langfuse_enabled=True,
             langfuse_base_url=server.base_url,
-            langfuse_public_key=public,
+            langfuse_project_id=public,
             langfuse_secret_key=secret,
         )
         output = tmp_path / "langfuse-completed"
@@ -250,7 +257,7 @@ async def test_run_evaluation_langfuse_failed_run_export_loopback(test_url: str,
             tmp_path,
             langfuse_enabled=True,
             langfuse_base_url=server.base_url,
-            langfuse_public_key="pk-lf-failed",
+            langfuse_project_id="pk-lf-failed",
             langfuse_secret_key=secret,
         )
         output = tmp_path / "langfuse-failed"
@@ -290,7 +297,7 @@ async def test_export_langfuse_rejects_oversized_and_missing_config() -> None:
         settings = _settings(
             langfuse_enabled=True,
             langfuse_base_url=server.base_url,
-            langfuse_public_key="pk",
+            langfuse_project_id="pk",
             langfuse_secret_key="sk",
         )
         result = await export_langfuse(settings, run_id, recorder.events)
@@ -317,7 +324,7 @@ async def test_export_langfuse_rejects_oversized_and_missing_config() -> None:
         settings = _settings(
             langfuse_enabled=True,
             langfuse_base_url=server.base_url,
-            langfuse_public_key="pk",
+            langfuse_project_id="pk",
             langfuse_secret_key="sk",
         )
         result = await export_langfuse(settings, run_id, many.events)

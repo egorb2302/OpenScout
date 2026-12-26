@@ -270,8 +270,8 @@ def _validate_semantics(
                 raise _invalid()
             if item.reference_spans or item.multi_source:
                 raise _invalid()
-            details, _, _ = query_term_details(item.question)
-            if any(token in corpus_tokens for token, _ in details):
+            details, truncated, _ = query_term_details(item.question)
+            if truncated or any(token in corpus_tokens for token, _ in details):
                 raise _invalid()
             if reference_draft(item.question, ())["outcome"] != "insufficient_evidence":
                 raise _invalid()

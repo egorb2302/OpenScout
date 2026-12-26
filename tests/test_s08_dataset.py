@@ -235,6 +235,30 @@ def test_dataset_rejects_multi_source_and_answerability_mutations(tmp_path: Path
         load_dataset(_write_dataset(tmp_path, payload))
 
 
+def test_dataset_rejects_truncated_unanswerable_query_terms(tmp_path: Path) -> None:
+    vocabulary: set[str] = set()
+    for doc in load_corpus():
+        spans, _ = analyze_text(doc.content)
+        for span in spans:
+            vocabulary.update(span.expanded)
+    fillers: list[str] = []
+    counter = 0
+    while len(fillers) < 32:
+        candidate = f"zzq{counter}"
+        counter += 1
+        if candidate not in vocabulary:
+            fillers.append(candidate)
+    payload = _raw_dataset()
+    question = _unanswerable(payload)
+    question["question"] = " ".join([*fillers, "Python"])
+    details, truncated, _ = query_term_details(question["question"])
+    assert truncated is True
+    assert all(token not in vocabulary for token, _ in details)
+    with pytest.raises(EvaluationError) as error:
+        load_dataset(_write_dataset(tmp_path, payload))
+    assert error.value.code == "evaluation_dataset_invalid"
+
+
 def test_dataset_rejects_oversized_file(tmp_path: Path) -> None:
     raw = json.dumps(_raw_dataset(), ensure_ascii=False)
     padded = tmp_path / "huge.json"

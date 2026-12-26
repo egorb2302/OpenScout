@@ -120,9 +120,9 @@ async def export_langfuse(
     if not settings.langfuse_configured:
         raise EvaluationError("langfuse_config_invalid")
     base_url = settings.langfuse_base_url
-    public_key = settings.langfuse_public_key
+    project_id = settings.langfuse_project_id
     secret_key = settings.langfuse_secret_text()
-    if not base_url or not public_key or not secret_key:
+    if not base_url or not project_id or not secret_key:
         raise EvaluationError("langfuse_config_invalid")
     payload = build_otlp_payload(run_id, events)
     encoded = json.dumps(
@@ -142,7 +142,7 @@ async def export_langfuse(
         }
     headers = {
         "Authorization": f"Bearer {secret_key}",
-        "langfuse-project-id": public_key,
+        "langfuse-project-id": project_id,
         "Content-Type": "application/json",
         "x-langfuse-ingestion-version": "4",
     }
