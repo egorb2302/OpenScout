@@ -408,6 +408,11 @@ async def test_prepare_fails_closed_on_corrupted_chunk_and_lexical_payload(
             with pytest.raises(EvaluationError) as error:
                 await prepare_evaluation_workspace(session, settings)
             assert error.value.code == "evaluation_workspace_inconsistent"
+        result = await run_evaluation(
+            settings, output_dir=tmp_path / "tampered-lexical", run_id=uuid4()
+        )
+        assert result["exit_code"] == 2
+        assert result["error_code"] == "evaluation_corpus_unavailable"
         async with AsyncSession(engine, expire_on_commit=False) as session:
             lexical_text = (
                 await session.execute(select(Chunk.lexical_text).where(Chunk.id == chunk_id))

@@ -552,6 +552,12 @@ async def verify_evaluation_snapshot(
         or workspace.template != EVALUATION_TEMPLATE
     ):
         raise EvaluationError("evaluation_corpus_unavailable")
+    documents = load_corpus()
+    prepared = await _prepare_documents(documents, config)
+    try:
+        await _audit_existing(session, documents, prepared, config)
+    except EvaluationError:
+        raise EvaluationError("evaluation_corpus_unavailable") from None
     rows = (
         await session.execute(
             select(

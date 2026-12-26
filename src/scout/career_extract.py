@@ -587,7 +587,8 @@ def _priority_segments(line: str) -> list[tuple[int, int]]:
         if char in ".!?":
             next_index = index + 1
             at_end_or_space = next_index >= len(line) or line[next_index].isspace()
-            is_abbreviation = char == "." and ABBREVIATION_RE.search(line[: index + 1]) is not None
+            prefix = line[max(0, index - 16) : index + 1]
+            is_abbreviation = char == "." and ABBREVIATION_RE.search(prefix) is not None
             boundary = at_end_or_space and not is_abbreviation
         if boundary:
             segments.append((start, index))

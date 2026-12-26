@@ -482,12 +482,64 @@ def _normalize_token_with_map(token: str) -> tuple[str, list[int]]:
     return "".join(chars), mapping
 
 
+def _normalize_structural_with_map(token: str) -> tuple[str, list[int]]:
+    chars: list[str] = []
+    mapping: list[int] = []
+    for index, char in enumerate(token):
+        for normalized_char in _normalize_char(char):
+            chars.append(normalized_char)
+            mapping.append(index)
+    return "".join(chars), mapping
+
+
+def _valid_protocol_authority(authority: str) -> bool:
+    userinfo, separator, hostport = authority.rpartition("@")
+    if separator and not hostport:
+        return False
+    if not separator:
+        hostport = authority
+    decoded_hostport = _normalize_token_with_map(hostport)[0]
+    if not decoded_hostport:
+        return False
+    return _split_schemeless_url(decoded_hostport + "/", allow_single_label=True) is not None
+
+
+def _protocol_relative_spans(
+    original_token: str, token_start: int, token_end: int
+) -> list[tuple[int, int]]:
+    structured, mapping = _normalize_structural_with_map(original_token)
+    if "//" not in structured:
+        return []
+    search_from = 0
+    while True:
+        found = structured.find("//", search_from)
+        if found < 0:
+            return []
+        if found > 0:
+            previous = structured[found - 1]
+            if previous.isalnum() or previous in "._-":
+                search_from = found + 1
+                continue
+        authority_end = found + 2
+        while authority_end < len(structured) and structured[authority_end] not in "/?#":
+            authority_end += 1
+        authority = structured[found + 2 : authority_end]
+        if authority and _valid_protocol_authority(authority):
+            start_original = mapping[found] if found < len(mapping) else 0
+            return [(token_start + start_original, token_end)]
+        search_from = found + 1
+
+
 def _schemeless_contact_spans(text: str) -> list[tuple[int, int]]:
     spans: list[tuple[int, int]] = []
     for token_match in re.finditer(r"\S+", text):
         original_token = token_match.group(0)
         token_start = token_match.start()
         token_end = token_match.end()
+        protocol_spans = _protocol_relative_spans(original_token, token_start, token_end)
+        if protocol_spans:
+            spans.extend(protocol_spans)
+            continue
         token, origin = _normalize_token_with_map(original_token)
         segment_start = 0
         stop_token = False

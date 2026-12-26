@@ -8,6 +8,7 @@ from scout.career_extract import (
     RequirementMention,
     SalaryRange,
     extract_vacancy,
+    parse_vacancy_text,
 )
 from scout.contacts import trim_quote_contacts
 from scout.corpus.generator import load_corpus
@@ -478,6 +479,24 @@ def test_local_priority_overrides_respect_sentence_and_tech_boundaries() -> None
         by_abbreviated.setdefault(mention.skill_id, []).append(mention)
     for skill in ("python", "sql"):
         assert all(item.review_required for item in by_abbreviated[skill])
+
+
+def test_priority_segment_abbreviation_scan_is_linear() -> None:
+    import time
+
+    def median_seconds(text: str) -> float:
+        samples: list[float] = []
+        for _ in range(3):
+            started = time.perf_counter()
+            parse_vacancy_text(text)
+            samples.append(time.perf_counter() - started)
+        return sorted(samples)[1]
+
+    small = "Required:\n- Python " + ". " * 1000
+    large = "Required:\n- Python " + ". " * 2000
+    small_time = median_seconds(small)
+    large_time = median_seconds(large)
+    assert large_time < small_time * 3 + 0.05
 
 
 def test_tech_slash_names_are_not_contacts_or_missing_mentions() -> None:

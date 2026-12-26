@@ -475,9 +475,12 @@ def test_export_redacts_normalized_private_links(private_link: str) -> None:
 
 def test_export_redacts_protocol_authority_userinfo() -> None:
     for private_link in (
+        "//guest@meeting:443",
         "//guest@meeting:443/PrivateRoomUserinfo",
         "//guest:secret@meeting/PrivateRoomUserinfo",
+        "//first.last:SecretValue!more@meeting:443",
         "//first.last:SecretValue!more@meeting:443/PrivateRoomUserinfo",
+        "//first.last:SecretValue%2Fmore@meeting:443/PrivateRoomUserinfo",
     ):
         rendered = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))
         assert "contact omitted" in rendered
