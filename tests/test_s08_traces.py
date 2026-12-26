@@ -166,3 +166,19 @@ def test_atomic_write_uses_unique_temp_and_survives_concurrent_writers(
     assert errors == []
     assert path.read_bytes() in payloads
     assert list(tmp_path.glob(f".{path.name}.*.tmp")) == []
+
+
+def test_trace_root_span_ends_at_completion_and_failure() -> None:
+    import time
+
+    for terminal_event in ("run_completed", "run_failed"):
+        recorder = TraceRecorder(UUID("12345678-1234-4234-8234-123456789abc"))
+        recorder.record("run_started", stage="run", status="started")
+        time.sleep(0.002)
+        recorder.record(terminal_event, stage="run", status="completed")
+        root = recorder.events[0]
+        terminal = recorder.events[-1]
+        assert root.end_ns == terminal.end_ns
+        assert root.end_ns > root.start_ns
+        assert root.duration_ms == round((root.end_ns - root.start_ns) / 1_000_000, 3)
+        assert root.duration_ms is not None and root.duration_ms > 0

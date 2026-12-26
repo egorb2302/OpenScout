@@ -3,7 +3,7 @@ import json
 import re
 import time
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -210,6 +210,18 @@ class TraceRecorder:
         else:
             span_id = _span_id(self.trace_id, str(sequence))
             parent_span_id = self.root_span_id
+        if (
+            event in {"run_completed", "run_failed"}
+            and self.events
+            and self.events[0].event == "run_started"
+        ):
+            root = self.events[0]
+            root_end = max(end_ns, root.start_ns)
+            self.events[0] = replace(
+                root,
+                end_ns=root_end,
+                duration_ms=round((root_end - root.start_ns) / 1_000_000.0, 3),
+            )
         self.events.append(
             TraceEvent(
                 sequence=sequence,
