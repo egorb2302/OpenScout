@@ -504,23 +504,48 @@ def _parse_protocol_authority(authority: str) -> bool:
     return _split_schemeless_url(decoded_hostport + "/", allow_single_label=True) is not None
 
 
+def _strip_trailing_group(value: str) -> str:
+    if not value:
+        return value
+    close_char = value[-1]
+    if close_char == ")":
+        open_char = "("
+    elif close_char == "]":
+        open_char = "["
+    else:
+        return value
+    depth = 0
+    for index in range(len(value) - 1, -1, -1):
+        char = value[index]
+        if char == close_char:
+            depth += 1
+        elif char == open_char:
+            depth -= 1
+            if depth == 0:
+                return value[:index]
+    return value
+
+
 def _valid_protocol_authority(authority: str) -> bool:
     wrapper_chars = ".,;:!?)}»'\"\u201d\u2019*_~`|]"
-    end = len(authority)
-    opens = authority.count("[")
-    closes = authority.count("]")
-    while end > 0 and authority[end - 1] in wrapper_chars:
-        if authority[end - 1] == "]" and opens >= closes:
-            break
-        if authority[end - 1] == "]":
-            closes -= 1
-        end -= 1
-    if end <= 0:
-        return False
-    trimmed = authority[:end]
-    return _parse_protocol_authority(trimmed) or (
-        trimmed != authority and _parse_protocol_authority(authority)
-    )
+    seen: set[str] = set()
+    queue = [authority]
+    candidates: list[str] = []
+    while queue and len(seen) < 32:
+        value = queue.pop(0)
+        if not value or value in seen:
+            continue
+        seen.add(value)
+        candidates.append(value)
+        if _parse_protocol_authority(value):
+            return True
+        group = _strip_trailing_group(value)
+        if group and group != value:
+            queue.append(group)
+        last = value[-1]
+        if last in wrapper_chars and not (last == "]" and value.count("[") >= value.count("]")):
+            queue.append(value[:-1])
+    return False
 
 
 def _protocol_relative_spans(
