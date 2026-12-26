@@ -7,7 +7,7 @@
           "body": {
             "code": "demo_corpus_unavailable",
             "message": "Demo corpus is unavailable or does not match the recorded answer.",
-            "request_id": "8000439d81269c1c9942ef679c2163f4",
+            "request_id": "6adf5f72765a2930ed3b840e0c4cbe1d",
             "retryable": false
           },
           "status": 409
@@ -115,13 +115,13 @@
     },
     "delayed_source_keeps_api_responsive": {
       "detail": {
-        "active_meta_sample_count": 32,
-        "active_sample_count": 64,
-        "detection_offset_ms": 81.818,
-        "max_active_probe_duration_ms": 31.671,
-        "max_active_sample_end_ms": 1999.65,
-        "min_active_sample_start_ms": 56.065,
-        "pull_completed_offset_ms": 2043.472,
+        "active_meta_sample_count": 33,
+        "active_sample_count": 66,
+        "detection_offset_ms": 73.743,
+        "max_active_probe_duration_ms": 27.929,
+        "max_active_sample_end_ms": 1998.634,
+        "min_active_sample_start_ms": 50.055,
+        "pull_completed_offset_ms": 2037.996,
         "pull_start_offset_ms": 0.0
       },
       "passed": true
@@ -140,7 +140,7 @@
         "ask_known": {
           "code": "live_unavailable",
           "message": "Live model integration is not available in Scout S01.",
-          "request_id": "44e13894471350e104f3bb4bd952559f",
+          "request_id": "dd2e4134da99e388f28157d4dbbb3065",
           "retryable": false
         },
         "demo_statuses": [
@@ -186,9 +186,9 @@
     },
     "logs_content_free": {
       "detail": {
-        "delay_log_bytes": 13121,
+        "delay_log_bytes": 13497,
         "delay_log_contains_document_content": false,
-        "demo_log_bytes": 43619,
+        "demo_log_bytes": 43615,
         "demo_log_contains_document_content": false,
         "demo_log_contains_sentinels": false,
         "demo_log_has_access_log": false,
@@ -203,7 +203,7 @@
           "upgrade",
           "head"
         ],
-        "elapsed_ms": 2004.308,
+        "elapsed_ms": 1640.188,
         "returncode": 0,
         "stderr": "",
         "stdout": ""

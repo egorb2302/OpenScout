@@ -1,7 +1,7 @@
 {
   "bounded_rows": 1,
   "enable_seqscan": "off",
-  "execution_time_ms": 0.172,
+  "execution_time_ms": 0.134,
   "index_names": [
     "ix_chunks_workspace_slice"
   ],
@@ -9,7 +9,7 @@
   "plan": {
     "Actual Loops": 1,
     "Actual Rows": 1,
-    "Actual Total Time": 0.149,
+    "Actual Total Time": 0.112,
     "Local Dirtied Blocks": 0,
     "Local Hit Blocks": 0,
     "Local Read Blocks": 0,
@@ -20,7 +20,7 @@
       {
         "Actual Loops": 1,
         "Actual Rows": 1,
-        "Actual Total Time": 0.147,
+        "Actual Total Time": 0.111,
         "Local Dirtied Blocks": 0,
         "Local Hit Blocks": 0,
         "Local Read Blocks": 0,
@@ -31,7 +31,7 @@
           {
             "Actual Loops": 1,
             "Actual Rows": 1,
-            "Actual Total Time": 0.146,
+            "Actual Total Time": 0.11,
             "Local Dirtied Blocks": 0,
             "Local Hit Blocks": 0,
             "Local Read Blocks": 0,
@@ -42,7 +42,7 @@
               {
                 "Actual Loops": 1,
                 "Actual Rows": 1,
-                "Actual Total Time": 0.122,
+                "Actual Total Time": 0.085,
                 "Index Name": "ix_chunks_workspace_slice",
                 "Local Dirtied Blocks": 0,
                 "Local Hit Blocks": 0,
@@ -52,7 +52,7 @@
                 "Plan Width": 20,
                 "Relation Name": "chunks",
                 "Shared Dirtied Blocks": 0,
-                "Shared Hit Blocks": 23,
+                "Shared Hit Blocks": 24,
                 "Shared Read Blocks": 0,
                 "Shared Written Blocks": 0,
                 "Temp Read Blocks": 0,
@@ -60,7 +60,7 @@
               }
             ],
             "Shared Dirtied Blocks": 0,
-            "Shared Hit Blocks": 29,
+            "Shared Hit Blocks": 30,
             "Shared Read Blocks": 0,
             "Shared Written Blocks": 0,
             "Temp Read Blocks": 0,
@@ -68,7 +68,7 @@
           }
         ],
         "Shared Dirtied Blocks": 0,
-        "Shared Hit Blocks": 29,
+        "Shared Hit Blocks": 30,
         "Shared Read Blocks": 0,
         "Shared Written Blocks": 0,
         "Temp Read Blocks": 0,
@@ -76,7 +76,7 @@
       }
     ],
     "Shared Dirtied Blocks": 0,
-    "Shared Hit Blocks": 29,
+    "Shared Hit Blocks": 30,
     "Shared Read Blocks": 0,
     "Shared Written Blocks": 0,
     "Temp Read Blocks": 0,

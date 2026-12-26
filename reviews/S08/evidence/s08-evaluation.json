@@ -27,24 +27,24 @@
     "retrieval": {
       "hybrid": {
         "mrr": 0.941667,
-        "p50_ms": 86.351,
-        "p95_ms": 128.948,
+        "p50_ms": 22.791,
+        "p95_ms": 26.389,
         "recall_at_5": 0.933333
       },
       "lexical": {
-        "mrr": 0.905556,
-        "p50_ms": 74.403,
-        "p95_ms": 107.991,
-        "recall_at_5": 0.983333
+        "mrr": 0.925,
+        "p50_ms": 12.33,
+        "p95_ms": 63.083,
+        "recall_at_5": 0.933333
       },
       "vector": {
         "mrr": 0.947778,
-        "p50_ms": 14.044,
-        "p95_ms": 31.913,
+        "p50_ms": 13.48,
+        "p95_ms": 28.944,
         "recall_at_5": 0.9
       }
     },
-    "snapshot_digest": "sha256:733a67153b9ce3934b1139067771ac0088cf743fa9fa38717ac7623ca526e8a2",
+    "snapshot_digest": "sha256:e2a5eb3a2ac1eae9e7f7de2118440a7750de0400910e768641fa645f943b6d62",
     "trace_events": 162
   },
   "positives": {
@@ -62,20 +62,20 @@
   "retrieval_metrics": {
     "hybrid": {
       "mrr": 0.941667,
-      "p50_ms": 86.351,
-      "p95_ms": 128.948,
+      "p50_ms": 22.791,
+      "p95_ms": 26.389,
       "recall_at_5": 0.933333
     },
     "lexical": {
-      "mrr": 0.905556,
-      "p50_ms": 74.403,
-      "p95_ms": 107.991,
-      "recall_at_5": 0.983333
+      "mrr": 0.925,
+      "p50_ms": 12.33,
+      "p95_ms": 63.083,
+      "recall_at_5": 0.933333
     },
     "vector": {
       "mrr": 0.947778,
-      "p50_ms": 14.044,
-      "p95_ms": 31.913,
+      "p50_ms": 13.48,
+      "p95_ms": 28.944,
       "recall_at_5": 0.9
     }
   }

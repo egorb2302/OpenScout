@@ -19,10 +19,11 @@ Independent reviewer: real Codex CLI `gpt-6.3-astra` reasoning medium via `D:/Vi
 ## Final recheck
 
 - `4f503c7` (base `31ac787`): final Codex verdict **ship** — 0 critical, 0 high, 0 medium, 0 low.
+- Integrated closeout hardening (`9be75b9`, `71b0c10`): URL port validation + `InvalidURL` exporter handling; `apply-manual-review` rejects output equal to run/review file; Langfuse overall `asyncio.timeout` bounds slow streams; live answer budget/rows are preserved when a later context-budget skip fails the run.
 
 ## Final verification (closeout)
 
-- 466 tests passed in 298.43 s; ruff check, ruff format --check (319 files), mypy (62 source files) exit 0.
-- Local acceptance 21/21 (`reviews/S08/evidence/summary.json`, `s08-evaluation.json`, `evaluation-run.json`, `evaluation-report.md`, `traces.jsonl`): dataset 40/25/15/10/10, snapshot `sha256:733a67153b9ce3934b1139067771ac0088cf743fa9fa38717ac7623ca526e8a2`, vector R@5 0.9/MRR 0.947778, lexical 0.983333/0.905556, hybrid 0.933333/0.941667, refusals 10/10 met, 77/77 citations valid, fabricated-final 0, live model `not_run`/`live_model_not_requested` with no `passed` key, 162 redacted trace events, Langfuse disabled; secret scan clean.
-- Container acceptance 14/14 (`reviews/S08/evidence/container-acceptance.json`, includes `container_s08_evaluation`; consistency snapshot `sha256:94e8e5970e785f4b10ffdf7f1c6774044763f7e56b6c863e4b5bca5c29f73e4f`, lexical R@5 0.95 due chunk UUID tie order).
+- 468 tests passed in 319.69 s; ruff check, ruff format --check (319 files), mypy (62 source files) exit 0.
+- Local acceptance 21/21 (`reviews/S08/evidence/summary.json`, `s08-evaluation.json`, `evaluation-run.json`, `evaluation-report.md`, `traces.jsonl`): dataset 40/25/15/10/10, snapshot `sha256:e2a5eb3a2ac1eae9e7f7de2118440a7750de0400910e768641fa645f943b6d62`, vector R@5 0.9/MRR 0.947778, lexical 0.933333/0.925, hybrid 0.933333/0.941667, refusals 10/10 met, 77/77 citations valid, fabricated-final 0, live model `not_run`/`live_model_not_requested` with no `passed` key, 162 redacted trace events, Langfuse disabled; secret scan clean.
+- Container acceptance 14/14 (`reviews/S08/evidence/container-acceptance.json`, includes `container_s08_evaluation`; consistency snapshot `sha256:1147369a94148498e5b55c9802584bc977a4bf4191354fedb56f911984e3a13a`, lexical 0.933333/0.925 and hybrid 0.933333/0.958333 due chunk UUID tie order).
 - S08 engineering marked verified; learning remains pending.
