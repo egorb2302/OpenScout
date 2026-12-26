@@ -4,8 +4,12 @@ CONTACT_OMITTED = "[contact omitted]"
 EMAIL_RE = re.compile(r"(?<![\w.%+-])[\w.%+-]+@[\w-]+(?:\.[\w-]+)*")
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
 SCHEMELESS_URL_RE = re.compile(
-    r"(?<![\w.-])(?:(?:\d{1,3}\.){3}\d{1,3}|(?:[A-Za-z0-9_-]+\.)+[A-Za-z]{2,})"
-    r"(?::\d{1,5})?[/?#][^\s]+",
+    r"(?<![\w.-])(?:"
+    r"\[[0-9A-Fa-f:]+\]"
+    r"|(?:[0-9A-Fa-f]{1,4}:){2,}[0-9A-Fa-f]{0,4}"
+    r"|(?:\d{1,3}\.){3}\d{1,3}"
+    r"|(?:[A-Za-z0-9_-]+\.)+[A-Za-z][A-Za-z0-9-]{1,}"
+    r")(?::\d{1,5})?[/?#][^\s]+",
     re.IGNORECASE,
 )
 TECH_DOTTED_HOSTS = frozenset(
@@ -141,23 +145,62 @@ def _merge_intervals(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return merged
 
 
+def _split_schemeless_url(raw: str) -> tuple[str, str | None, str, str] | None:
+    depth = 0
+    separator_index = -1
+    for index, char in enumerate(raw):
+        if char == "[":
+            depth += 1
+        elif char == "]" and depth > 0:
+            depth -= 1
+        elif depth == 0 and char in "/?#":
+            separator_index = index
+            break
+    if separator_index < 0:
+        return None
+    authority = raw[:separator_index]
+    separator = raw[separator_index]
+    path = raw[separator_index + 1 :]
+    port: str | None = None
+    if authority.startswith("["):
+        closing = authority.find("]")
+        if closing < 0:
+            return None
+        host = authority[1:closing]
+        suffix = authority[closing + 1 :]
+        if suffix:
+            if not suffix.startswith(":"):
+                return None
+            port = suffix[1:]
+    else:
+        colons = authority.count(":")
+        if colons > 1:
+            host = authority
+        elif colons == 1:
+            host, port = authority.split(":", 1)
+        else:
+            host = authority
+    if not host:
+        return None
+    if port is not None and (not port.isdigit() or not (1 <= int(port) <= 65535)):
+        return None
+    return host.lower(), port, separator, path
+
+
 def _schemeless_url_allowed(raw: str) -> bool:
-    parsed = re.match(
-        r"(?i)((?:(?:\d{1,3}\.){3}\d{1,3})|(?:(?:[A-Za-z0-9_-]+\.)+[A-Za-z]{2,}))"
-        r"(?::(\d{1,5}))?([/?#])([^\s]*)",
-        raw,
-    )
+    parsed = _split_schemeless_url(raw)
     if parsed is None:
-        return False
-    host = parsed.group(1).lower()
-    port = parsed.group(2)
-    separator = parsed.group(3)
-    path = parsed.group(4)
+        return True
+    host, port, separator, path = parsed
     if port is not None or separator != "/":
+        return True
+    if host.startswith("[") or ":" in host:
+        return True
+    if re.fullmatch(r"(?:\d{1,3}\.){3}\d{1,3}", host):
         return True
     if host.endswith(".js") or host in TECH_DOTTED_HOSTS:
         cleaned = _clean_tech_path(path)
-        parts = cleaned.split("/")
+        parts = [part for part in re.split(r"[,/;]", cleaned) if part]
         tech_chain = bool(parts) and all(
             re.fullmatch(r"[A-Za-z0-9+#.]+", part) and part.lower() in TECH_PATH_WORDS
             for part in parts

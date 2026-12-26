@@ -460,7 +460,8 @@ def test_tech_slash_names_are_not_contacts_or_missing_mentions() -> None:
         "- ASP.NET/C# and Node.js/C#/SQL.\n"
         "- Node.js/(Python) and Node.js/(Python/SQL) and Node.js/(Python.).\n"
         "- [Node.js/Python] and {Node.js/Python/SQL}.\n"
-        "- Node.js/Express.js and ASP.NET/Core.\n",
+        "- Node.js/Express.js and ASP.NET/Core.\n"
+        "- Node.js/TypeScript,React and Node.js/Python;SQL.\n",
         title="Platform Engineer — Tech Co",
         metadata={},
     )
@@ -473,7 +474,7 @@ def test_tech_slash_names_are_not_contacts_or_missing_mentions() -> None:
         "sql",
         "typescript",
     }
-    assert sum(1 for item in outcome.extraction.requirements if item.skill_id == "python") == 9
+    assert sum(1 for item in outcome.extraction.requirements if item.skill_id == "python") == 10
 
 
 def test_role_article_does_not_truncate_android_title() -> None:
