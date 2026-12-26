@@ -4,7 +4,7 @@ import unicodedata
 CONTACT_OMITTED = "[contact omitted]"
 EMAIL_RE = re.compile(r"(?<![\w.%+-])[\w.%+-]+@[\w-]+(?:\.[\w-]+)*")
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
-IPV4_HOST_RE = re.compile(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}")
+IPV4_SUFFIX_RE = re.compile(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}$")
 RAW_IPV6_HOST_RE = re.compile(r"(?:[0-9A-Fa-f]{1,4}:){2,}[0-9A-Fa-f]{0,4}")
 TECH_DOTTED_HOSTS = frozenset(
     {
@@ -193,6 +193,13 @@ def _valid_domain_suffix_start(host: str) -> int | None:
     return None
 
 
+def _valid_port(port: str) -> int | None:
+    if not port or len(port) > 5 or not port.isascii() or not port.isdigit():
+        return None
+    value = int(port)
+    return value if 1 <= value <= 65535 else None
+
+
 def _split_schemeless_url(raw: str) -> tuple[str, str | None, str, str, int] | None:
     depth = 0
     separator_index = -1
@@ -230,9 +237,7 @@ def _split_schemeless_url(raw: str) -> tuple[str, str | None, str, str, int] | N
             host = authority
     if not host:
         return None
-    if port is not None and (
-        not port.isascii() or not port.isdigit() or not (1 <= int(port) <= 65535)
-    ):
+    if port is not None and _valid_port(port) is None:
         return None
     host_lower = host.lower()
     if (
@@ -273,25 +278,41 @@ def _schemeless_candidate(raw: str) -> tuple[bool, int | None]:
     return True, trim
 
 
+def _bracket_host_start(authority: str) -> int | None:
+    end = len(authority)
+    last_colon = authority.rfind(":")
+    if last_colon > 0 and _valid_port(authority[last_colon + 1 :]) is not None:
+        end = last_colon
+    if end <= 0 or authority[end - 1] != "]":
+        return None
+    open_index = authority.rfind("[", 0, end)
+    if open_index < 0:
+        return None
+    content = authority[open_index + 1 : end - 1]
+    if not content or any(char not in "0123456789abcdefABCDEF:" for char in content):
+        return None
+    return open_index
+
+
 def _candidate_host_starts(authority: str) -> list[int]:
     starts: set[int] = set()
-    host_part = authority
-    if authority.count(":") == 1:
-        left, right = authority.split(":", 1)
-        if right.isascii() and right.isdigit() and 1 <= int(right) <= 65535:
-            host_part = left
-    bracket_index = authority.find("[")
-    while bracket_index != -1:
-        starts.add(bracket_index)
-        bracket_index = authority.find("[", bracket_index + 1)
-    for match in IPV4_HOST_RE.finditer(host_part):
-        starts.add(match.start())
+    host_parts = [authority]
+    last_colon = authority.rfind(":")
+    if last_colon > 0 and _valid_port(authority[last_colon + 1 :]) is not None:
+        host_parts.insert(0, authority[:last_colon])
+    bracket_start = _bracket_host_start(authority)
+    if bracket_start is not None:
+        starts.add(bracket_start)
+    for host_part in host_parts:
+        ipv4 = IPV4_SUFFIX_RE.search(host_part)
+        if ipv4 is not None:
+            starts.add(ipv4.start())
+        domain_start = _valid_domain_suffix_start(host_part)
+        if domain_start is not None:
+            starts.add(domain_start)
     if ":" in authority:
         for match in RAW_IPV6_HOST_RE.finditer(authority):
             starts.add(match.start())
-    domain_start = _valid_domain_suffix_start(host_part)
-    if domain_start is not None:
-        starts.add(domain_start)
     return sorted(starts)
 
 

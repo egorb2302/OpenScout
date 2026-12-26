@@ -388,6 +388,8 @@ def test_export_text_keeps_tech_slash_names() -> None:
         "__[2001:db8::1]/PrivateRoomIpv6Dunder__",
         "-[2001:db8::1]/PrivateRoomIpv6Hyphen",
         "_192.0.2.1:8080/PrivateRoomIp4Port_",
+        "Link:meet.example.org:8443/PrivateRoomColonPort",
+        "__[2001:db8::1]:8443/PrivateRoomIpv6Port__",
     ):
         rendered_private = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))
         assert "contact omitted" in rendered_private
@@ -401,6 +403,8 @@ def test_export_text_keeps_tech_slash_names() -> None:
         assert "PrivateRoomIpv6Dunder" not in rendered_private
         assert "PrivateRoomIpv6Hyphen" not in rendered_private
         assert "PrivateRoomIp4Port" not in rendered_private
+        assert "PrivateRoomColonPort" not in rendered_private
+        assert "PrivateRoomIpv6Port" not in rendered_private
         assert "private-room" not in rendered_private
         assert "private-hyphen" not in rendered_private
         assert "RoomTest" not in rendered_private
@@ -421,6 +425,14 @@ def test_export_contact_scan_handles_long_strings_linearly() -> None:
     assert time.perf_counter() - started < 2.0
     escaped_underscore = escape_export_text(underscore_text)
     assert "contact omitted" not in escaped_underscore
+    bracket_text = "[" * 4000 + "/x"
+    started = time.perf_counter()
+    assert contact_spans(bracket_text) == []
+    assert time.perf_counter() - started < 2.0
+    huge_port = "x:" + "9" * 4301 + "/x"
+    started = time.perf_counter()
+    assert isinstance(contact_spans(huge_port), list)
+    assert time.perf_counter() - started < 2.0
 
 
 async def test_export_redacts_phones_after_links_and_keeps_control_text(
