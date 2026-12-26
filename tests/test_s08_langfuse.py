@@ -62,6 +62,12 @@ def test_langfuse_settings_validation_and_secret_handling() -> None:
     with pytest.raises(ValueError):
         _settings(langfuse_secret_key="sk-lf-секрет")
     with pytest.raises(ValueError):
+        _settings(langfuse_base_url="http://127.0.0.1:notaport")
+    with pytest.raises(ValueError):
+        _settings(langfuse_base_url="http://127.0.0.1:99999")
+    with pytest.raises(ValueError):
+        _settings(live_model_base_url="http://127.0.0.1:notaport")
+    with pytest.raises(ValueError):
         _settings(langfuse_timeout_seconds=0.1)
     with pytest.raises(ValueError):
         _settings(langfuse_timeout_seconds=31)
@@ -297,6 +303,17 @@ async def test_export_langfuse_rejects_oversized_and_missing_config() -> None:
     run_id = UUID("12345678-1234-4234-8234-123456789abc")
     recorder = TraceRecorder(run_id)
     recorder.record("run_started", stage="run", status="started")
+    invalid_url_settings = _settings(
+        langfuse_enabled=True,
+        langfuse_base_url="http://127.0.0.1:1",
+        langfuse_project_id="project",
+        langfuse_secret_key="sk-lf",
+    )
+    invalid_url_settings.langfuse_base_url = "http://127.0.0.1:notaport"
+    invalid_url_result = await export_langfuse(invalid_url_settings, run_id, recorder.events)
+    assert invalid_url_result["status"] == "failed"
+    assert invalid_url_result["reason"] == "langfuse_unavailable"
+    assert invalid_url_result["error_code"] == "langfuse_unavailable"
     with RecordingServer([{"status": 200, "body": "x" * 70_000}]) as server:
         settings = _settings(
             langfuse_enabled=True,

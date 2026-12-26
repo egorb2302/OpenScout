@@ -90,6 +90,12 @@ class Settings(BaseSettings):
                 raise ValueError("Live model base URL must not contain query or fragment")
             if parsed.scheme not in {"http", "https"} or not parsed.hostname:
                 raise ValueError("Invalid live model base URL")
+            try:
+                port = parsed.port
+            except ValueError:
+                raise ValueError("Invalid live model base URL") from None
+            if port is not None and not (1 <= port <= 65535):
+                raise ValueError("Invalid live model base URL")
             if parsed.scheme == "http" and parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
                 raise ValueError("Live model base URL must use HTTPS except loopback")
             self.live_model_base_url = url.rstrip("/")
@@ -116,6 +122,12 @@ class Settings(BaseSettings):
             if parsed.query or parsed.fragment:
                 raise ValueError("Langfuse base URL must not contain query or fragment")
             if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+                raise ValueError("Invalid Langfuse base URL")
+            try:
+                port = parsed.port
+            except ValueError:
+                raise ValueError("Invalid Langfuse base URL") from None
+            if port is not None and not (1 <= port <= 65535):
                 raise ValueError("Invalid Langfuse base URL")
             if parsed.scheme == "http" and parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
                 raise ValueError("Langfuse base URL must use HTTPS except loopback")

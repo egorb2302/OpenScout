@@ -137,6 +137,12 @@ def apply_manual_review(
     review_file: Path,
     output: Path,
 ) -> dict[str, Any]:
+    try:
+        output_resolved = output.resolve()
+        if output_resolved in {run_file.resolve(), review_file.resolve()}:
+            raise _invalid()
+    except OSError:
+        raise _invalid() from None
     artifact = _read_json_object(run_file)
     run_id, dataset_sha256, claims_by_question, total_claims = _load_run_claims(artifact)
     verdicts = _load_review_verdicts(

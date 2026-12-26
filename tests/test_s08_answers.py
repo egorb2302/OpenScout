@@ -721,6 +721,14 @@ async def test_manual_review_opt_in_export_and_apply_validation(
     first["verdict"] = "supported"
     review_file = tmp_path / "review.jsonl"
     review_file.write_text(json.dumps(first) + "\n", encoding="utf-8")
+    run_before = (output / "evaluation-run.json").read_bytes()
+    review_before = review_file.read_bytes()
+    for conflict_output in (output / "evaluation-run.json", review_file):
+        with pytest.raises(EvaluationError) as conflict_error:
+            apply_manual_review(output / "evaluation-run.json", review_file, conflict_output)
+        assert conflict_error.value.code == "manual_review_invalid"
+    assert (output / "evaluation-run.json").read_bytes() == run_before
+    assert review_file.read_bytes() == review_before
     out_file = tmp_path / "reviewed.json"
     summary = apply_manual_review(output / "evaluation-run.json", review_file, out_file)
     assert summary["status"] == "partial" if total_claims > 1 else summary["status"] == "reviewed"

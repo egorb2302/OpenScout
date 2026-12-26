@@ -178,7 +178,7 @@ async def export_langfuse(
             "http_status": None,
             "error_code": "langfuse_timeout",
         }
-    except httpx.HTTPError:
+    except (httpx.InvalidURL, httpx.HTTPError):
         return {
             "enabled": True,
             "status": "failed",
