@@ -2,7 +2,7 @@ import argparse
 import asyncio
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -147,9 +147,16 @@ def _command_apply_manual_review(args: argparse.Namespace) -> int:
     return 0
 
 
+class _JsonArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        raise EvaluationError("validation_error") from None
+
+
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="python -m scout.evaluation")
-    subparsers = parser.add_subparsers(dest="command", required=True)
+    parser = _JsonArgumentParser(prog="python -m scout.evaluation")
+    subparsers = parser.add_subparsers(
+        dest="command", required=True, parser_class=_JsonArgumentParser
+    )
     subparsers.add_parser("prepare")
     validate_parser = subparsers.add_parser("validate-dataset")
     validate_parser.add_argument("--dataset", default=None)
@@ -173,7 +180,11 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except EvaluationError as exc:
+        _print_json({"status": "failed", "error_code": exc.code})
+        return 2
     if args.command == "prepare":
         return _command_prepare()
     if args.command == "validate-dataset":

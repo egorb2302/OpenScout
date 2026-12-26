@@ -602,7 +602,12 @@ def _protocol_relative_spans(
                         break
                 if not in_userinfo:
                     break
-            if char in "/?#":
+            if char in "/?#<>\"'":
+                break
+            if char == "&" and any(
+                structured.startswith(entity, authority_end)
+                for entity in ("&quot;", "&#34;", "&apos;", "&#39;")
+            ):
                 break
             if char == "[":
                 current_bracket_depth += 1

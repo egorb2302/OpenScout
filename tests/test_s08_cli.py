@@ -28,6 +28,13 @@ def test_cli_validate_dataset_bundled_custom_and_invalid(tmp_path: Path, capsys)
     )
     assert str(tmp_path) not in json.dumps(out)
 
+    parse_error_code = cli.main(["run", "--output-dir", "unused", "--limit", "PrivateQuestion"])
+    assert parse_error_code == 2
+    captured = capsys.readouterr()
+    assert "PrivateQuestion" not in captured.out
+    assert "PrivateQuestion" not in captured.err
+    assert json.loads(captured.out) == {"status": "failed", "error_code": "validation_error"}
+
     bad = tmp_path / "bad.json"
     bad.write_text("{}", encoding="utf-8")
     code = cli.main(["validate-dataset", "--dataset", str(bad)])
