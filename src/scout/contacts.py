@@ -30,6 +30,74 @@ TECH_DOTTED_HOSTS = frozenset(
         "chart.js",
     }
 )
+TECH_PATH_WORDS = frozenset(
+    {
+        "ai",
+        "airflow",
+        "angular",
+        "api",
+        "asp.net",
+        "aws",
+        "azure",
+        "c#",
+        "c++",
+        "cpp",
+        "csharp",
+        "css",
+        "dbt",
+        "devops",
+        "docker",
+        "dotnet",
+        ".net",
+        "express",
+        "fastapi",
+        "gcp",
+        "git",
+        "go",
+        "graphql",
+        "html",
+        "java",
+        "javascript",
+        "jest",
+        "kafka",
+        "kotlin",
+        "kubernetes",
+        "langchain",
+        "langgraph",
+        "linux",
+        "ml",
+        "ml.net",
+        "mongodb",
+        "nextjs",
+        "node.js",
+        "nodejs",
+        "numpy",
+        "nuxt",
+        "pandas",
+        "php",
+        "playwright",
+        "postgres",
+        "postgresql",
+        "pytest",
+        "python",
+        "pytorch",
+        "rag",
+        "react",
+        "redis",
+        "rest",
+        "rust",
+        "sass",
+        "svelte",
+        "spark",
+        "sql",
+        "tailwind",
+        "tensorflow",
+        "typescript",
+        "vite",
+        "vue",
+        "webpack",
+    }
+)
 CONTACT_URL_RE = re.compile(
     r"(?i)(?<![\w.-])(?:https?://)?(?:[A-Za-z0-9_-]+\.)*(?:t\.me|telegram\.me)"
     r"(?::\d{1,5})?(?:[/?][^\s<>()\[\]\"']*)?|"
@@ -72,19 +140,48 @@ def _merge_intervals(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
 
 
 def _schemeless_url_allowed(raw: str) -> bool:
-    host = re.split(r"[/?:]", raw, maxsplit=1)[0].lower()
-    return not host.endswith(".js") and host not in TECH_DOTTED_HOSTS
+    parsed = re.match(
+        r"(?i)((?:[A-Za-z0-9_-]+\.)+[A-Za-z]{2,})(?::\d{1,5})?[/?]([^\s]*)",
+        raw,
+    )
+    if parsed is None:
+        return False
+    host = parsed.group(1).lower()
+    path = parsed.group(2)
+    if host.endswith(".js") or host in TECH_DOTTED_HOSTS:
+        first_path = re.split(r"[/?]", path, maxsplit=1)[0].strip(".,;:()[]{}'\"")
+        return first_path.lower() not in TECH_PATH_WORDS
+    return True
 
 
-def _masked_text(text: str, spans: list[tuple[int, int]]) -> str:
-    pieces: list[str] = []
+def _masked_and_normalized(
+    text: str,
+    spans: list[tuple[int, int]],
+) -> tuple[str, str, list[int]]:
+    masked_chars = list(text)
+    normalized_chars: list[str] = []
+    orig_to_norm = [0] * (len(text) + 1)
     cursor = 0
     for start, end in spans:
-        pieces.append(text[cursor:start])
-        pieces.append("".join("\n" if char == "\n" else " " for char in text[start:end]))
+        for index in range(start, end):
+            if masked_chars[index] != "\n":
+                masked_chars[index] = " "
+        while cursor < start:
+            orig_to_norm[cursor] = len(normalized_chars)
+            normalized_chars.append(text[cursor])
+            cursor += 1
+        while cursor < end:
+            orig_to_norm[cursor] = len(normalized_chars)
+            cursor += 1
+        normalized_chars.append(" ")
+        orig_to_norm[cursor] = len(normalized_chars)
         cursor = end
-    pieces.append(text[cursor:])
-    return "".join(pieces)
+    while cursor < len(text):
+        orig_to_norm[cursor] = len(normalized_chars)
+        normalized_chars.append(text[cursor])
+        cursor += 1
+    orig_to_norm[len(text)] = len(normalized_chars)
+    return "".join(masked_chars), "".join(normalized_chars), orig_to_norm
 
 
 def contact_spans(text: str) -> list[tuple[int, int, bool]]:
@@ -96,17 +193,30 @@ def contact_spans(text: str) -> list[tuple[int, int, bool]]:
             base_intervals.append((match.start(), match.end()))
     base_spans = _merge_intervals(base_intervals)
     spans: list[tuple[int, int, bool]] = [(start, end, False) for start, end in base_spans]
-    masked = _masked_text(text, base_spans)
-    for match in PHONE_RE.finditer(masked):
-        start, end = match.start(), match.end()
-        digits = _digit_count(match.group(0))
-        if digits >= 10:
-            spans.append((start, end, False))
-        elif digits >= SHORT_PHONE_FLOOR:
-            line_start = masked.rfind("\n", 0, start) + 1
-            prefix = re.sub(r"\s+", " ", masked[line_start:start])
-            if PHONE_CONTEXT_RE.search(prefix):
-                spans.append((start, end, True))
+    if not base_spans:
+        masked, normalized, orig_to_norm = _masked_and_normalized(text, [])
+        segments = [(0, len(text))]
+    else:
+        masked, normalized, orig_to_norm = _masked_and_normalized(text, base_spans)
+        segments = []
+        cursor = 0
+        for start, end in base_spans:
+            if cursor < start:
+                segments.append((cursor, start))
+            cursor = end
+        if cursor < len(text):
+            segments.append((cursor, len(text)))
+    for seg_start, seg_end in segments:
+        for match in PHONE_RE.finditer(masked, seg_start, seg_end):
+            start, end = match.start(), match.end()
+            digits = _digit_count(match.group(0))
+            if digits >= 10:
+                spans.append((start, end, False))
+            elif digits >= SHORT_PHONE_FLOOR:
+                norm_pos = orig_to_norm[start]
+                window_start = max(0, norm_pos - 80)
+                if PHONE_CONTEXT_RE.search(normalized[window_start:norm_pos]):
+                    spans.append((start, end, True))
     merged: list[tuple[int, int, bool]] = []
     for start, end, needs_context in sorted(spans, key=lambda item: (item[0], item[1])):
         if merged and start < merged[-1][1]:
@@ -115,6 +225,28 @@ def contact_spans(text: str) -> list[tuple[int, int, bool]]:
         else:
             merged.append((start, end, needs_context))
     return merged
+
+
+def _masked_prefix_from_spans(
+    text: str,
+    prefix_start: int,
+    end: int,
+    spans: list[tuple[int, int, bool]],
+) -> str:
+    pieces: list[str] = []
+    cursor = prefix_start
+    for start, span_end, _ in spans:
+        if span_end <= prefix_start:
+            continue
+        if start >= end:
+            break
+        if start > cursor:
+            pieces.append(text[cursor : min(start, end)])
+        pieces.append(" ")
+        cursor = max(cursor, min(span_end, end))
+    if cursor < end:
+        pieces.append(text[cursor:end])
+    return "".join(pieces)[-80:]
 
 
 def trim_quote_contacts(
@@ -139,7 +271,7 @@ def trim_quote_contacts(
             if full_inside:
                 if not needs_context:
                     continue
-                prefix = text[max(quote_start, start - 60) : start]
+                prefix = _masked_prefix_from_spans(text, quote_start, start, contact_spans_list)
                 if PHONE_CONTEXT_RE.search(prefix):
                     continue
             if end <= match_start:

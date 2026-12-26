@@ -222,8 +222,8 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
                 "example.md/PrivateRoomMd "
                 "mailto:first.last@example.com?subject=Hello "
                 "mailto:alice@example.org?subject=Interview(PrivateRoomParen) "
-                "Contact: https://example.com/room42 202 555 0146 "
-                "Contact: https://example.com/" + "x" * 500 + " 6123 4572 "
+                "ml.net/join/PrivateRoomToken?token=sample "
+                "Contact: https://example.com/room42 202 555 0146 zzcontrolone "
                 "https://t.me?domain=PrivateInterviewQuery "
                 "tg://resolve?text=alice@example.com&domain=zzdomain2; "
                 "<img src=x onerror=alert(1)> ![img](https://evil.example/x.png) "
@@ -270,13 +270,12 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
             "PrivateRoomNet",
             "PrivateRoomMd",
             "PrivateRoomParen",
+            "PrivateRoomToken",
             "first.last",
             "mailto:",
             "alice@example.org",
-            "averylonginterviewlinkabcdef",
             "room42",
             "0146",
-            "4572",
             "linkedin.com",
             "instagram.com",
             "t.me",
@@ -303,6 +302,57 @@ def test_export_text_keeps_tech_slash_names() -> None:
     escaped = escape_export_text(tech)
     assert "[contact omitted]" not in escaped
     assert html.unescape(re.sub(r"\\(.)", r"\1", escaped)) == tech
+
+
+async def test_export_redacts_phones_after_links_and_keeps_control_text(
+    test_url: str, tmp_path
+) -> None:
+    for direct in (
+        "Contact: https://example.com/room42 202 555 0146 zzcontrol",
+        "contact https://example.com/" + "x" * 500 + " 6123 4572 zzcontrol",
+    ):
+        rendered = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(direct)))
+        for phone in ("202 555 0146", "6123 4572"):
+            assert phone not in rendered
+        assert "zzcontrol" in rendered
+    app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S07 export long links")
+        await import_source(
+            client,
+            space["id"],
+            kind="vacancy",
+            title="Backend Engineer - Long Links Co",
+            content=(
+                "Long Links Co is hiring a Backend Engineer for services.\n\n"
+                "Requirements (required):\n- Python engineering experience.\n"
+            ),
+            metadata={"language": "en"},
+        )
+        await import_source(
+            client,
+            space["id"],
+            kind="resume",
+            title="Resume long links",
+            content=(
+                "Summary\n"
+                "Built Python services; contact https://example.com/room42 202 555 0146 "
+                "zzcontrolone; contact https://example.com/" + "x" * 500 + " 6123 4572 "
+                "zzcontroltwo.\n"
+            ),
+            metadata={"language": "en"},
+        )
+        report = await create_report(client, space["id"], "export-long-links-1")
+        export = await client.get(f"/api/v1/reports/{report['report_id']}/export")
+        assert export.status_code == 200, export.text
+        text = export.text
+        unescaped = html.unescape(re.sub(r"\\(.)", r"\1", text))
+        for needle in ("room42", "555", "0146", "6123", "4572"):
+            assert needle not in text
+            assert needle not in unescaped
+        assert "zzcontrolone" in unescaped
+        assert "zzcontroltwo" in unescaped
+    await app.state.engine.dispose()
 
 
 async def test_export_removes_short_phone_when_quote_clips_its_context(
