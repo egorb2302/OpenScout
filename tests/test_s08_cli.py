@@ -210,6 +210,20 @@ def test_cli_run_validation_limits_run_id_dataset_and_langfuse_config(
             assert json.loads(capsys.readouterr().out)["error_code"] == "validation_error"
             assert not conflict_output.exists()
 
+    parent_conflict = tmp_path / "parent-conflict"
+    code = cli.main(
+        [
+            "run",
+            "--output-dir",
+            str(parent_conflict / "run"),
+            "--manual-review-out",
+            str(parent_conflict),
+        ]
+    )
+    assert code == 2
+    assert json.loads(capsys.readouterr().out)["error_code"] == "validation_error"
+    assert not parent_conflict.exists()
+
     langfuse_settings = make_eval_settings(
         test_url,
         tmp_path,

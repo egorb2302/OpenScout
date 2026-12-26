@@ -1404,7 +1404,11 @@ def _validate_manual_review_path(output_dir: Path, manual_review_out: Path | Non
         }
     except OSError:
         raise EvaluationError("validation_error") from None
-    if target == output_resolved or target in artifact_paths:
+    if (
+        target == output_resolved
+        or target in artifact_paths
+        or output_resolved.is_relative_to(target)
+    ):
         raise EvaluationError("validation_error")
     if any(target.is_relative_to(artifact) for artifact in artifact_paths):
         raise EvaluationError("validation_error")
