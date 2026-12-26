@@ -218,7 +218,11 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
                 "https://meet.jit.si/PrivateInterviewRoom "
                 "meet.jit.si/PrivateInterviewSchemeless "
                 "meet.jit.si/(PrivateInterviewParen) "
+                "meet.example.net/PrivateRoomNet "
+                "example.md/PrivateRoomMd "
                 "mailto:first.last@example.com?subject=Hello "
+                "mailto:alice@example.org?subject=Interview(PrivateRoomParen) "
+                "Contact: https://example.com/averylonginterviewlinkabcdef 6123 4571 "
                 "https://t.me?domain=PrivateInterviewQuery "
                 "tg://resolve?text=alice@example.com&domain=zzdomain2; "
                 "<img src=x onerror=alert(1)> ![img](https://evil.example/x.png) "
@@ -262,8 +266,14 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
             "PrivateInterviewSchemeless",
             "PrivateInterviewParen",
             "PrivateInterviewQuery",
+            "PrivateRoomNet",
+            "PrivateRoomMd",
+            "PrivateRoomParen",
             "first.last",
             "mailto:",
+            "alice@example.org",
+            "averylonginterviewlinkabcdef",
+            "4571",
             "linkedin.com",
             "instagram.com",
             "t.me",
