@@ -455,6 +455,10 @@ def test_export_text_keeps_tech_slash_names() -> None:
         "Link%3Ameet.example.org/PrivateRoomMatrix",
         "//meeting:443/PrivateRoomMatrix",
         "//meeting/PrivateRoomMatrix",
+        "//3meet:443/PrivateRoomMatrix",
+        "//3meet/PrivateRoomMatrix",
+        "%FF%6D%65%65%74%2Eorg/PrivateRoomMatrix",
+        "%FF%2F%2F3meet%3A443%2FPrivateRoomMatrix",
     ],
 )
 def test_export_redacts_normalized_private_links(private_link: str) -> None:

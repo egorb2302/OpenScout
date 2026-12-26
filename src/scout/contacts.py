@@ -173,14 +173,15 @@ def _valid_domain_suffix_start(host: str, *, allow_single_label: bool = False) -
             labels.append((start, index))
             start = index + 1
     labels.append((start, end))
-    if len(labels) < 2 and not (allow_single_label and len(labels) == 1):
+    if len(labels) < 2:
+        if allow_single_label and len(labels) == 1:
+            label_start, label_end = labels[0]
+            return 0 if _domain_label_valid(host[label_start:label_end]) else None
         return None
     tld_start, tld_end = labels[-1]
     tld = host[tld_start:tld_end]
     if not _domain_label_valid(tld) or unicodedata.category(tld[0])[0] != "L":
         return None
-    if len(labels) == 1:
-        return 0
     invalid_index: int | None = None
     for index, (label_start, label_end) in enumerate(labels[:-1]):
         if not _domain_label_valid(host[label_start:label_end]):
@@ -389,6 +390,37 @@ def _normalize_char(char: str) -> str:
     return "".join(ch for ch in normalized if not _is_invisible(ch))
 
 
+def _decode_percent_bytes(data: bytes) -> list[tuple[str, int]]:
+    decoded: list[tuple[str, int]] = []
+    index = 0
+    length = len(data)
+    while index < length:
+        byte = data[index]
+        if byte < 0x80:
+            decoded.append((chr(byte), index))
+            index += 1
+            continue
+        size = 0
+        if 0xC2 <= byte <= 0xDF:
+            size = 2
+        elif 0xE0 <= byte <= 0xEF:
+            size = 3
+        elif 0xF0 <= byte <= 0xF4:
+            size = 4
+        if size and index + size <= length:
+            try:
+                text = bytes(data[index : index + size]).decode("utf-8")
+            except UnicodeDecodeError:
+                text = ""
+            if text:
+                decoded.append((text, index))
+                index += size
+                continue
+        decoded.append(("\ufffd", index))
+        index += 1
+    return decoded
+
+
 def _normalize_token_with_map(token: str) -> tuple[str, list[int]]:
     chars: list[str] = []
     mapping: list[int] = []
@@ -413,20 +445,10 @@ def _normalize_token_with_map(token: str) -> tuple[str, list[int]]:
             ):
                 data.append(int(token[cursor + 1 : cursor + 3], 16))
                 cursor += 3
-            try:
-                decoded = bytes(data).decode("utf-8")
-            except UnicodeDecodeError:
-                decoded = ""
-            if decoded:
-                for decoded_char in decoded:
-                    for normalized_char in _normalize_char(decoded_char):
-                        chars.append(normalized_char)
-                        mapping.append(start)
-            else:
-                for raw_index in range(start, cursor):
-                    for normalized_char in _normalize_char(token[raw_index]):
-                        chars.append(normalized_char)
-                        mapping.append(raw_index)
+            for decoded_char, byte_offset in _decode_percent_bytes(bytes(data)):
+                for normalized_char in _normalize_char(decoded_char):
+                    chars.append(normalized_char)
+                    mapping.append(start + 3 * byte_offset)
             index = cursor
             continue
         for normalized_char in _normalize_char(char):
