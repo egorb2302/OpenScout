@@ -224,6 +224,44 @@ def test_cli_run_validation_limits_run_id_dataset_and_langfuse_config(
     assert json.loads(capsys.readouterr().out)["error_code"] == "validation_error"
     assert not parent_conflict.exists()
 
+    dataset_raw = Path("src/scout/evaluation/data/eval_dataset.v1.json").read_bytes()
+    dataset_conflict = tmp_path / "dataset-conflict.json"
+    dataset_conflict.write_bytes(dataset_raw)
+    dataset_output = tmp_path / "dataset-conflict-out"
+    code = cli.main(
+        [
+            "run",
+            "--output-dir",
+            str(dataset_output),
+            "--dataset",
+            str(dataset_conflict),
+            "--manual-review-out",
+            str(dataset_conflict),
+        ]
+    )
+    assert code == 2
+    assert json.loads(capsys.readouterr().out)["error_code"] == "validation_error"
+    assert dataset_conflict.read_bytes() == dataset_raw
+    assert not dataset_output.exists()
+
+    for artifact_name in ("evaluation-run.json", "evaluation-report.md", "traces.jsonl"):
+        artifact_dataset_dir = tmp_path / f"dataset-artifact-{artifact_name}"
+        artifact_dataset_dir.mkdir()
+        artifact_dataset = artifact_dataset_dir / artifact_name
+        artifact_dataset.write_bytes(dataset_raw)
+        code = cli.main(
+            [
+                "run",
+                "--output-dir",
+                str(artifact_dataset_dir),
+                "--dataset",
+                str(artifact_dataset),
+            ]
+        )
+        assert code == 2
+        assert json.loads(capsys.readouterr().out)["error_code"] == "validation_error"
+        assert artifact_dataset.read_bytes() == dataset_raw
+
     langfuse_settings = make_eval_settings(
         test_url,
         tmp_path,

@@ -192,6 +192,7 @@ async def test_langfuse_export_rejects_malformed_success_bodies() -> None:
     recorder.record("run_started", stage="run", status="started")
     malformed_bodies: list[object] = [
         "[]",
+        "[" * 30000 + "]" * 30000,
         {"partialSuccess": []},
         {"partialSuccess": {"rejectedSpans": "bad"}},
         {"partialSuccess": {"rejectedSpans": "²"}},
@@ -320,6 +321,43 @@ async def test_run_evaluation_langfuse_completed_export_loopback(test_url: str, 
         assert secret not in combined
         assert public not in combined
         assert "local-stub-key" not in combined
+
+
+async def test_run_evaluation_langfuse_deep_json_preserves_artifacts(
+    test_url: str, tmp_path
+) -> None:
+    await prepare_eval_workspace(make_eval_settings(test_url, tmp_path))
+    with RecordingServer([{"status": 200, "body": "[" * 30000 + "]" * 30000}]) as server:
+        settings = make_eval_settings(
+            test_url,
+            tmp_path,
+            langfuse_enabled=True,
+            langfuse_base_url=server.base_url,
+            langfuse_project_id="project",
+            langfuse_secret_key="sk-lf-deep-secret",
+        )
+        output = tmp_path / "langfuse-deep"
+        result = await run_evaluation(
+            settings,
+            output_dir=output,
+            run_id=UUID("cccccccc-dddd-4eee-8fff-aaaaaaaaaaaa"),
+            answer_model="demo",
+        )
+        assert result["exit_code"] == 0
+        assert result["artifact"]["trace_export"] == {
+            "enabled": True,
+            "status": "failed",
+            "reason": "langfuse_invalid_response",
+            "events": 162,
+            "http_status": 200,
+            "error_code": "langfuse_invalid_response",
+        }
+        for name in ("evaluation-run.json", "evaluation-report.md", "traces.jsonl"):
+            assert (output / name).is_file()
+        saved = json.loads((output / "evaluation-run.json").read_text(encoding="utf-8"))
+        assert saved["run_status"] == "completed"
+        assert saved["trace_export"]["error_code"] == "langfuse_invalid_response"
+        assert len(server.records) == 1
 
 
 async def test_run_evaluation_langfuse_failed_run_export_loopback(test_url: str, tmp_path) -> None:

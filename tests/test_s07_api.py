@@ -375,6 +375,8 @@ def test_export_text_keeps_tech_slash_names() -> None:
         "meet.рф/RoomTestCyrillic",
         "meet.example.org./join/PrivateRoomTrailingDot",
         "call.example.भारत/join/PrivateRoomDevanagari",
+        "«meet.example.org/RoomTestGuillemets»",
+        "**meet.example.org/RoomTestBold**",
         "[2001:db8::1]/RoomTestIpv6",
     ):
         rendered_private = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))

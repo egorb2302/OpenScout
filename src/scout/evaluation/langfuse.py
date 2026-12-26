@@ -207,7 +207,7 @@ async def export_langfuse(
         if response_body:
             try:
                 decoded = json.loads(response_body.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
+            except (UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError):
                 return invalid_response()
             if not isinstance(decoded, dict):
                 return invalid_response()

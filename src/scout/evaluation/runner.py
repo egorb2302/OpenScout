@@ -1436,18 +1436,40 @@ def _write_manual_review(path: Path, rows: list[dict[str, Any]]) -> None:
     atomic_write_bytes(path, payload)
 
 
-def _validate_manual_review_path(output_dir: Path, manual_review_out: Path | None) -> None:
-    if manual_review_out is None:
-        return
+def _resolved_dataset_path(dataset_path: Path | None) -> Path:
+    try:
+        if dataset_path is None:
+            from .dataset import DATASET_FILE
+
+            return (Path(__file__).resolve().parent / "data" / DATASET_FILE).resolve()
+        return dataset_path.resolve()
+    except OSError:
+        raise EvaluationError("evaluation_dataset_invalid") from None
+
+
+def _validate_output_paths(
+    output_dir: Path,
+    manual_review_out: Path | None,
+    dataset_path: Path | None,
+) -> None:
+    dataset_resolved = _resolved_dataset_path(dataset_path)
     try:
         output_resolved = output_dir.resolve()
-        target = manual_review_out.resolve()
         artifact_paths = {
             (output_dir / name).resolve()
             for name in ("evaluation-run.json", "evaluation-report.md", "traces.jsonl")
         }
+        target = manual_review_out.resolve() if manual_review_out is not None else None
     except OSError:
         raise EvaluationError("validation_error") from None
+    if (
+        dataset_resolved == output_resolved
+        or dataset_resolved in artifact_paths
+        or (target is not None and target == dataset_resolved)
+    ):
+        raise EvaluationError("validation_error")
+    if target is None:
+        return
     if (
         target == output_resolved
         or target in artifact_paths
@@ -1484,7 +1506,7 @@ async def run_evaluation(
         answer_strategy=answer_strategy,
         reranker=reranker,
     )
-    _validate_manual_review_path(output_dir, manual_review_out)
+    _validate_output_paths(output_dir, manual_review_out, dataset_path)
     effective_run_id = run_id or uuid4()
     created_at = _utc_now()
     dataset = load_dataset(dataset_path)
