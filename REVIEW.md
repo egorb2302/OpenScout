@@ -8,6 +8,11 @@ Review ranges for this closeout:
 - S08 module review: base `f2cbe780b9db2822ab3a8cd0f95c8134da804f3a`, head `b7ad592a1eec2b71132ac93145ead31eee78509e`.
 - Final integrated review: base `f2cbe780b9db2822ab3a8cd0f95c8134da804f3a`, head `origin/main` candidate (all S08 code plus S07/S08 closeout fixes and documentation).
 
+Closeout review log (2026-12-26):
+
+- S07 comprehensive Codex review of `f2cbe78` (base `7539354`): `.local/opencode/codex-report-f2cbe780b9db.md`, verdict fix first (0 critical / 1 high / 5 medium): F1 private meeting URLs outside the domain list leaked to export; F2 `An` article matched inside `Android` and truncated the role; F3 `not strictly required` not treated as a local override; F4 line-level local override canceled unrelated segment priority in `Python required; RAG optional`; F5 nominal `Design of RAG systems` confirmed practice; F6 override-shape CHECK allowed NULL `applied_override_version`/`effective_priority` under UNKNOWN semantics. Fixes plus regression tests are in `1fbf080`, migration `0012_s07_override_shape`.
+- S08 comprehensive Codex review of `b7ad592` (base `f2cbe78`): `.local/opencode/codex-report-b7ad592a1eec.md`, verdict ship (0 critical / 0 high / 5 medium / 2 low): F1 acceptance env did not override a Langfuse-enabled dotenv; F2 `langfuse-project-id` sent the public key instead of the Langfuse project id; F3 `--manual-review-out` could overwrite run artifacts; F4 unanswerable term isolation ignored the 32-term truncation; F5 per-question cost rounding before summing lost sub-micro totals; F6 non-string manual verdict raised `TypeError`; F7 fixed temporary filename broke concurrent atomic writes. Fixes plus regression tests are in `1abc04d`.
+
 ## S07 — Career Matrix
 
 ### Module and Scope (S07)
