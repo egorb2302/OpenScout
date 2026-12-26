@@ -593,7 +593,15 @@ def _protocol_relative_spans(
             ):
                 break
             if prefix_paren_depth > 0 and char == ")" and current_paren_depth == prefix_paren_depth:
-                break
+                in_userinfo = False
+                for upcoming in structured[authority_end + 1 :]:
+                    if upcoming == "@":
+                        in_userinfo = True
+                        break
+                    if upcoming in "/?#":
+                        break
+                if not in_userinfo:
+                    break
             if char in "/?#":
                 break
             if char == "[":

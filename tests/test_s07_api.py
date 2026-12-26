@@ -508,6 +508,8 @@ def test_export_redacts_protocol_authority_userinfo() -> None:
         "//meeting:443(guide.md)",
         "[Join](//guest:SecretValue!@[::1])now",
         "[Join](//guest@meeting:443)now",
+        "(//guest:SecretValue)@[::1])",
+        "(//guest:Secret)Value@[::1])",
     ):
         rendered = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))
         assert "contact omitted" in rendered
