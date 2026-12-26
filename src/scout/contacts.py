@@ -325,10 +325,11 @@ def _candidate_host_starts(authority: str) -> list[int]:
     if bracket_start is not None:
         starts.add(bracket_start)
     for host_part in host_parts:
-        ipv4 = IPV4_SUFFIX_RE.search(host_part)
+        normalized_part = _normalize_domain_dots(host_part)
+        ipv4 = IPV4_SUFFIX_RE.search(normalized_part)
         if ipv4 is not None:
             starts.add(ipv4.start())
-        domain_start = _valid_domain_suffix_start(host_part)
+        domain_start = _valid_domain_suffix_start(normalized_part)
         if domain_start is not None:
             starts.add(domain_start)
     if ":" in authority:
