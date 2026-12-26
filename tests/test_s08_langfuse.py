@@ -56,7 +56,11 @@ def test_langfuse_settings_validation_and_secret_handling() -> None:
     with pytest.raises(ValueError):
         _settings(langfuse_project_id="bad\nkey")
     with pytest.raises(ValueError):
+        _settings(langfuse_project_id="проект")
+    with pytest.raises(ValueError):
         _settings(langfuse_secret_key="bad\x00key")
+    with pytest.raises(ValueError):
+        _settings(langfuse_secret_key="sk-lf-секрет")
     with pytest.raises(ValueError):
         _settings(langfuse_timeout_seconds=0.1)
     with pytest.raises(ValueError):

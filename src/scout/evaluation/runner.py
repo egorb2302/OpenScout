@@ -1396,6 +1396,7 @@ def _validate_manual_review_path(output_dir: Path, manual_review_out: Path | Non
     if manual_review_out is None:
         return
     try:
+        output_resolved = output_dir.resolve()
         target = manual_review_out.resolve()
         artifact_paths = {
             (output_dir / name).resolve()
@@ -1403,7 +1404,11 @@ def _validate_manual_review_path(output_dir: Path, manual_review_out: Path | Non
         }
     except OSError:
         raise EvaluationError("validation_error") from None
-    if target in artifact_paths:
+    if target == output_resolved or target in artifact_paths:
+        raise EvaluationError("validation_error")
+    if any(target.is_relative_to(artifact) for artifact in artifact_paths):
+        raise EvaluationError("validation_error")
+    if target.exists() and target.is_dir():
         raise EvaluationError("validation_error")
 
 

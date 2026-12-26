@@ -131,7 +131,11 @@ class Settings(BaseSettings):
             if not stripped:
                 setattr(self, field_name, None)
                 continue
-            if len(stripped) > 512 or any(ord(char) < 32 or ord(char) == 127 for char in raw):
+            if (
+                len(stripped) > 512
+                or not raw.isascii()
+                or any(ord(char) < 32 or ord(char) == 127 for char in raw)
+            ):
                 raise ValueError("Invalid Langfuse key")
             if field_name == "langfuse_secret_key":
                 setattr(self, field_name, SecretStr(stripped))

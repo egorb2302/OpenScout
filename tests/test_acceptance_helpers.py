@@ -51,11 +51,17 @@ def test_offline_langfuse_env_overrides_enabled_dotenv(
     assert clean["SCOUT_LANGFUSE_BASE_URL"] == ""
     assert clean["SCOUT_LANGFUSE_PROJECT_ID"] == ""
     assert clean["SCOUT_LANGFUSE_SECRET_KEY"] == ""
+    assert clean["SCOUT_LANGFUSE_TIMEOUT_SECONDS"] == "5.0"
+    dotenv.write_text(
+        dotenv.read_text(encoding="utf-8") + "SCOUT_LANGFUSE_TIMEOUT_SECONDS=not-a-number\n",
+        encoding="utf-8",
+    )
     for key in (
         "SCOUT_LANGFUSE_ENABLED",
         "SCOUT_LANGFUSE_BASE_URL",
         "SCOUT_LANGFUSE_PROJECT_ID",
         "SCOUT_LANGFUSE_SECRET_KEY",
+        "SCOUT_LANGFUSE_TIMEOUT_SECONDS",
     ):
         monkeypatch.setenv(key, clean[key])
     settings = Settings(
@@ -65,6 +71,7 @@ def test_offline_langfuse_env_overrides_enabled_dotenv(
     assert settings.langfuse_base_url is None
     assert settings.langfuse_project_id is None
     assert settings.langfuse_secret_text() is None
+    assert settings.langfuse_timeout_seconds == 5.0
     assert settings.langfuse_configured is False
 
     container_path = PROJECT_ROOT / "scripts" / "acceptance_container.py"
@@ -79,6 +86,7 @@ def test_offline_langfuse_env_overrides_enabled_dotenv(
         "SCOUT_LANGFUSE_BASE_URL": "",
         "SCOUT_LANGFUSE_PROJECT_ID": "",
         "SCOUT_LANGFUSE_SECRET_KEY": "",
+        "SCOUT_LANGFUSE_TIMEOUT_SECONDS": "5.0",
     }
 
 

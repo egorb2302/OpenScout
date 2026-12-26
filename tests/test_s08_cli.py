@@ -192,18 +192,23 @@ def test_cli_run_validation_limits_run_id_dataset_and_langfuse_config(
 
     for artifact_name in ("evaluation-run.json", "evaluation-report.md", "traces.jsonl"):
         conflict_output = tmp_path / f"conflict-{artifact_name}"
-        code = cli.main(
-            [
-                "run",
-                "--output-dir",
-                str(conflict_output),
-                "--manual-review-out",
-                str(conflict_output / artifact_name),
-            ]
-        )
-        assert code == 2
-        assert json.loads(capsys.readouterr().out)["error_code"] == "validation_error"
-        assert not conflict_output.exists()
+        for manual_path in (
+            conflict_output / artifact_name,
+            conflict_output / artifact_name / "nested-review.jsonl",
+            conflict_output,
+        ):
+            code = cli.main(
+                [
+                    "run",
+                    "--output-dir",
+                    str(conflict_output),
+                    "--manual-review-out",
+                    str(manual_path),
+                ]
+            )
+            assert code == 2
+            assert json.loads(capsys.readouterr().out)["error_code"] == "validation_error"
+            assert not conflict_output.exists()
 
     langfuse_settings = make_eval_settings(
         test_url,
