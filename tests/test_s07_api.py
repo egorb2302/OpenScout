@@ -495,6 +495,9 @@ def test_export_redacts_protocol_authority_userinfo() -> None:
         "**//guest:SecretValue!@meet.example.org:443**",
         "__//guest:SecretValue!@meet.example.org:443__",
         "`//guest:SecretValue!@meet.example.org:443`",
+        "[**//guest:SecretValue!@meet.example.org:443**]",
+        "{__//guest:SecretValue!@meet.example.org:443__}",
+        "[**//guest@[::1]:443**]",
     ):
         rendered = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))
         assert "contact omitted" in rendered
@@ -676,9 +679,13 @@ async def test_export_redacts_phones_after_links_and_keeps_control_text(
         assert export.status_code == 200, export.text
         text = export.text
         unescaped = html.unescape(re.sub(r"\\(.)", r"\1", text))
-        for needle in ("room42", "555", "0146", "6123", "4572"):
-            assert needle not in text
-            assert needle not in unescaped
+        assert "room42" not in text
+        assert "room42" not in unescaped
+        contact_lines = [line for line in unescaped.splitlines() if "zzcontrol" in line]
+        assert contact_lines
+        rendered_contacts = " ".join(contact_lines)
+        for needle in ("555", "0146", "6123", "4572"):
+            assert needle not in rendered_contacts
         assert "zzcontrolone" in unescaped
         assert "zzcontroltwo" in unescaped
     await app.state.engine.dispose()

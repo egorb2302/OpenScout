@@ -505,15 +505,12 @@ def _parse_protocol_authority(authority: str) -> bool:
 
 
 def _valid_protocol_authority(authority: str) -> bool:
-    while authority and authority[-1] in ".,;:!?)}»'\"\u201d\u2019*_~`|":
-        authority = authority[:-1]
-    if not authority:
+    stripped = authority.rstrip(".,;:!?)}»'\"\u201d\u2019*_~`|]")
+    if not stripped:
         return False
-    candidates = [authority]
-    for count in (1, 2):
-        if authority.endswith("]" * count):
-            candidates.append(authority[:-count])
-    return any(_parse_protocol_authority(candidate) for candidate in candidates if candidate)
+    return _parse_protocol_authority(authority) or (
+        stripped != authority and _parse_protocol_authority(stripped)
+    )
 
 
 def _protocol_relative_spans(
