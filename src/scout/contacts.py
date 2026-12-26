@@ -9,7 +9,7 @@ SCHEMELESS_URL_RE = re.compile(
     r"\[[0-9A-Fa-f:]+\]"
     r"|(?:[0-9A-Fa-f]{1,4}:){2,}[0-9A-Fa-f]{0,4}"
     r"|(?:[0-9]{1,3}\.){3}[0-9]{1,3}"
-    r"|(?:[^\W_][^\s/?#<>()\[\]\"':,;.]*\.)+[^\W_][^\s/?#<>()\[\]\"':,;.]*\.?"
+    r"|[_\-]*(?:[^\W_][^\s/?#<>()\[\]\"':,;.]*\.)+[^\W\d_][^\s/?#<>()\[\]\"':,;.]*\.?"
     r")(?::[0-9]{1,5})?[/?#][^\s]+",
     re.IGNORECASE,
 )
@@ -146,10 +146,57 @@ def _merge_intervals(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return merged
 
 
+def _domain_label_valid(label: str) -> bool:
+    if not label or label.startswith("-") or label.endswith("-"):
+        return False
+    if unicodedata.category(label[0])[0] not in {"L", "N"}:
+        return False
+    for char in label:
+        if unicodedata.category(char)[0] in {"L", "N", "M"} or char in "-_":
+            continue
+        return False
+    return True
+
+
 def _valid_domain_suffix_start(host: str) -> int | None:
-    for start in range(len(host)):
-        if _is_unicode_domain_host(host[start:]):
-            return start
+    end = len(host)
+    if end and host[-1] == ".":
+        end -= 1
+    labels: list[tuple[int, int]] = []
+    start = 0
+    for index in range(end):
+        if host[index] == ".":
+            labels.append((start, index))
+            start = index + 1
+    labels.append((start, end))
+    if len(labels) < 2:
+        return None
+    tld_start, tld_end = labels[-1]
+    tld = host[tld_start:tld_end]
+    if not _domain_label_valid(tld) or unicodedata.category(tld[0])[0] != "L":
+        return None
+    invalid_index: int | None = None
+    for index, (label_start, label_end) in enumerate(labels[:-1]):
+        if not _domain_label_valid(host[label_start:label_end]):
+            invalid_index = index
+    if invalid_index is None:
+        return 0
+    label_start, label_end = labels[invalid_index]
+    segment = host[label_start:label_end]
+    candidate = 0
+    for index, char in enumerate(segment):
+        if unicodedata.category(char)[0] in {"L", "N", "M"} or char in "-_":
+            continue
+        candidate = index + 1
+    while candidate < len(segment) and unicodedata.category(segment[candidate])[0] not in {
+        "L",
+        "N",
+    }:
+        candidate += 1
+    if candidate < len(segment) and _domain_label_valid(segment[candidate:]):
+        return label_start + candidate
+    if invalid_index + 1 < len(labels) - 1:
+        return labels[invalid_index + 1][0]
     return None
 
 
@@ -205,28 +252,6 @@ def _split_schemeless_url(raw: str) -> tuple[str, str | None, str, str, int] | N
     if host_start is None:
         return None
     return host[host_start:].lower(), port, separator, path, host_start
-
-
-def _is_unicode_domain_host(host: str) -> bool:
-    labels = host.split(".")
-    if labels and labels[-1] == "":
-        labels.pop()
-    if len(labels) < 2 or any(not label for label in labels):
-        return False
-    if labels[-1].startswith("-") or labels[-1].endswith("-"):
-        return False
-    for label in labels:
-        if label.startswith("-") or label.endswith("-"):
-            return False
-        first_category = unicodedata.category(label[0])
-        if first_category[0] not in {"L", "N"}:
-            return False
-        for char in label:
-            category = unicodedata.category(char)
-            if category[0] in {"L", "N", "M"} or char in "-_":
-                continue
-            return False
-    return unicodedata.category(labels[-1][0])[0] == "L"
 
 
 def _schemeless_url_trim(raw: str) -> int | None:

@@ -379,6 +379,9 @@ def test_export_text_keeps_tech_slash_names() -> None:
         "**meet.example.org/RoomTestBold**",
         "Link=meet.example.org/private-room",
         "Join—meet.example.org/private-room",
+        "_meet.example.org/PrivateRoomUnderscore_",
+        "__meet.example.org/PrivateRoomDunder__",
+        "-meet.example.org/private-hyphen",
         "[2001:db8::1]/RoomTestIpv6",
     ):
         rendered_private = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))
@@ -387,9 +390,22 @@ def test_export_text_keeps_tech_slash_names() -> None:
         assert "PrivateRoomFragment" not in rendered_private
         assert "PrivateRoomTrailingDot" not in rendered_private
         assert "PrivateRoomDevanagari" not in rendered_private
+        assert "PrivateRoomUnderscore" not in rendered_private
+        assert "PrivateRoomDunder" not in rendered_private
         assert "private-room" not in rendered_private
+        assert "private-hyphen" not in rendered_private
         assert "RoomTest" not in rendered_private
         assert "2001:db8" not in rendered_private
+
+
+def test_export_contact_scan_handles_long_strings_linearly() -> None:
+    import time
+
+    long_text = "a" * 30000 + ".123/x"
+    started = time.perf_counter()
+    escaped = escape_export_text(long_text)
+    assert time.perf_counter() - started < 2.0
+    assert "contact omitted" not in escaped
 
 
 async def test_export_redacts_phones_after_links_and_keeps_control_text(

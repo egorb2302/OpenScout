@@ -124,7 +124,7 @@ def _load_review_verdicts(
         raw = review_file.read_bytes()
         if len(raw) > MAX_REVIEW_FILE_BYTES:
             raise _invalid()
-        lines = raw.decode("utf-8").splitlines()
+        lines = raw.decode("utf-8").split("\n")
     except EvaluationError:
         raise
     except (OSError, UnicodeDecodeError, ValueError):

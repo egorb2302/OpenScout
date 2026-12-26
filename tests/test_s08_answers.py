@@ -7,7 +7,7 @@ import pytest
 from scout.config import Settings
 from scout.evaluation.dataset import LoadedDataset, LoadedQuestion
 from scout.evaluation.errors import EvaluationError
-from scout.evaluation.manual import apply_manual_review
+from scout.evaluation.manual import apply_manual_review, canonical_claim_sha256
 from scout.evaluation.runner import (
     LiveBudget,
     _evaluate_answers,
@@ -819,6 +819,50 @@ async def test_manual_review_opt_in_export_and_apply_validation(
     assert full_summary["support_rate"] == round(
         sum(1 for index in range(total_claims) if index % 2 == 0) / total_claims, 6
     )
+
+    first_line = lines[0]
+    separator_text = first_line["claim_text"] + chr(0x2028) + "sep" + chr(0x2029)
+    canonical_citations = [
+        {
+            "chunk_id": citation["chunk_id"],
+            "quote": citation["quote"],
+            "char_start": citation["char_start"],
+            "char_end": citation["char_end"],
+        }
+        for citation in first_line["citations"]
+    ]
+    separator_hash = canonical_claim_sha256(
+        first_line["question_id"],
+        first_line["claim_index"],
+        separator_text,
+        first_line["status"],
+        canonical_citations,
+    )
+    modified_artifact = json.loads((output / "evaluation-run.json").read_text(encoding="utf-8"))
+    for row in modified_artifact["answers"]["demo_reference"]["full"]["questions"]:
+        if row["question_id"] == first_line["question_id"]:
+            row["claim_hashes"][first_line["claim_index"]] = separator_hash
+            break
+    modified_artifact_path = tmp_path / "separator-run.json"
+    modified_artifact_path.write_text(json.dumps(modified_artifact), encoding="utf-8")
+    separator_line = dict(first_line)
+    separator_line["verdict"] = "supported"
+    separator_line["claim_text"] = separator_text
+    separator_line["claim_sha256"] = separator_hash
+    separator_review = tmp_path / "separator-review.jsonl"
+    separator_review.write_text(
+        json.dumps(separator_line, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    assert chr(0x2028) in separator_review.read_text(encoding="utf-8")
+    assert chr(0x2029) in separator_review.read_text(encoding="utf-8")
+    separator_summary = apply_manual_review(
+        modified_artifact_path,
+        separator_review,
+        tmp_path / "separator-reviewed.json",
+    )
+    assert separator_summary["reviewed_claims"] == 1
+    assert separator_summary["status"] == ("partial" if total_claims > 1 else "reviewed")
 
     bad_cases: list[list[dict[str, object]]] = []
     bad_verdict = dict(lines[0])
