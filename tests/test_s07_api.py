@@ -462,6 +462,8 @@ def test_export_text_keeps_tech_slash_names() -> None:
         "//guest@meeting:443/PrivateRoomMatrix",
         "//guest:secret@meeting/PrivateRoomMatrix",
         "//first.last:SecretValue!more@meeting:443/PrivateRoomMatrix",
+        "(//first.last:SecretValue!more@meeting:443/PrivateRoomMatrix)",
+        "meet.example.org/PrivateRoomMatrix?next=//meeting/Other",
         "%FF%6D%65%65%74%2Eorg/PrivateRoomMatrix",
         "%FF%2F%2F3meet%3A443%2FPrivateRoomMatrix",
         "meet%FF.example.org/PrivateRoomMatrix",
@@ -481,6 +483,15 @@ def test_export_redacts_protocol_authority_userinfo() -> None:
         "//first.last:SecretValue!more@meeting:443",
         "//first.last:SecretValue!more@meeting:443/PrivateRoomUserinfo",
         "//first.last:SecretValue%2Fmore@meeting:443/PrivateRoomUserinfo",
+        "(//first.last:SecretValue!more@meeting:443)",
+        "[//first.last:SecretValue!more@meeting:443]",
+        "{//first.last:SecretValue!more@meeting:443}",
+        "«//first.last:SecretValue!more@meeting:443»",
+        "//first.last:SecretValue!more@meeting:443,",
+        "(//guest@meeting:443)",
+        "[//guest@[::1]:443]",
+        "(//first.last:SecretValue!more@[::1]:443)",
+        "[//first.last:SecretValue!more@meeting:443]",
     ):
         rendered = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))
         assert "contact omitted" in rendered

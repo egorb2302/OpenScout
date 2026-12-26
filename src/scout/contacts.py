@@ -492,7 +492,7 @@ def _normalize_structural_with_map(token: str) -> tuple[str, list[int]]:
     return "".join(chars), mapping
 
 
-def _valid_protocol_authority(authority: str) -> bool:
+def _parse_protocol_authority(authority: str) -> bool:
     userinfo, separator, hostport = authority.rpartition("@")
     if separator and not hostport:
         return False
@@ -502,6 +502,18 @@ def _valid_protocol_authority(authority: str) -> bool:
     if not decoded_hostport:
         return False
     return _split_schemeless_url(decoded_hostport + "/", allow_single_label=True) is not None
+
+
+def _valid_protocol_authority(authority: str) -> bool:
+    while authority and authority[-1] in ".,;:!?)}»'\"\u201d\u2019":
+        authority = authority[:-1]
+    if not authority:
+        return False
+    candidates = [authority]
+    for count in (1, 2):
+        if authority.endswith("]" * count):
+            candidates.append(authority[:-count])
+    return any(_parse_protocol_authority(candidate) for candidate in candidates if candidate)
 
 
 def _protocol_relative_spans(
@@ -539,7 +551,6 @@ def _schemeless_contact_spans(text: str) -> list[tuple[int, int]]:
         protocol_spans = _protocol_relative_spans(original_token, token_start, token_end)
         if protocol_spans:
             spans.extend(protocol_spans)
-            continue
         token, origin = _normalize_token_with_map(original_token)
         segment_start = 0
         stop_token = False
