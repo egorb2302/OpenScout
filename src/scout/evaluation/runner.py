@@ -64,7 +64,7 @@ from .errors import EvaluationError
 from .ids import EVALUATION_OWNER_ID, EVALUATION_WORKSPACE_ID
 from .langfuse import disabled_trace_export
 from .langfuse import export_langfuse as export_langfuse_event
-from .manual import canonical_claim_sha256
+from .manual import MAX_REVIEW_FILE_BYTES, MAX_REVIEW_LINES, canonical_claim_sha256
 from .metrics import (
     citation_overlaps_reference,
     question_retrieval_metrics,
@@ -1420,12 +1420,16 @@ def _langfuse_requested(settings: Settings, export_langfuse: bool) -> bool:
 
 
 def _write_manual_review(path: Path, rows: list[dict[str, Any]]) -> None:
+    if len(rows) > MAX_REVIEW_LINES:
+        raise EvaluationError("manual_review_invalid")
     payload = (
         "\n".join(
             json.dumps(row, ensure_ascii=False, sort_keys=True, allow_nan=False) for row in rows
         )
         + ("\n" if rows else "")
     ).encode("utf-8")
+    if len(payload) > MAX_REVIEW_FILE_BYTES:
+        raise EvaluationError("manual_review_invalid")
     atomic_write_bytes(path, payload)
 
 
@@ -1455,6 +1459,12 @@ def _validate_output_paths(
         target = manual_review_out.resolve() if manual_review_out is not None else None
     except OSError:
         raise EvaluationError("validation_error") from None
+    try:
+        for candidate in (output_resolved, *output_resolved.parents):
+            if candidate.exists() and not candidate.is_dir():
+                raise EvaluationError("validation_error")
+    except OSError:
+        raise EvaluationError("validation_error") from None
     if (
         dataset_resolved == output_resolved
         or dataset_resolved in artifact_paths
@@ -1463,6 +1473,12 @@ def _validate_output_paths(
         raise EvaluationError("validation_error")
     if target is None:
         return
+    try:
+        for parent in target.parents:
+            if parent.exists() and not parent.is_dir():
+                raise EvaluationError("validation_error")
+    except OSError:
+        raise EvaluationError("validation_error") from None
     if (
         target == output_resolved
         or target in artifact_paths

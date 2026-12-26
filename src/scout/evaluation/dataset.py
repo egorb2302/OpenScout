@@ -358,7 +358,7 @@ def load_dataset(path: Path | None = None) -> LoadedDataset:
     try:
         decoded = json.loads(raw.decode("utf-8"))
         model = EvaluationDatasetModel.model_validate(decoded)
-    except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError):
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError, RecursionError):
         raise _invalid() from None
     try:
         questions, counts, split_counts = _validate_semantics(model)

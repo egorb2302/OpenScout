@@ -881,6 +881,14 @@ async def test_manual_review_opt_in_export_and_apply_validation(
             tmp_path / "too-many-lines-out.json",
         )
     assert line_limit_error.value.code == "manual_review_invalid"
+    padded_review = tmp_path / "padded-review.jsonl"
+    padded_review.write_bytes((json.dumps(first) + " " * 1_100_000).encode("utf-8") + b"\n")
+    padded_summary = apply_manual_review(
+        output / "evaluation-run.json",
+        padded_review,
+        tmp_path / "padded-reviewed.json",
+    )
+    assert padded_summary["reviewed_claims"] == 1
 
     bad_cases: list[list[dict[str, object]]] = []
     bad_verdict = dict(lines[0])
@@ -1021,3 +1029,22 @@ async def test_manual_review_rows_and_tiny_dataset_model_blocks() -> None:
     assert model_evaluation["demo_reference"]["status"] == "not_run"
     assert model_evaluation["live_model"]["reason"] == "live_model_not_requested"
     assert "passed" not in json.dumps(model_evaluation)
+
+
+def test_manual_review_export_matches_import_limits(tmp_path: Path, monkeypatch) -> None:
+    from scout.evaluation import runner as runner_module
+    from scout.evaluation.manual import MAX_REVIEW_FILE_BYTES, MAX_REVIEW_LINES
+
+    assert MAX_REVIEW_FILE_BYTES > 1_048_576
+    with pytest.raises(EvaluationError) as too_many:
+        runner_module._write_manual_review(
+            tmp_path / "too-many.jsonl", [{}] * (MAX_REVIEW_LINES + 1)
+        )
+    assert too_many.value.code == "manual_review_invalid"
+    monkeypatch.setattr(runner_module, "MAX_REVIEW_FILE_BYTES", 32)
+    with pytest.raises(EvaluationError) as too_large:
+        runner_module._write_manual_review(
+            tmp_path / "too-large.jsonl", [{"claim_text": "x" * 200}]
+        )
+    assert too_large.value.code == "manual_review_invalid"
+    assert not (tmp_path / "too-large.jsonl").exists()

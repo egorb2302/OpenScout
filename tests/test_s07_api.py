@@ -394,6 +394,9 @@ def test_export_text_keeps_tech_slash_names() -> None:
         "[::ffff:192.0.2.1]:8443/PrivateRoomEmbedded6Port",
         "meet.example.org:008443/PrivateRoomLeadingZeroPort",
         "_192.0.2.1:008443/PrivateRoomIp4LeadingZeroPort_",
+        "meet\u3002example\u3002org/PrivateRoomIdeographicDots",
+        "meet\uff0eexample\uff0eorg/PrivateRoomFullwidthDots",
+        "192.0.2.1./PrivateRoomIpv4TrailingDot",
     ):
         rendered_private = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))
         assert "contact omitted" in rendered_private
@@ -412,6 +415,9 @@ def test_export_text_keeps_tech_slash_names() -> None:
         assert "PrivateRoomEmbedded6Port" not in rendered_private
         assert "PrivateRoomLeadingZeroPort" not in rendered_private
         assert "PrivateRoomIp4LeadingZeroPort" not in rendered_private
+        assert "PrivateRoomIdeographicDots" not in rendered_private
+        assert "PrivateRoomFullwidthDots" not in rendered_private
+        assert "PrivateRoomIpv4TrailingDot" not in rendered_private
         assert "private-room" not in rendered_private
         assert "private-hyphen" not in rendered_private
         assert "RoomTest" not in rendered_private

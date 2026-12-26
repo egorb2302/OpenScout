@@ -5,13 +5,25 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+from scout.limits import (
+    MAX_ANSWER_CLAIMS,
+    MAX_CLAIM_CHARS,
+    MAX_CLAIM_CITATIONS,
+    MAX_EVALUATION_QUESTIONS,
+    MAX_QUOTE_CHARS,
+)
+
 from .dataset import DATASET_REVISION, SCHEMA_REVISION
 from .errors import EvaluationError
 from .traces import atomic_write_bytes
 
 ARTIFACT_SCHEMA_REVISION = "s08-evaluation-v1"
 HEX_RE = re.compile(r"^[0-9a-f]{64}$")
-MAX_REVIEW_FILE_BYTES = 1_048_576
+MAX_REVIEW_ROWS = MAX_EVALUATION_QUESTIONS * MAX_ANSWER_CLAIMS
+MAX_REVIEW_FILE_BYTES = (
+    MAX_REVIEW_ROWS * (MAX_CLAIM_CHARS + MAX_CLAIM_CITATIONS * MAX_QUOTE_CHARS) * 6
+    + MAX_REVIEW_ROWS * 4096
+)
 MAX_REVIEW_LINES = 2000
 
 

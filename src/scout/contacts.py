@@ -5,7 +5,8 @@ from ipaddress import IPv6Address
 CONTACT_OMITTED = "[contact omitted]"
 EMAIL_RE = re.compile(r"(?<![\w.%+-])[\w.%+-]+@[\w-]+(?:\.[\w-]+)*")
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
-IPV4_SUFFIX_RE = re.compile(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}$")
+IPV4_FULL_RE = re.compile(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}")
+IPV4_SUFFIX_RE = re.compile(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}\.?$")
 RAW_IPV6_HOST_RE = re.compile(r"(?:[0-9A-Fa-f]{1,4}:){2,}[0-9A-Fa-f]{0,4}")
 TECH_DOTTED_HOSTS = frozenset(
     {
@@ -152,7 +153,16 @@ def _domain_label_valid(label: str) -> bool:
     return True
 
 
+def _normalize_domain_dots(host: str) -> str:
+    return host.replace("\u3002", ".").replace("\uff0e", ".").replace("\uff61", ".")
+
+
+def _is_ipv4_host(host: str) -> bool:
+    return IPV4_FULL_RE.fullmatch(host.rstrip(".")) is not None
+
+
 def _valid_domain_suffix_start(host: str) -> int | None:
+    host = _normalize_domain_dots(host)
     end = len(host)
     if end and host[-1] == ".":
         end -= 1
@@ -253,17 +263,14 @@ def _split_schemeless_url(raw: str) -> tuple[str, str | None, str, str, int] | N
         return None
     if port is not None and _valid_port(port) is None:
         return None
-    host_lower = host.lower()
-    if (
-        host_lower.startswith("[")
-        or ":" in host_lower
-        or re.fullmatch(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}", host_lower)
-    ):
+    normalized_host = _normalize_domain_dots(host)
+    host_lower = normalized_host.lower()
+    if host_lower.startswith("[") or ":" in host_lower or _is_ipv4_host(host_lower):
         return host_lower, port, separator, path, 0
-    host_start = _valid_domain_suffix_start(host)
+    host_start = _valid_domain_suffix_start(normalized_host)
     if host_start is None:
         return None
-    return host[host_start:].lower(), port, separator, path, host_start
+    return normalized_host[host_start:].lower(), port, separator, path, host_start
 
 
 def _schemeless_candidate(raw: str) -> tuple[bool, int | None]:
@@ -274,7 +281,7 @@ def _schemeless_candidate(raw: str) -> tuple[bool, int | None]:
     if (
         host.startswith("[")
         or ":" in host
-        or re.fullmatch(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}", host)
+        or _is_ipv4_host(host)
         or port is not None
         or separator != "/"
     ):

@@ -38,6 +38,12 @@ def test_cli_validate_dataset_bundled_custom_and_invalid(tmp_path: Path, capsys)
     assert code == 2
     out = json.loads(capsys.readouterr().out)
     assert out["error_code"] == "evaluation_dataset_invalid"
+    nested = tmp_path / "nested.json"
+    nested.write_bytes(b"[" * 50000 + b"]" * 50000)
+    code = cli.main(["validate-dataset", "--dataset", str(nested)])
+    assert code == 2
+    out = json.loads(capsys.readouterr().out)
+    assert out == {"status": "failed", "error_code": "evaluation_dataset_invalid"}
 
 
 def test_cli_prepare_run_and_manual_review_roundtrip(
@@ -243,6 +249,19 @@ def test_cli_run_validation_limits_run_id_dataset_and_langfuse_config(
     assert json.loads(capsys.readouterr().out)["error_code"] == "validation_error"
     assert dataset_conflict.read_bytes() == dataset_raw
     assert not dataset_output.exists()
+
+    existing_output_file = tmp_path / "existing-output-file"
+    existing_output_file.write_text("not a directory", encoding="utf-8")
+    code = cli.main(["run", "--output-dir", str(existing_output_file)])
+    assert code == 2
+    assert json.loads(capsys.readouterr().out)["error_code"] == "validation_error"
+    assert existing_output_file.read_text(encoding="utf-8") == "not a directory"
+    file_parent = tmp_path / "file-parent"
+    file_parent.write_text("not a directory", encoding="utf-8")
+    code = cli.main(["run", "--output-dir", str(file_parent / "run")])
+    assert code == 2
+    assert json.loads(capsys.readouterr().out)["error_code"] == "validation_error"
+    assert file_parent.read_text(encoding="utf-8") == "not a directory"
 
     for artifact_name in ("evaluation-run.json", "evaluation-report.md", "traces.jsonl"):
         artifact_dataset_dir = tmp_path / f"dataset-artifact-{artifact_name}"
