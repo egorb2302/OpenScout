@@ -142,8 +142,16 @@ class _StubHandler(BaseHTTPRequestHandler):
             self.send_header(key, value)
         self.end_headers()
         if raw_body:
-            self.wfile.write(raw_body)
-            self.wfile.flush()
+            chunk_size = int(behavior.get("chunk_size", 0))
+            chunk_delay = float(behavior.get("chunk_delay", 0.0))
+            if chunk_size > 0 and chunk_delay > 0:
+                for offset in range(0, len(raw_body), chunk_size):
+                    self.wfile.write(raw_body[offset : offset + chunk_size])
+                    self.wfile.flush()
+                    time.sleep(chunk_delay)
+            else:
+                self.wfile.write(raw_body)
+                self.wfile.flush()
 
 
 class RecordingServer:

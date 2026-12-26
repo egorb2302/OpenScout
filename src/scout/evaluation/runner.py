@@ -995,16 +995,24 @@ async def _evaluate_answers(
     fatal: str | None = None
     for question in dataset.questions:
         candidates = candidate_map[(answer_strategy, question.id)]
-        row, fatal_reason, final_draft = await _evaluate_single_answer(
-            question,
-            candidates,
-            settings,
-            model,
-            provider=provider,
-            model_id=model_id,
-            context_top_k=context_top_k,
-            budget=budget,
-        )
+        try:
+            row, fatal_reason, final_draft = await _evaluate_single_answer(
+                question,
+                candidates,
+                settings,
+                model,
+                provider=provider,
+                model_id=model_id,
+                context_top_k=context_top_k,
+                budget=budget,
+            )
+        except EvaluationError as exc:
+            if answer_model != "live" or budget is None:
+                raise
+            row = _base_answer_row(question)
+            row["error_code"] = exc.code
+            fatal_reason = exc.code
+            final_draft = None
         rows.append(row)
         if collect_manual and final_draft is not None:
             manual_rows.extend(

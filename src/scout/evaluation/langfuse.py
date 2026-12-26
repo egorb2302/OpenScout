@@ -1,3 +1,4 @@
+import asyncio
 import json
 from typing import Any
 from uuid import UUID
@@ -148,27 +149,28 @@ async def export_langfuse(
     }
     url = f"{base_url}/api/public/otel/v1/traces"
     try:
-        async with (
-            httpx.AsyncClient(
-                follow_redirects=False,
-                trust_env=False,
-                timeout=httpx.Timeout(settings.langfuse_timeout_seconds),
-            ) as client,
-            client.stream("POST", url, content=encoded, headers=headers) as response,
-        ):
-            status_code = response.status_code
-            total = 0
-            async for chunk in response.aiter_bytes():
-                total += len(chunk)
-                if total > MAX_LANGFUSE_RESPONSE_BYTES:
-                    return {
-                        "enabled": True,
-                        "status": "failed",
-                        "reason": "langfuse_response_too_large",
-                        "events": len(events),
-                        "http_status": status_code,
-                        "error_code": "langfuse_response_too_large",
-                    }
+        async with asyncio.timeout(settings.langfuse_timeout_seconds):
+            async with (
+                httpx.AsyncClient(
+                    follow_redirects=False,
+                    trust_env=False,
+                    timeout=httpx.Timeout(settings.langfuse_timeout_seconds),
+                ) as client,
+                client.stream("POST", url, content=encoded, headers=headers) as response,
+            ):
+                status_code = response.status_code
+                total = 0
+                async for chunk in response.aiter_bytes():
+                    total += len(chunk)
+                    if total > MAX_LANGFUSE_RESPONSE_BYTES:
+                        return {
+                            "enabled": True,
+                            "status": "failed",
+                            "reason": "langfuse_response_too_large",
+                            "events": len(events),
+                            "http_status": status_code,
+                            "error_code": "langfuse_response_too_large",
+                        }
     except (TimeoutError, httpx.TimeoutException):
         return {
             "enabled": True,

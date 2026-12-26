@@ -1,4 +1,5 @@
 import json
+import time
 from uuid import UUID
 
 import pytest
@@ -297,6 +298,36 @@ async def test_run_evaluation_langfuse_failed_run_export_loopback(test_url: str,
         names = {span["name"] for span in spans}
         assert names == {"evaluation.run_started", "evaluation.run_failed"}
         assert secret not in (output / "evaluation-run.json").read_text(encoding="utf-8")
+
+
+async def test_export_langfuse_bounds_total_slow_stream_time() -> None:
+    run_id = UUID("12345678-1234-4234-8234-123456789abc")
+    recorder = TraceRecorder(run_id)
+    recorder.record("run_started", stage="run", status="started")
+    with RecordingServer(
+        [
+            {
+                "status": 200,
+                "body": "x" * 100,
+                "chunk_size": 10,
+                "chunk_delay": 0.25,
+            }
+        ]
+    ) as server:
+        settings = _settings(
+            langfuse_enabled=True,
+            langfuse_base_url=server.base_url,
+            langfuse_project_id="project",
+            langfuse_secret_key="sk-lf-secret",
+            langfuse_timeout_seconds=0.5,
+        )
+        started = time.perf_counter()
+        result = await export_langfuse(settings, run_id, recorder.events)
+        elapsed = time.perf_counter() - started
+        assert result["status"] == "failed"
+        assert result["error_code"] == "langfuse_timeout"
+        assert elapsed < 1.5
+        assert len(server.records) == 1
 
 
 async def test_export_langfuse_rejects_oversized_and_missing_config() -> None:

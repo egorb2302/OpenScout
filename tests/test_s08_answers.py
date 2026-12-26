@@ -478,6 +478,67 @@ async def test_live_answer_cost_sum_is_rounded_only_at_summary() -> None:
     assert model_evaluation["live_model"]["cost_spent_usd"] > 0
 
 
+async def test_live_failure_after_paid_call_preserves_budget_and_rows() -> None:
+    first = make_question(question_id="q1", question="Python engineering?")
+    second = make_question(question_id="q2", question="Python engineering?")
+    dataset = _mini_dataset((first, second))
+    good_passage = make_passage(
+        quote=PASSAGE_QUOTE,
+        char_start=0,
+        char_end=len(PASSAGE_QUOTE),
+    )
+    oversized_passage = make_passage(
+        quote="x" * 4001,
+        char_start=0,
+        char_end=4001,
+    )
+    candidate_map = {
+        ("hybrid", "q1"): [good_passage],
+        ("hybrid", "q2"): [oversized_passage],
+    }
+    draft = _draft_dict(good_passage.chunk_id, PASSAGE_QUOTE)
+    settings = Settings(
+        _env_file=None,
+        mode="live",
+        database_url="postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout_test",
+        live_model_base_url="http://127.0.0.1:1/v1",
+        live_model_api_key="local-stub-key",
+        live_model_id="stub-model-1",
+        live_model_max_output_tokens=1000,
+        live_model_max_cost_usd=1.0,
+        live_model_chat_overhead_tokens=64,
+        live_model_input_cost_per_mtok=1.0,
+        live_model_output_cost_per_mtok=1.0,
+    )
+    model = ScriptedModel([draft])
+    recorder = TraceRecorder(RUN_ID)
+    answers, model_evaluation, _, run_status, error, _ = await _evaluate_answers(
+        settings,
+        dataset,
+        candidate_map,
+        answer_model="live",
+        answer_strategy="hybrid",
+        context_top_k=5,
+        run_id=RUN_ID,
+        model_factory=lambda settings, provider, model_id: model,
+        recorder=recorder,
+        collect_manual=False,
+    )
+    assert run_status == "incomplete"
+    assert error == "evaluation_coverage_incomplete"
+    rows = answers["live_model"]["full"]["questions"]
+    assert len(rows) == 2
+    assert rows[0]["status"] == "ok"
+    assert rows[0]["cost_estimate"] > 0
+    assert rows[1]["status"] == "failed"
+    assert rows[1]["error_code"] == "evaluation_coverage_incomplete"
+    live = model_evaluation["live_model"]
+    assert live["status"] == "failed"
+    assert live["calls_made"] == 1
+    assert live["cost_spent_usd"] > 0
+    assert live["cost_known"] is True
+
+
 async def test_live_loopback_unknown_usage_and_failure_stops_further_calls() -> None:
     question = make_question(question_id="q1", question="Python engineering?")
     passage = make_passage(
