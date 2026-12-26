@@ -3,7 +3,7 @@
 Scope: deterministic synthetic `s01-v1` corpus evaluation; diagnostic evidence only, not a labor-market or production quality claim. Statuses, raw counts and target statuses are authoritative; no binary verdict field is emitted.
 
 - Run id: `aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee`
-- Created at: `2026-12-26T08:35:15.406765Z`
+- Created at: `2026-12-26T09:00:46.924875Z`
 - Run status: `completed`
 - Errors: `[]`
 
@@ -20,7 +20,7 @@ Scope: deterministic synthetic `s01-v1` corpus evaluation; diagnostic evidence o
 ## Corpus snapshot
 
 - Evaluation workspace id: `90ed489d-2689-5675-9f00-25cc3512d10a`
-- Snapshot digest: `sha256:e2a5eb3a2ac1eae9e7f7de2118440a7750de0400910e768641fa645f943b6d62`
+- Snapshot digest: `sha256:704ec67ca40dab9e65dc913b8c72298970fe6b88c8f5b067101d070aa4e4de03`
 - Index profile: `{"chunk_normalization": "scout-normalize-v1", "chunker_revision": "paragraph-heading-v2", "dimension": 384, "embedding_model": "local-hash-v1", "index_config_id": "9b1333af69ace32d7afa28cdbf2bac8df073b3758d3a3c437b382efb83d8bd41", "max_tokens": 450, "metric": "cosine", "model_normalization": "scout-lower-v1", "overlap_tokens": 60, "tokenizer_id": "scout-token-v1"}`
 - Versions: `40`
 
@@ -58,9 +58,9 @@ Scope: deterministic synthetic `s01-v1` corpus evaluation; diagnostic evidence o
 
 | Split | Questions | Answerable | Reference spans | Hit@5 | Recall@5 | MRR | Errors | p50 ms | p95 ms | Space mix | Workspace mix |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| full | 40 | 30 | 40 | 34 | 0.9 | 0.947778 | 0 | 13.48 | 28.944 | 0 | 0 |
-| dev | 25 | 19 | 25 | 22 | 0.921053 | 1.0 | 0 | 13.637 | 60.048 | 0 | 0 |
-| held_out | 15 | 11 | 15 | 12 | 0.863636 | 0.857576 | 0 | 13.383 | 16.046 | 0 | 0 |
+| full | 40 | 30 | 40 | 34 | 0.9 | 0.947778 | 0 | 13.185 | 22.938 | 0 | 0 |
+| dev | 25 | 19 | 25 | 22 | 0.921053 | 1.0 | 0 | 13.335 | 51.988 | 0 | 0 |
+| held_out | 15 | 11 | 15 | 12 | 0.863636 | 0.857576 | 0 | 13.185 | 14.211 | 0 | 0 |
 
 Full-split misses: `q-014`:s2, `q-015`:s1, `q-019`:s2, `q-034`:s2, `q-036`:s1,s2
 
@@ -68,19 +68,19 @@ Full-split misses: `q-014`:s2, `q-015`:s1, `q-019`:s2, `q-034`:s2, `q-036`:s1,s2
 
 | Split | Questions | Answerable | Reference spans | Hit@5 | Recall@5 | MRR | Errors | p50 ms | p95 ms | Space mix | Workspace mix |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| full | 40 | 30 | 40 | 36 | 0.933333 | 0.925 | 0 | 12.33 | 63.083 | 0 | 0 |
-| dev | 25 | 19 | 25 | 23 | 0.947368 | 0.973684 | 0 | 15.613 | 75.46 | 0 | 0 |
-| held_out | 15 | 11 | 15 | 13 | 0.909091 | 0.840909 | 0 | 11.394 | 18.547 | 0 | 0 |
+| full | 40 | 30 | 40 | 37 | 0.95 | 0.927778 | 0 | 71.014 | 85.784 | 0 | 0 |
+| dev | 25 | 19 | 25 | 24 | 0.973684 | 0.973684 | 0 | 68.424 | 85.608 | 0 | 0 |
+| held_out | 15 | 11 | 15 | 13 | 0.909091 | 0.848485 | 0 | 75.686 | 102.507 | 0 | 0 |
 
-Full-split misses: `q-015`:s1, `q-017`:s2, `q-034`:s2, `q-036`:s1
+Full-split misses: `q-017`:s2, `q-034`:s2, `q-036`:s1
 
 ### hybrid
 
 | Split | Questions | Answerable | Reference spans | Hit@5 | Recall@5 | MRR | Errors | p50 ms | p95 ms | Space mix | Workspace mix |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| full | 40 | 30 | 40 | 36 | 0.933333 | 0.941667 | 0 | 22.791 | 26.389 | 0 | 0 |
-| dev | 25 | 19 | 25 | 23 | 0.947368 | 0.973684 | 0 | 23.333 | 31.163 | 0 | 0 |
-| held_out | 15 | 11 | 15 | 13 | 0.909091 | 0.886364 | 0 | 21.578 | 25.237 | 0 | 0 |
+| full | 40 | 30 | 40 | 36 | 0.933333 | 0.941667 | 0 | 80.683 | 92.754 | 0 | 0 |
+| dev | 25 | 19 | 25 | 23 | 0.947368 | 0.973684 | 0 | 80.683 | 94.813 | 0 | 0 |
+| held_out | 15 | 11 | 15 | 13 | 0.909091 | 0.886364 | 0 | 81.344 | 92.061 | 0 | 0 |
 
 Full-split misses: `q-015`:s1, `q-019`:s2, `q-034`:s2, `q-036`:s1
 
@@ -90,9 +90,9 @@ Full-split misses: `q-015`:s1, `q-019`:s2, `q-034`:s2, `q-036`:s1
 
 | Split | Questions | Failed | Correct refusals | Refusal rate | Answered answerable | Outcome match | Claims | Attempted citations | Accepted | Rejected | Fabricated final | Citation validity | Reference overlap | p50 ms | p95 ms | Cost USD |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| full | 40 | 0 | 10 | 1.0 | 30 | 40 | 77 | 77 | 77 | 0 | 0 | 1.0 | 0.181818 | 1.746 | 2.07 | 0.0 |
-| dev | 25 | 0 | 6 | 1.0 | 19 | 25 | 52 | 52 | 52 | 0 | 0 | 1.0 | 0.211538 | 1.8 | 2.163 | 0.0 |
-| held_out | 15 | 0 | 4 | 1.0 | 11 | 15 | 25 | 25 | 25 | 0 | 0 | 1.0 | 0.12 | 1.719 | 2.07 | 0.0 |
+| full | 40 | 0 | 10 | 1.0 | 30 | 40 | 77 | 77 | 77 | 0 | 0 | 1.0 | 0.168831 | 1.771 | 2.121 | 0.0 |
+| dev | 25 | 0 | 6 | 1.0 | 19 | 25 | 52 | 52 | 52 | 0 | 0 | 1.0 | 0.192308 | 1.828 | 2.162 | 0.0 |
+| held_out | 15 | 0 | 4 | 1.0 | 11 | 15 | 25 | 25 | 25 | 0 | 0 | 1.0 | 0.12 | 1.657 | 2.036 | 0.0 |
 
 Full refusal target: `{"minimum_correct_refusals": 8, "target_status": "met"}`
 
