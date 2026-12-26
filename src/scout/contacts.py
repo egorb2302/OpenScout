@@ -208,10 +208,11 @@ def _valid_port(port: str) -> int | None:
     if not port or not port.isascii() or not port.isdigit():
         return None
     normalized = port.lstrip("0")
-    if not normalized or len(normalized) > 5:
+    if not normalized:
+        return 0
+    if len(normalized) > 5:
         return None
-    value = int(normalized)
-    return value if 1 <= value <= 65535 else None
+    return int(normalized)
 
 
 def _valid_bracket_ipv6(content: str) -> bool:
@@ -304,8 +305,10 @@ def _schemeless_candidate(raw: str) -> tuple[bool, int | None]:
 def _bracket_host_start(authority: str) -> int | None:
     end = len(authority)
     last_colon = authority.rfind(":")
-    if last_colon > 0 and _valid_port(authority[last_colon + 1 :]) is not None:
-        end = last_colon
+    if last_colon > 0:
+        port_part = authority[last_colon + 1 :]
+        if port_part == "" or _valid_port(port_part) is not None:
+            end = last_colon
     if end <= 0 or authority[end - 1] != "]":
         return None
     open_index = authority.rfind("[", 0, end)
@@ -352,25 +355,73 @@ def _schemeless_boundary_ok(token: str, start: int) -> bool:
     return not (previous.isalnum() or previous in "._")
 
 
+def _is_hex_digit(char: str) -> bool:
+    return char in "0123456789abcdefABCDEF"
+
+
+def _is_invisible(char: str) -> bool:
+    code = ord(char)
+    return (
+        unicodedata.category(char) == "Cf"
+        or 0xFE00 <= code <= 0xFE0F
+        or 0xE0100 <= code <= 0xE01EF
+        or char == "\u034f"
+    )
+
+
+def _normalize_char(char: str) -> str:
+    if _is_invisible(char):
+        return ""
+    normalized = unicodedata.normalize("NFKC", char)
+    normalized = (
+        normalized.replace("\u3002", ".")
+        .replace("\uff0e", ".")
+        .replace("\uff61", ".")
+        .replace("\u2024", ".")
+        .replace("\ufe52", ".")
+    )
+    return "".join(ch for ch in normalized if not _is_invisible(ch))
+
+
 def _normalize_token_with_map(token: str) -> tuple[str, list[int]]:
     chars: list[str] = []
     mapping: list[int] = []
-    for index, char in enumerate(token):
-        if unicodedata.category(char) == "Cf":
-            continue
-        normalized = unicodedata.normalize("NFKC", char)
-        normalized = (
-            normalized.replace("\u3002", ".")
-            .replace("\uff0e", ".")
-            .replace("\uff61", ".")
-            .replace("\u2024", ".")
-            .replace("\ufe52", ".")
-        )
-        for normalized_char in normalized:
-            if unicodedata.category(normalized_char) == "Cf":
+    index = 0
+    length = len(token)
+    while index < length:
+        char = token[index]
+        if (
+            char == "%"
+            and index + 2 < length
+            and _is_hex_digit(token[index + 1])
+            and _is_hex_digit(token[index + 2])
+        ):
+            start = index
+            cursor = index
+            data = bytearray()
+            while (
+                cursor + 2 < length
+                and token[cursor] == "%"
+                and _is_hex_digit(token[cursor + 1])
+                and _is_hex_digit(token[cursor + 2])
+            ):
+                data.append(int(token[cursor + 1 : cursor + 3], 16))
+                cursor += 3
+            try:
+                decoded = bytes(data).decode("utf-8")
+            except UnicodeDecodeError:
+                decoded = ""
+            if decoded:
+                for decoded_char in decoded:
+                    for normalized_char in _normalize_char(decoded_char):
+                        chars.append(normalized_char)
+                        mapping.append(start)
+                index = cursor
                 continue
+        for normalized_char in _normalize_char(char):
             chars.append(normalized_char)
             mapping.append(index)
+        index += 1
     return "".join(chars), mapping
 
 
