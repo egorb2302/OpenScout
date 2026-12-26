@@ -456,11 +456,13 @@ def test_tech_slash_names_are_not_contacts_or_missing_mentions() -> None:
         "- Node.js/Python and React.js/TypeScript.\n"
         "- ML.NET/Python.\n"
         "- Node.js/Python/SQL and ASP.NET/REST.\n"
-        "- Node.js/Python?\n",
+        "- Node.js/Python?\n"
+        "- ASP.NET/C# and Node.js/C#/SQL.\n",
         title="Platform Engineer — Tech Co",
         metadata={},
     )
     assert {item.skill_id for item in outcome.extraction.requirements} == {
+        "csharp",
         "dotnet",
         "nodejs",
         "python",

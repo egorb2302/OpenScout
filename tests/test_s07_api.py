@@ -303,13 +303,14 @@ def test_export_text_keeps_tech_slash_names() -> None:
     tech = (
         "Node.js/Python and React.js/TypeScript and ASP.NET/Docker and "
         "ML.NET/Python and Node.js/NestJS and Node.js/Python/SQL and ASP.NET/REST "
-        "and Node.js/Python?"
+        "and Node.js/Python? and ASP.NET/C# and Node.js/C#/SQL"
     )
     escaped = escape_export_text(tech)
     assert "[contact omitted]" not in escaped
     assert html.unescape(re.sub(r"\\(.)", r"\1", escaped)) == tech
     for linked in (
         "ml.net?python/sql",
+        "ml.net/?python/sql",
         "ml.net:8443/python/sql",
     ):
         rendered_linked = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(linked)))
@@ -338,6 +339,15 @@ def test_export_text_keeps_tech_slash_names() -> None:
     assert "3.11" in version_only
     assert "2024" in version_only
     assert "example.org" not in version_only
+    years_only = html.unescape(
+        re.sub(
+            r"\\(.)",
+            r"\1",
+            escape_export_text("Contact: 2024 https://example.org 2025"),
+        )
+    )
+    assert "2024" in years_only
+    assert "2025" in years_only
     private_net = html.unescape(
         re.sub(
             r"\\(.)",
@@ -388,6 +398,13 @@ async def test_export_redacts_phones_after_links_and_keeps_control_text(
                 r"\\(.)",
                 r"\1",
                 escape_export_text("Contact: 6123 https://example.org 4572 zzcontrol"),
+            )
+        ),
+        html.unescape(
+            re.sub(
+                r"\\(.)",
+                r"\1",
+                escape_export_text("Contact: 6123 https://example.org 2024 zzcontrol"),
             )
         ),
         html.unescape(

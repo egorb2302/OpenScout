@@ -152,9 +152,7 @@ def _schemeless_url_allowed(raw: str) -> bool:
     if port is not None or separator == "?":
         return True
     if host.endswith(".js") or host in TECH_DOTTED_HOSTS:
-        cleaned = path.strip(".,;:!?()[]{}'\"")
-        if "?" in cleaned or "#" in cleaned:
-            return True
+        cleaned = path.rstrip(".,;:!?()[]{}'\"")
         parts = cleaned.split("/")
         tech_chain = bool(parts) and all(
             re.fullmatch(r"[A-Za-z0-9+#.]+", part) and part.lower() in TECH_PATH_WORDS
@@ -164,7 +162,13 @@ def _schemeless_url_allowed(raw: str) -> bool:
     return True
 
 
-VERSION_OR_YEAR_RE = re.compile(r"(?<!\d)(?:\d{1,2}\.\d+(?:\.\d+)?|(?:19|20)\d{2})(?!\d)")
+def _composite_is_version_or_date(text: str) -> bool:
+    tokens = re.findall(r"\d+(?:\.\d+)*", text)
+    if not tokens:
+        return True
+    if any(re.fullmatch(r"\d{1,2}(?:\.\d+)+", token) for token in tokens):
+        return True
+    return all(re.fullmatch(r"(?:19|20)\d{2}", token) for token in tokens)
 
 
 def _phone_scan_text(
@@ -255,7 +259,7 @@ def contact_spans(text: str) -> list[tuple[int, int, bool]]:
             digits = _digit_count(match.group(0))
             if digits < SHORT_PHONE_FLOOR or not has_phone_context(start):
                 continue
-            if digits < 10 and VERSION_OR_YEAR_RE.search(match.group(0)):
+            if digits < 10 and _composite_is_version_or_date(match.group(0)):
                 continue
             spans.append((starts[start], ends[end - 1], True))
     merged: list[tuple[int, int, bool]] = []
