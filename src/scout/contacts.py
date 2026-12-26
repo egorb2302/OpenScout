@@ -556,11 +556,17 @@ def _protocol_relative_spans(
         return []
     bracket_depths: list[int] = []
     paren_depths: list[int] = []
+    single_quotes: list[bool] = []
+    double_quotes: list[bool] = []
     bracket_depth = 0
     paren_depth = 0
+    in_single = False
+    in_double = False
     for char in structured:
         bracket_depths.append(bracket_depth)
         paren_depths.append(paren_depth)
+        single_quotes.append(in_single)
+        double_quotes.append(in_double)
         if char == "[":
             bracket_depth += 1
         elif char == "]" and bracket_depth > 0:
@@ -569,6 +575,10 @@ def _protocol_relative_spans(
             paren_depth += 1
         elif char == ")" and paren_depth > 0:
             paren_depth -= 1
+        if char == "'":
+            in_single = not in_single
+        elif char == '"':
+            in_double = not in_double
     search_from = 0
     while True:
         found = structured.find("//", search_from)
@@ -602,7 +612,11 @@ def _protocol_relative_spans(
                         break
                 if not in_userinfo:
                     break
-            if char in "/?#<>\"'":
+            if char in "/?#<>":
+                break
+            if char in "\"'" and (
+                (char == "'" and single_quotes[found]) or (char == '"' and double_quotes[found])
+            ):
                 break
             if char == "&" and any(
                 structured.startswith(entity, authority_end)
