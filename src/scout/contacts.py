@@ -1,4 +1,5 @@
 import re
+import unicodedata
 
 CONTACT_OMITTED = "[contact omitted]"
 EMAIL_RE = re.compile(r"(?<![\w.%+-])[\w.%+-]+@[\w-]+(?:\.[\w-]+)*")
@@ -7,9 +8,9 @@ SCHEMELESS_URL_RE = re.compile(
     r"(?<![\w.-])(?:"
     r"\[[0-9A-Fa-f:]+\]"
     r"|(?:[0-9A-Fa-f]{1,4}:){2,}[0-9A-Fa-f]{0,4}"
-    r"|(?:\d{1,3}\.){3}\d{1,3}"
-    r"|(?:[^\W_][\w-]*\.)+[^\W\d_][\w-]+"
-    r")(?::\d{1,5})?[/?#][^\s]+",
+    r"|(?:[0-9]{1,3}\.){3}[0-9]{1,3}"
+    r"|(?:[^\s/?#<>()\[\]\"':,;.]+\.)+[^\s/?#<>()\[\]\"':,;.]+\.?"
+    r")(?::[0-9]{1,5})?[/?#][^\s]+",
     re.IGNORECASE,
 )
 TECH_DOTTED_HOSTS = frozenset(
@@ -182,9 +183,33 @@ def _split_schemeless_url(raw: str) -> tuple[str, str | None, str, str] | None:
             host = authority
     if not host:
         return None
-    if port is not None and (not port.isdigit() or not (1 <= int(port) <= 65535)):
+    if port is not None and (
+        not port.isascii() or not port.isdigit() or not (1 <= int(port) <= 65535)
+    ):
         return None
     return host.lower(), port, separator, path
+
+
+def _is_unicode_domain_host(host: str) -> bool:
+    labels = host.split(".")
+    if labels and labels[-1] == "":
+        labels.pop()
+    if len(labels) < 2 or any(not label for label in labels):
+        return False
+    if labels[-1].startswith("-") or labels[-1].endswith("-"):
+        return False
+    for label in labels:
+        if label.startswith("-") or label.endswith("-"):
+            return False
+        first_category = unicodedata.category(label[0])
+        if first_category[0] not in {"L", "N"}:
+            return False
+        for char in label:
+            category = unicodedata.category(char)
+            if category[0] in {"L", "N", "M"} or char in "-_":
+                continue
+            return False
+    return unicodedata.category(labels[-1][0])[0] == "L"
 
 
 def _schemeless_url_allowed(raw: str) -> bool:
@@ -192,13 +217,14 @@ def _schemeless_url_allowed(raw: str) -> bool:
     if parsed is None:
         return True
     host, port, separator, path = parsed
+    if host.startswith("[") or ":" in host or re.fullmatch(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}", host):
+        return True
+    if not _is_unicode_domain_host(host):
+        return False
     if port is not None or separator != "/":
         return True
-    if host.startswith("[") or ":" in host:
-        return True
-    if re.fullmatch(r"(?:\d{1,3}\.){3}\d{1,3}", host):
-        return True
-    if host.endswith(".js") or host in TECH_DOTTED_HOSTS:
+    host_clean = host.rstrip(".")
+    if host_clean.endswith(".js") or host_clean in TECH_DOTTED_HOSTS:
         cleaned = _clean_tech_path(path)
         parts = [part for part in re.split(r"[,/;]", cleaned) if part]
         tech_chain = bool(parts) and all(

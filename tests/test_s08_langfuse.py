@@ -186,6 +186,36 @@ async def test_langfuse_export_records_partial_rejection() -> None:
         assert "secret-sentinel-error" not in json.dumps(result)
 
 
+async def test_langfuse_export_rejects_malformed_success_bodies() -> None:
+    run_id = UUID("12345678-1234-4234-8234-123456789abc")
+    recorder = TraceRecorder(run_id)
+    recorder.record("run_started", stage="run", status="started")
+    malformed_bodies: list[object] = [
+        "[]",
+        {"partialSuccess": []},
+        {"partialSuccess": {"rejectedSpans": "bad"}},
+        {"partialSuccess": {"rejectedSpans": "²"}},
+        {"partialSuccess": {"rejectedSpans": True}},
+        {"partialSuccess": {"rejectedSpans": -1}},
+        {"partialSuccess": {"rejectedSpans": "9" * 21}},
+        {"partialSuccess": {"rejectedSpans": 0, "errorMessage": 5}},
+    ]
+    for body in malformed_bodies:
+        with RecordingServer([{"status": 200, "body": body}]) as server:
+            settings = _settings(
+                langfuse_enabled=True,
+                langfuse_base_url=server.base_url,
+                langfuse_project_id="project",
+                langfuse_secret_key="sk-lf-secret",
+            )
+            result = await export_langfuse(settings, run_id, recorder.events)
+            assert result["enabled"] is True
+            assert result["status"] == "failed"
+            assert result["reason"] == "langfuse_invalid_response"
+            assert result["error_code"] == "langfuse_invalid_response"
+            assert len(server.records) == 1
+
+
 async def test_langfuse_export_failures_no_retries_and_no_secret_leak() -> None:
     run_id = UUID("12345678-1234-4234-8234-123456789abc")
     recorder = TraceRecorder(run_id)

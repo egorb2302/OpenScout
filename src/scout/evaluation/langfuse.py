@@ -193,27 +193,50 @@ async def export_langfuse(
             "error_code": "langfuse_unavailable",
         }
     if status_code is not None and 200 <= status_code < 300:
+
+        def invalid_response() -> dict[str, Any]:
+            return {
+                "enabled": True,
+                "status": "failed",
+                "reason": "langfuse_invalid_response",
+                "events": len(events),
+                "http_status": status_code,
+                "error_code": "langfuse_invalid_response",
+            }
+
         if response_body:
             try:
                 decoded = json.loads(response_body.decode("utf-8"))
             except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
-                return {
-                    "enabled": True,
-                    "status": "failed",
-                    "reason": "langfuse_invalid_response",
-                    "events": len(events),
-                    "http_status": status_code,
-                    "error_code": "langfuse_invalid_response",
-                }
+                return invalid_response()
+            if not isinstance(decoded, dict):
+                return invalid_response()
         else:
             decoded = {}
         rejected = 0
-        if isinstance(decoded, dict) and isinstance(decoded.get("partialSuccess"), dict):
-            raw_rejected = decoded["partialSuccess"].get("rejectedSpans")
-            if type(raw_rejected) is int and raw_rejected > 0:
+        partial = decoded.get("partialSuccess")
+        if partial is not None:
+            if not isinstance(partial, dict):
+                return invalid_response()
+            raw_rejected = partial.get("rejectedSpans", 0)
+            if type(raw_rejected) is int:
                 rejected = raw_rejected
-            elif isinstance(raw_rejected, str) and raw_rejected.isdigit() and int(raw_rejected) > 0:
+            elif (
+                isinstance(raw_rejected, str)
+                and raw_rejected.isascii()
+                and raw_rejected.isdigit()
+                and len(raw_rejected) <= 20
+            ):
                 rejected = int(raw_rejected)
+            elif raw_rejected is None:
+                rejected = 0
+            else:
+                return invalid_response()
+            if rejected < 0 or rejected > 2**63 - 1:
+                return invalid_response()
+            raw_error = partial.get("errorMessage")
+            if raw_error is not None and not isinstance(raw_error, str):
+                return invalid_response()
         if rejected > 0:
             return {
                 "enabled": True,
