@@ -176,7 +176,25 @@ def _valid_domain_suffix_start(host: str, *, allow_single_label: bool = False) -
     if len(labels) < 2:
         if allow_single_label and len(labels) == 1:
             label_start, label_end = labels[0]
-            return 0 if _domain_label_valid(host[label_start:label_end]) else None
+            label = host[label_start:label_end]
+            if _domain_label_valid(label):
+                return label_start
+            candidate = 0
+            for index, char in enumerate(label):
+                if unicodedata.category(char)[0] in {"L", "N", "M"} or char in "-_":
+                    continue
+                candidate = index + 1
+            while candidate < len(label) and unicodedata.category(label[candidate])[0] not in {
+                "L",
+                "N",
+            }:
+                candidate += 1
+            if (
+                candidate < len(label)
+                and _domain_label_valid(label[candidate:])
+                and unicodedata.category(label[candidate])[0] in {"L", "N"}
+            ):
+                return label_start + candidate
         return None
     tld_start, tld_end = labels[-1]
     tld = host[tld_start:tld_end]
@@ -492,7 +510,10 @@ def _schemeless_contact_spans(text: str) -> list[tuple[int, int]]:
                     if trim is None:
                         stop_token = True
                         break
-                    start_index = min(host_abs + trim, len(origin) - 1)
+                    span_start = host_abs + trim
+                    if allow_single_label and "@" in authority:
+                        span_start = segment_start
+                    start_index = min(span_start, len(origin) - 1)
                     spans.append((token_start + origin[start_index], token_end))
                     stop_token = True
                     break

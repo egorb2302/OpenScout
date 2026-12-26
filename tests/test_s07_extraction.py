@@ -449,6 +449,27 @@ def test_local_priority_overrides_apply_per_segment_and_reject_strictly() -> Non
     assert all(item.review_required for item in by_skill["go"][1:])
 
 
+def test_local_priority_overrides_respect_sentence_and_tech_boundaries() -> None:
+    outcome = extract_vacancy(
+        "Sentence Co is hiring a Backend Engineer for services.\n\n"
+        "Required:\n"
+        "- Python required. RAG optional.\n"
+        "- Node.js required. SQL optional.\n"
+        "- Go (required) and Docker? Kotlin optional.\n",
+        title="Backend Engineer — Sentence Co",
+        metadata={},
+    )
+    by_skill: dict[str, list[RequirementMention]] = {}
+    for mention in outcome.extraction.requirements:
+        by_skill.setdefault(mention.skill_id, []).append(mention)
+    for skill in ("python", "nodejs", "sql", "go", "docker", "kotlin", "rag"):
+        assert skill in by_skill
+    for direct_skill in ("python", "nodejs", "go", "docker"):
+        assert not by_skill[direct_skill][0].review_required
+    for local_skill in ("rag", "sql", "kotlin"):
+        assert all(item.review_required for item in by_skill[local_skill])
+
+
 def test_tech_slash_names_are_not_contacts_or_missing_mentions() -> None:
     outcome = extract_vacancy(
         "Tech Co is hiring a Platform Engineer for services.\n\n"

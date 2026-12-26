@@ -572,9 +572,17 @@ def _priority_segments(line: str) -> list[tuple[int, int]]:
     for index, char in enumerate(line):
         if char == "(":
             depth += 1
-        elif char == ")":
+            continue
+        if char == ")":
             depth = max(0, depth - 1)
-        elif char == ";" and depth == 0:
+            continue
+        if depth:
+            continue
+        boundary = char in ";\n"
+        if char in ".!?":
+            next_index = index + 1
+            boundary = next_index >= len(line) or line[next_index].isspace()
+        if boundary:
             segments.append((start, index))
             start = index + 1
     segments.append((start, len(line)))
