@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import time
 from dataclasses import dataclass
@@ -39,6 +40,7 @@ from scout.rag import (
     AnswerRequest,
     BudgetError,
     ModelCallError,
+    ValidatedClaim,
     ValidatedDraft,
     build_messages,
     build_request_payload,
@@ -448,6 +450,32 @@ def _raw_citation_counts(
     return attempted, accepted, rejected
 
 
+def _claim_sha256(question_id: str, claim_index: int, claim: ValidatedClaim) -> str:
+    payload = {
+        "question_id": question_id,
+        "claim_index": claim_index,
+        "text": claim.text,
+        "status": claim.status,
+        "citations": [
+            {
+                "chunk_id": str(citation.chunk_id),
+                "quote": citation.quote,
+                "char_start": int(citation.char_start),
+                "char_end": int(citation.char_end),
+            }
+            for citation in claim.citations
+        ],
+    }
+    raw = json.dumps(
+        payload,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
 def _manual_rows_for_question(
     draft: ValidatedDraft | None,
     question: LoadedQuestion,
@@ -467,6 +495,7 @@ def _manual_rows_for_question(
                 "split": question.split,
                 "answerable": question.answerable,
                 "claim_index": index,
+                "claim_sha256": _claim_sha256(question.id, index, claim),
                 "claim_text": claim.text,
                 "status": claim.status,
                 "citations": [
@@ -558,6 +587,7 @@ def _base_answer_row(question: LoadedQuestion) -> dict[str, Any]:
         "validation_attempts": 0,
         "validation_error_codes": [],
         "claims_count": 0,
+        "claim_hashes": [],
         "cited_claims": 0,
         "cited_claims_with_supported_citation": 0,
         "citations_attempted": 0,
@@ -586,6 +616,9 @@ def _complete_answer_row(
         return
     row["outcome"] = draft.outcome
     row["claims_count"] = len(draft.claims)
+    row["claim_hashes"] = [
+        _claim_sha256(question.id, index, claim) for index, claim in enumerate(draft.claims)
+    ]
     row["cited_claims"] = sum(1 for claim in draft.claims if claim.status == "cited")
     row["cited_claims_with_supported_citation"] = sum(
         1
@@ -868,21 +901,24 @@ async def _evaluate_single_answer(
     return row, None, final_draft
 
 
-def _answer_split_payloads(rows: list[dict[str, Any]]) -> dict[str, Any]:
+def _answer_split_payloads(rows: list[dict[str, Any]], *, completed: bool = True) -> dict[str, Any]:
     payloads: dict[str, Any] = {}
     for split in SPLITS:
         filtered = rows if split == "full" else [row for row in rows if row["split"] == split]
         summary = summarize_answer_rows(filtered)
-        summary["refusal_target"] = (
-            {
-                "minimum_correct_refusals": REFUSAL_TARGET_MINIMUM,
-                "target_status": (
+        if split == "full":
+            if completed:
+                target_status = (
                     "met" if summary["correct_refusals"] >= REFUSAL_TARGET_MINIMUM else "not_met"
-                ),
+                )
+            else:
+                target_status = "incomplete"
+            summary["refusal_target"] = {
+                "minimum_correct_refusals": REFUSAL_TARGET_MINIMUM,
+                "target_status": target_status,
             }
-            if split == "full"
-            else None
-        )
+        else:
+            summary["refusal_target"] = None
         payloads[split] = {
             "summary": summary,
             "questions": filtered,
@@ -1052,7 +1088,7 @@ async def _evaluate_answers(
             fatal = fatal_reason
             break
     model_key = "live_model" if answer_model == "live" else "demo_reference"
-    answers = {model_key: _answer_split_payloads(rows)}
+    answers = {model_key: _answer_split_payloads(rows, completed=fatal is None)}
     if answer_model == "live" and budget is not None:
         if fatal is None:
             live_block = _live_model_block(

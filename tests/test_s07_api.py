@@ -372,6 +372,7 @@ def test_export_text_keeps_tech_slash_names() -> None:
         "192.0.2.1/join/PrivateRoomIp",
         "meet.example.org#room=PrivateRoomFragment",
         "meet.xn--p1ai/RoomTest",
+        "meet.рф/RoomTestCyrillic",
         "[2001:db8::1]/RoomTestIpv6",
     ):
         rendered_private = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))

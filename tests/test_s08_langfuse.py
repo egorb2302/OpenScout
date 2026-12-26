@@ -154,6 +154,38 @@ async def test_langfuse_export_loopback_conformance_and_redaction() -> None:
         assert public not in json.dumps(result)
 
 
+async def test_langfuse_export_records_partial_rejection() -> None:
+    run_id = UUID("12345678-1234-4234-8234-123456789abc")
+    recorder = TraceRecorder(run_id)
+    recorder.record("run_started", stage="run", status="started")
+    with RecordingServer(
+        [
+            {
+                "status": 200,
+                "body": {
+                    "partialSuccess": {
+                        "rejectedSpans": 2,
+                        "errorMessage": "secret-sentinel-error",
+                    }
+                },
+            }
+        ]
+    ) as server:
+        settings = _settings(
+            langfuse_enabled=True,
+            langfuse_base_url=server.base_url,
+            langfuse_project_id="project",
+            langfuse_secret_key="sk-lf-secret",
+        )
+        result = await export_langfuse(settings, run_id, recorder.events)
+        assert result["enabled"] is True
+        assert result["status"] == "failed"
+        assert result["reason"] == "langfuse_partial_rejection"
+        assert result["error_code"] == "langfuse_partial_rejection"
+        assert result["rejected_spans"] == 2
+        assert "secret-sentinel-error" not in json.dumps(result)
+
+
 async def test_langfuse_export_failures_no_retries_and_no_secret_leak() -> None:
     run_id = UUID("12345678-1234-4234-8234-123456789abc")
     recorder = TraceRecorder(run_id)

@@ -532,6 +532,9 @@ async def test_live_failure_after_paid_call_preserves_budget_and_rows() -> None:
     assert rows[0]["cost_estimate"] > 0
     assert rows[1]["status"] == "failed"
     assert rows[1]["error_code"] == "evaluation_coverage_incomplete"
+    assert (
+        answers["live_model"]["full"]["summary"]["refusal_target"]["target_status"] == "incomplete"
+    )
     live = model_evaluation["live_model"]
     assert live["status"] == "failed"
     assert live["calls_made"] == 1
@@ -776,6 +779,7 @@ async def test_manual_review_opt_in_export_and_apply_validation(
         assert isinstance(line["claim_index"], int)
         assert line["verdict"] is None
         assert isinstance(line["claim_text"], str)
+        assert isinstance(line["claim_sha256"], str) and len(line["claim_sha256"]) == 64
         assert "exact_verified" in line["citations"][0] if line["citations"] else True
     total_claims = len(lines)
     first = dict(lines[0])
@@ -841,6 +845,14 @@ async def test_manual_review_opt_in_export_and_apply_validation(
     bad_dict_verdict = dict(lines[0])
     bad_dict_verdict["verdict"] = {"value": "supported"}
     bad_cases.append([bad_dict_verdict])
+    bad_claim_hash = dict(lines[0])
+    bad_claim_hash["verdict"] = "supported"
+    bad_claim_hash["claim_sha256"] = "0" * 64
+    bad_cases.append([bad_claim_hash])
+    missing_claim_hash = dict(lines[0])
+    missing_claim_hash["verdict"] = "supported"
+    missing_claim_hash.pop("claim_sha256")
+    bad_cases.append([missing_claim_hash])
     for index, rows in enumerate(bad_cases):
         path = tmp_path / f"bad-{index}.jsonl"
         path.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
@@ -849,6 +861,18 @@ async def test_manual_review_opt_in_export_and_apply_validation(
                 output / "evaluation-run.json", path, tmp_path / f"bad-out-{index}.json"
             )
         assert error.value.code == "manual_review_invalid"
+
+    tampered_artifact = json.loads((output / "evaluation-run.json").read_text(encoding="utf-8"))
+    first_question = tampered_artifact["answers"]["demo_reference"]["full"]["questions"][0]
+    original_hashes = first_question["claim_hashes"]
+    assert len(original_hashes) == first_question["claims_count"] >= 1
+    assert original_hashes[0] != "f" * 64
+    first_question["claim_hashes"] = ["f" * 64] + original_hashes[1:]
+    tampered_path = tmp_path / "tampered-run.json"
+    tampered_path.write_text(json.dumps(tampered_artifact), encoding="utf-8")
+    with pytest.raises(EvaluationError) as hash_error:
+        apply_manual_review(tampered_path, review_file, tmp_path / "tampered-out.json")
+    assert hash_error.value.code == "manual_review_invalid"
 
 
 async def test_manual_review_rows_and_tiny_dataset_model_blocks() -> None:

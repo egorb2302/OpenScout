@@ -35,7 +35,7 @@ def _read_json_object(path: Path, *, max_bytes: int | None = None) -> dict[str, 
     return decoded
 
 
-def _load_run_claims(artifact: dict[str, Any]) -> tuple[str, str, dict[str, int], int]:
+def _load_run_claims(artifact: dict[str, Any]) -> tuple[str, str, dict[str, list[str]], int]:
     if artifact.get("schema_revision") != ARTIFACT_SCHEMA_REVISION:
         raise _invalid()
     run_id = artifact.get("run_id")
@@ -56,7 +56,7 @@ def _load_run_claims(artifact: dict[str, Any]) -> tuple[str, str, dict[str, int]
     answers = artifact.get("answers")
     if not isinstance(answers, dict):
         raise _invalid()
-    claims_by_question: dict[str, int] = {}
+    claims_by_question: dict[str, list[str]] = {}
     for split_payloads in answers.values():
         if not isinstance(split_payloads, dict):
             raise _invalid()
@@ -71,13 +71,18 @@ def _load_run_claims(artifact: dict[str, Any]) -> tuple[str, str, dict[str, int]
                 raise _invalid()
             question_id = row.get("question_id")
             count = row.get("claims_count")
+            hashes = row.get("claim_hashes")
             if not isinstance(question_id, str) or type(count) is not int or count < 0:
                 raise _invalid()
-            existing = claims_by_question.get(question_id)
-            if existing is not None and existing != count:
+            if not isinstance(hashes, list) or len(hashes) != count:
                 raise _invalid()
-            claims_by_question[question_id] = count
-    total_claims = sum(claims_by_question.values())
+            if any(not isinstance(item, str) or not HEX_RE.fullmatch(item) for item in hashes):
+                raise _invalid()
+            existing = claims_by_question.get(question_id)
+            if existing is not None and existing != hashes:
+                raise _invalid()
+            claims_by_question[question_id] = hashes
+    total_claims = sum(len(hashes) for hashes in claims_by_question.values())
     return run_id, sha, claims_by_question, total_claims
 
 
@@ -86,7 +91,7 @@ def _load_review_verdicts(
     *,
     run_id: str,
     dataset_sha256: str,
-    claims_by_question: dict[str, int],
+    claim_hashes_by_question: dict[str, list[str]],
 ) -> dict[tuple[str, int], str]:
     try:
         if review_file.stat().st_size > MAX_REVIEW_FILE_BYTES:
@@ -117,11 +122,15 @@ def _load_review_verdicts(
         question_id = record.get("question_id")
         claim_index = record.get("claim_index")
         verdict = record.get("verdict")
-        if not isinstance(question_id, str) or question_id not in claims_by_question:
+        claim_sha256 = record.get("claim_sha256")
+        if not isinstance(question_id, str) or question_id not in claim_hashes_by_question:
             raise _invalid()
         if type(claim_index) is not int:
             raise _invalid()
-        if not (0 <= claim_index < claims_by_question[question_id]):
+        hashes = claim_hashes_by_question[question_id]
+        if not (0 <= claim_index < len(hashes)):
+            raise _invalid()
+        if not isinstance(claim_sha256, str) or claim_sha256 != hashes[claim_index]:
             raise _invalid()
         if not isinstance(verdict, str) or verdict not in allowed_verdicts:
             raise _invalid()
@@ -144,12 +153,12 @@ def apply_manual_review(
     except OSError:
         raise _invalid() from None
     artifact = _read_json_object(run_file)
-    run_id, dataset_sha256, claims_by_question, total_claims = _load_run_claims(artifact)
+    run_id, dataset_sha256, claim_hashes_by_question, total_claims = _load_run_claims(artifact)
     verdicts = _load_review_verdicts(
         review_file,
         run_id=run_id,
         dataset_sha256=dataset_sha256,
-        claims_by_question=claims_by_question,
+        claim_hashes_by_question=claim_hashes_by_question,
     )
     reviewed_claims = len(verdicts)
     supported_claims = sum(1 for verdict in verdicts.values() if verdict == "supported")

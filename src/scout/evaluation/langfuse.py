@@ -148,6 +148,8 @@ async def export_langfuse(
         "x-langfuse-ingestion-version": "4",
     }
     url = f"{base_url}/api/public/otel/v1/traces"
+    status_code: int | None = None
+    response_body = bytearray()
     try:
         async with asyncio.timeout(settings.langfuse_timeout_seconds):
             async with (
@@ -171,6 +173,7 @@ async def export_langfuse(
                             "http_status": status_code,
                             "error_code": "langfuse_response_too_large",
                         }
+                    response_body.extend(chunk)
     except (TimeoutError, httpx.TimeoutException):
         return {
             "enabled": True,
@@ -189,7 +192,38 @@ async def export_langfuse(
             "http_status": None,
             "error_code": "langfuse_unavailable",
         }
-    if 200 <= status_code < 300:
+    if status_code is not None and 200 <= status_code < 300:
+        if response_body:
+            try:
+                decoded = json.loads(response_body.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
+                return {
+                    "enabled": True,
+                    "status": "failed",
+                    "reason": "langfuse_invalid_response",
+                    "events": len(events),
+                    "http_status": status_code,
+                    "error_code": "langfuse_invalid_response",
+                }
+        else:
+            decoded = {}
+        rejected = 0
+        if isinstance(decoded, dict) and isinstance(decoded.get("partialSuccess"), dict):
+            raw_rejected = decoded["partialSuccess"].get("rejectedSpans")
+            if type(raw_rejected) is int and raw_rejected > 0:
+                rejected = raw_rejected
+            elif isinstance(raw_rejected, str) and raw_rejected.isdigit() and int(raw_rejected) > 0:
+                rejected = int(raw_rejected)
+        if rejected > 0:
+            return {
+                "enabled": True,
+                "status": "failed",
+                "reason": "langfuse_partial_rejection",
+                "events": len(events),
+                "http_status": status_code,
+                "error_code": "langfuse_partial_rejection",
+                "rejected_spans": rejected,
+            }
         return {
             "enabled": True,
             "status": "completed",
@@ -198,7 +232,11 @@ async def export_langfuse(
             "http_status": status_code,
             "error_code": None,
         }
-    code = "langfuse_rejected" if 400 <= status_code < 500 else "langfuse_unavailable"
+    code = (
+        "langfuse_rejected"
+        if status_code is not None and 400 <= status_code < 500
+        else "langfuse_unavailable"
+    )
     return {
         "enabled": True,
         "status": "failed",
