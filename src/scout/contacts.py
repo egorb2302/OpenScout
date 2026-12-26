@@ -5,16 +5,17 @@ EMAIL_RE = re.compile(r"(?<![\w.%+-])[\w.%+-]+@[\w-]+(?:\.[\w-]+)*")
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
 CONTACT_URL_RE = re.compile(
     r"(?i)(?<![\w.-])(?:https?://)?(?:[A-Za-z0-9_-]+\.)*(?:t\.me|telegram\.me)"
-    r"(?::\d{1,5})?(?:/[^\s<>()\[\]\"']*)?|"
+    r"(?::\d{1,5})?(?:[/?][^\s<>()\[\]\"']*)?|"
     r"tg://[^\s<>()\[\]\"']+|"
     r"(?<![\w.-])(?:https?://)?(?:[A-Za-z0-9_-]+\.)*(?:wa\.me|wa\.link|"
     r"whatsapp\.com|signal\.me|m\.me|vk\.com|instagram\.com|facebook\.com|fb\.com|"
     r"x\.com|twitter\.com|teams\.microsoft\.com|teams\.live\.com|"
     r"join\.slack\.com|slack\.com|calendly\.com|cal\.com|doodle\.com|"
-    r"zoom\.us|zoom\.com|meet\.google\.com|"
+    r"zoom\.us|zoom\.com|meet\.google\.com|jit\.si|whereby\.com|webex\.com|"
+    r"bluejeans\.com|gotomeeting\.com|"
     r"linkedin\.com(?::\d{1,5})?/(?:in|pub)|discord\.gg|"
     r"discord\.com(?::\d{1,5})?/invite)"
-    r"(?::\d{1,5})?/[^\s<>()\[\]\"']+|"
+    r"(?::\d{1,5})?[/?][^\s<>()\[\]\"']+|"
     r"(?:skype|msteams):[^\s<>()\[\]\"']+"
 )
 HANDLE_RE = re.compile(r"(?<![\w.])@[A-Za-z0-9_]{2,}(?:\.[A-Za-z0-9_]+)*")
@@ -123,8 +124,8 @@ def redact_contacts(value: str) -> str:
                 return CONTACT_OMITTED
         return match.group(0)
 
-    result = CONTACT_URL_RE.sub(CONTACT_OMITTED, value)
-    result = URL_RE.sub(CONTACT_OMITTED, result)
+    result = URL_RE.sub(CONTACT_OMITTED, value)
+    result = CONTACT_URL_RE.sub(CONTACT_OMITTED, result)
     result = EMAIL_RE.sub(CONTACT_OMITTED, result)
     phone_source = result
     result = PHONE_RE.sub(phone_replacement, phone_source)

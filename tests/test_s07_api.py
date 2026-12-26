@@ -216,6 +216,8 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
                 "https://www.linkedin.com/in/zzlinkedin www.instagram.com/zzinsta "
                 "https://chat.whatsapp.com/zzwhatsapp https://signal.me/#eu/zzsignal "
                 "https://meet.jit.si/PrivateInterviewRoom "
+                "meet.jit.si/PrivateInterviewSchemeless "
+                "https://t.me?domain=PrivateInterviewQuery "
                 "tg://resolve?text=alice@example.com&domain=zzdomain2; "
                 "<img src=x onerror=alert(1)> ![img](https://evil.example/x.png) "
                 "[click](javascript:alert(1)) | pipe.\n"
@@ -255,6 +257,8 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
             "signal.me",
             "meet.jit.si",
             "PrivateInterviewRoom",
+            "PrivateInterviewSchemeless",
+            "PrivateInterviewQuery",
             "linkedin.com",
             "instagram.com",
             "t.me",

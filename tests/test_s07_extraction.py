@@ -420,6 +420,8 @@ def test_local_priority_overrides_apply_per_segment_and_reject_strictly() -> Non
         "Required:\n"
         "- Python required; RAG optional.\n"
         "- Java is not strictly required.\n"
+        "- Go; SQL optional.\n"
+        "  1. Kotlin required; C# optional.\n"
         "- Go (preferred).\n",
         title="Backend Engineer — Override Co",
         metadata={},
@@ -427,14 +429,24 @@ def test_local_priority_overrides_apply_per_segment_and_reject_strictly() -> Non
     by_skill: dict[str, list[RequirementMention]] = {}
     for mention in outcome.extraction.requirements:
         by_skill.setdefault(mention.skill_id, []).append(mention)
-    assert sorted(by_skill) == ["go", "java", "python", "rag"]
-    python = by_skill["python"]
-    assert len(python) == 1 and not python[0].review_required
-    assert python[0].priority == "required"
-    assert python[0].group_id is None
-    for skill_id in ("rag", "java", "go"):
-        assert all(item.review_required for item in by_skill[skill_id])
-        assert all(item.group_id is None for item in by_skill[skill_id])
+    assert sorted(by_skill) == [
+        "csharp",
+        "go",
+        "java",
+        "kotlin",
+        "python",
+        "rag",
+        "sql",
+    ]
+    for direct_skill in ("python", "go", "kotlin"):
+        direct = by_skill[direct_skill][0]
+        assert not direct.review_required
+        assert direct.priority == "required"
+        assert direct.group_id is None
+    for local_skill in ("rag", "java", "sql", "csharp"):
+        assert all(item.review_required for item in by_skill[local_skill])
+        assert all(item.group_id is None for item in by_skill[local_skill])
+    assert all(item.review_required for item in by_skill["go"][1:])
 
 
 def test_role_article_does_not_truncate_android_title() -> None:

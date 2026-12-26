@@ -1110,7 +1110,7 @@ def parse_vacancy_text(text: str) -> TextFacts:
             priority_segments = _priority_segments(line_content)
             for mention in line_mentions:
                 mention["priority"] = current_priority
-                mention_start = mention["evidence"]["match_char_start"] - line_start
+                mention_start = mention["evidence"]["match_char_start"] - content_start
                 if _local_priority_override(line_content, priority_segments, mention_start):
                     mention["review_required"] = True
                     mention["group_id"] = None

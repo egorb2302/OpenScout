@@ -37,8 +37,56 @@ def _replace_constraint(definition: str) -> None:
     )
 
 
+REPAIR_LEGACY_SQL = """
+UPDATE career_report_requirements
+SET effective_priority = reviewer_value,
+    expected_version = GREATEST(expected_version, 2),
+    applied_override_version = GREATEST(expected_version, 2),
+    updated_at = GREATEST(updated_at, clock_timestamp())
+WHERE reviewer_value IS NOT NULL
+  AND (
+      effective_priority IS DISTINCT FROM reviewer_value
+      OR expected_version < 2
+      OR applied_override_version IS DISTINCT FROM GREATEST(expected_version, 2)
+  )
+"""
+
+VALIDATE_LEGACY_SQL = """
+DO $$
+DECLARE
+    bad integer;
+BEGIN
+    SELECT count(*) INTO bad
+    FROM career_report_requirements
+    WHERE (
+        reviewer_value IS NULL
+        AND NOT (
+            applied_override_version IS NULL
+            AND expected_version = 1
+            AND effective_priority IS NOT DISTINCT FROM extracted_priority
+        )
+    ) OR (
+        reviewer_value IS NOT NULL
+        AND NOT (
+            applied_override_version IS NOT NULL
+            AND effective_priority IS NOT NULL
+            AND expected_version >= 2
+            AND applied_override_version = expected_version
+            AND effective_priority = reviewer_value
+        )
+    );
+    IF bad > 0 THEN
+        RAISE EXCEPTION 'override snapshot repair left % invalid rows', bad;
+    END IF;
+END;
+$$;
+"""
+
+
 def upgrade() -> None:
     op.execute("LOCK TABLE career_report_requirements IN ACCESS EXCLUSIVE MODE")
+    op.execute(REPAIR_LEGACY_SQL)
+    op.execute(VALIDATE_LEGACY_SQL)
     _replace_constraint(NEW_CONSTRAINT_SQL)
 
 
