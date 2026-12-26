@@ -17,10 +17,10 @@ Closeout review log (2026-12-26):
 
 ### Closeout verification (2026-12-26)
 
-- Full suite: **466 passed** in 323.63 s (`reviews/S07/evidence/pytest.txt`, `reviews/S08/evidence/pytest.txt`); `ruff check .`, `ruff format --check .` (320 files), `mypy` (62 source files) exit 0.
+- Full suite: **466 passed** in 298.43 s (`reviews/S07/evidence/pytest.txt`, `reviews/S08/evidence/pytest.txt`); `ruff check .`, `ruff format --check .` (319 files), `mypy` (62 source files) exit 0.
 - Local acceptance: **21/21** checks with `s08_evaluation` and `s07_career_matrix` in `reviews/S07/evidence/` and `reviews/S08/evidence/`; secret scans clean (`secrets_checked=2`, no leaks).
 - Container acceptance: **14/14** checks in isolated `scout_s08_acceptance_<suffix>` project with `container_s08_evaluation` and `container_s07_career_matrix`; generated-password secret check clean (`reviews/S07/evidence/container-acceptance.json`, `reviews/S08/evidence/container-acceptance.json`).
-- S08 evaluation evidence (local): dataset 40/25/15/10/10, snapshot `sha256:ec348ec970e2b90131d4f2f893ebed765211042fd34fcc25828454cd9f4c6c13`, vector R@5 0.9/MRR 0.947778, lexical 0.933333/0.911111, hybrid 0.933333/0.941667, refusals 10/10 met, 77/77 citations valid, fabricated-final 0, live model `not_run`/`live_model_not_requested` with no `passed` key, 162 redacted trace events, Langfuse disabled. Container snapshot `sha256:395ca3b05d6bf9339040ce7a983bb5e4f25b4e7cf725a9a2d65ba8991439e644` (lexical R@5 0.983333 due chunk UUID tie order).
+- S08 evaluation evidence (local): dataset 40/25/15/10/10, snapshot `sha256:733a67153b9ce3934b1139067771ac0088cf743fa9fa38717ac7623ca526e8a2`, vector R@5 0.9/MRR 0.947778, lexical 0.983333/0.905556, hybrid 0.933333/0.941667, refusals 10/10 met, 77/77 citations valid, fabricated-final 0, live model `not_run`/`live_model_not_requested` with no `passed` key, 162 redacted trace events, Langfuse disabled. Container snapshot `sha256:94e8e5970e785f4b10ffdf7f1c6774044763f7e56b6c863e4b5bca5c29f73e4f` (lexical R@5 0.95 due chunk UUID tie order).
 - S07/S08 engineering marked verified; learning stays `pending` until Egor completes walkthroughs/practice. Final integrated Codex review is run on the exact candidate HEAD and recorded in `.local/opencode/review-<sha12>.md` by the review script.
 
 ## S07 — Career Matrix

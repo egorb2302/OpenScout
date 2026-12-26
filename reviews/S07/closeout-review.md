@@ -25,7 +25,7 @@ Each fix batch was verified by a fresh Codex run through `codex-review.mjs`; all
 
 ## Final verification (closeout)
 
-- 466 tests passed in 323.63 s; ruff check, ruff format --check (317 files), mypy (62 source files) exit 0.
+- 466 tests passed in 298.43 s; ruff check, ruff format --check (319 files), mypy (62 source files) exit 0.
 - Local acceptance 21/21 (`reviews/S07/evidence/summary.json`, `s07-career-matrix.json`; control report N=3, Python 2/3, RAG required 1/3 preferred 1/3 profile `not_confirmed`; report2 N=2 RAG 0/2; report3 RAG required 1).
 - Container acceptance 14/14 (`reviews/S07/evidence/container-acceptance.json`, includes `container_s07_career_matrix`).
 - Secret scans clean; S07 engineering marked verified, learning remains pending.
