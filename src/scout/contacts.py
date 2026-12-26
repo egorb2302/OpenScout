@@ -4,15 +4,8 @@ import unicodedata
 CONTACT_OMITTED = "[contact omitted]"
 EMAIL_RE = re.compile(r"(?<![\w.%+-])[\w.%+-]+@[\w-]+(?:\.[\w-]+)*")
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
-SCHEMELESS_URL_RE = re.compile(
-    r"(?<![\w.-])(?:"
-    r"\[[0-9A-Fa-f:]+\]"
-    r"|(?:[0-9A-Fa-f]{1,4}:){2,}[0-9A-Fa-f]{0,4}"
-    r"|(?:[0-9]{1,3}\.){3}[0-9]{1,3}"
-    r"|[_\-]*(?:[^\W_][^\s/?#<>()\[\]\"':,;.]*\.)+[^\W\d_][^\s/?#<>()\[\]\"':,;.]*\.?"
-    r")(?::[0-9]{1,5})?[/?#][^\s]+",
-    re.IGNORECASE,
-)
+IPV4_HOST_RE = re.compile(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}")
+RAW_IPV6_HOST_RE = re.compile(r"(?:[0-9A-Fa-f]{1,4}:){2,}[0-9A-Fa-f]{0,4}")
 TECH_DOTTED_HOSTS = frozenset(
     {
         "asp.net",
@@ -254,10 +247,10 @@ def _split_schemeless_url(raw: str) -> tuple[str, str | None, str, str, int] | N
     return host[host_start:].lower(), port, separator, path, host_start
 
 
-def _schemeless_url_trim(raw: str) -> int | None:
+def _schemeless_candidate(raw: str) -> tuple[bool, int | None]:
     parsed = _split_schemeless_url(raw)
     if parsed is None:
-        return None
+        return False, None
     host, port, separator, path, trim = parsed
     if (
         host.startswith("[")
@@ -266,7 +259,7 @@ def _schemeless_url_trim(raw: str) -> int | None:
         or port is not None
         or separator != "/"
     ):
-        return trim
+        return True, trim
     host_clean = host.rstrip(".")
     if host_clean.endswith(".js") or host_clean in TECH_DOTTED_HOSTS:
         cleaned = _clean_tech_path(path)
@@ -276,8 +269,72 @@ def _schemeless_url_trim(raw: str) -> int | None:
             for part in parts
         )
         if tech_chain:
-            return None
-    return trim
+            return True, None
+    return True, trim
+
+
+def _candidate_host_starts(authority: str) -> list[int]:
+    starts: set[int] = set()
+    host_part = authority
+    if authority.count(":") == 1:
+        left, right = authority.split(":", 1)
+        if right.isascii() and right.isdigit() and 1 <= int(right) <= 65535:
+            host_part = left
+    bracket_index = authority.find("[")
+    while bracket_index != -1:
+        starts.add(bracket_index)
+        bracket_index = authority.find("[", bracket_index + 1)
+    for match in IPV4_HOST_RE.finditer(host_part):
+        starts.add(match.start())
+    if ":" in authority:
+        for match in RAW_IPV6_HOST_RE.finditer(authority):
+            starts.add(match.start())
+    domain_start = _valid_domain_suffix_start(host_part)
+    if domain_start is not None:
+        starts.add(domain_start)
+    return sorted(starts)
+
+
+def _schemeless_boundary_ok(token: str, start: int) -> bool:
+    index = start
+    while index > 0 and token[index - 1] in "_-":
+        index -= 1
+    if index == 0:
+        return True
+    previous = token[index - 1]
+    return not (previous.isalnum() or previous in "._")
+
+
+def _schemeless_contact_spans(text: str) -> list[tuple[int, int]]:
+    spans: list[tuple[int, int]] = []
+    for token_match in re.finditer(r"\S+", text):
+        token = token_match.group(0)
+        token_start = token_match.start()
+        token_end = token_match.end()
+        segment_start = 0
+        stop_token = False
+        for sep_index, char in enumerate(token):
+            if char not in "/?#":
+                continue
+            authority = token[segment_start:sep_index]
+            if authority:
+                for host_rel in _candidate_host_starts(authority):
+                    host_abs = segment_start + host_rel
+                    if not _schemeless_boundary_ok(token, host_abs):
+                        continue
+                    matched, trim = _schemeless_candidate(token[host_abs:])
+                    if not matched:
+                        continue
+                    if trim is None:
+                        stop_token = True
+                        break
+                    spans.append((token_start + host_abs + trim, token_end))
+                    stop_token = True
+                    break
+            if stop_token:
+                break
+            segment_start = sep_index + 1
+    return spans
 
 
 OPEN_TO_CLOSE = {"(": ")", "[": "]", "{": "}"}
@@ -384,10 +441,7 @@ def contact_spans(text: str) -> list[tuple[int, int, bool]]:
     base_intervals: list[tuple[int, int]] = []
     for pattern in (CONTACT_URL_RE, URL_RE, EMAIL_RE, HANDLE_RE):
         base_intervals.extend((match.start(), match.end()) for match in pattern.finditer(text))
-    for match in SCHEMELESS_URL_RE.finditer(text):
-        trim = _schemeless_url_trim(match.group(0))
-        if trim is not None:
-            base_intervals.append((match.start() + trim, match.end()))
+    base_intervals.extend(_schemeless_contact_spans(text))
     base_spans = _merge_intervals(base_intervals)
     spans: list[tuple[int, int, bool]] = [(start, end, False) for start, end in base_spans]
     scan_text, starts, ends, placeholders = _phone_scan_text(text, base_spans)

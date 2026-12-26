@@ -864,6 +864,24 @@ async def test_manual_review_opt_in_export_and_apply_validation(
     assert separator_summary["reviewed_claims"] == 1
     assert separator_summary["status"] == ("partial" if total_claims > 1 else "reviewed")
 
+    line_limit_review = tmp_path / "line-limit-review.jsonl"
+    line_limit_review.write_bytes(b"\n" * 1999 + (json.dumps(first) + "\n").encode("utf-8"))
+    line_limit_summary = apply_manual_review(
+        output / "evaluation-run.json",
+        line_limit_review,
+        tmp_path / "line-limit-reviewed.json",
+    )
+    assert line_limit_summary["reviewed_claims"] == 1
+    too_many_lines_review = tmp_path / "too-many-lines-review.jsonl"
+    too_many_lines_review.write_bytes(b"\n" * 2000 + (json.dumps(first) + "\n").encode("utf-8"))
+    with pytest.raises(EvaluationError) as line_limit_error:
+        apply_manual_review(
+            output / "evaluation-run.json",
+            too_many_lines_review,
+            tmp_path / "too-many-lines-out.json",
+        )
+    assert line_limit_error.value.code == "manual_review_invalid"
+
     bad_cases: list[list[dict[str, object]]] = []
     bad_verdict = dict(lines[0])
     bad_verdict["verdict"] = "model_judged"

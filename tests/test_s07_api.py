@@ -5,6 +5,7 @@ from typing import Any
 from uuid import UUID
 
 from scout.career import escape_export_text, get_career_report
+from scout.contacts import contact_spans
 from scout.corpus.generator import load_corpus
 from tests.s02_support import OWNER_A, OWNER_B, create_workspace, import_source
 from tests.s07_support import create_report, get_report, patch_requirement, s07_app
@@ -383,6 +384,10 @@ def test_export_text_keeps_tech_slash_names() -> None:
         "__meet.example.org/PrivateRoomDunder__",
         "-meet.example.org/private-hyphen",
         "[2001:db8::1]/RoomTestIpv6",
+        "_192.0.2.1/PrivateRoomIp4Underscore_",
+        "__[2001:db8::1]/PrivateRoomIpv6Dunder__",
+        "-[2001:db8::1]/PrivateRoomIpv6Hyphen",
+        "_192.0.2.1:8080/PrivateRoomIp4Port_",
     ):
         rendered_private = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))
         assert "contact omitted" in rendered_private
@@ -392,6 +397,10 @@ def test_export_text_keeps_tech_slash_names() -> None:
         assert "PrivateRoomDevanagari" not in rendered_private
         assert "PrivateRoomUnderscore" not in rendered_private
         assert "PrivateRoomDunder" not in rendered_private
+        assert "PrivateRoomIp4Underscore" not in rendered_private
+        assert "PrivateRoomIpv6Dunder" not in rendered_private
+        assert "PrivateRoomIpv6Hyphen" not in rendered_private
+        assert "PrivateRoomIp4Port" not in rendered_private
         assert "private-room" not in rendered_private
         assert "private-hyphen" not in rendered_private
         assert "RoomTest" not in rendered_private
@@ -406,6 +415,12 @@ def test_export_contact_scan_handles_long_strings_linearly() -> None:
     escaped = escape_export_text(long_text)
     assert time.perf_counter() - started < 2.0
     assert "contact omitted" not in escaped
+    underscore_text = "_a=" * 8000 + ".123/x"
+    started = time.perf_counter()
+    assert contact_spans(underscore_text) == []
+    assert time.perf_counter() - started < 2.0
+    escaped_underscore = escape_export_text(underscore_text)
+    assert "contact omitted" not in escaped_underscore
 
 
 async def test_export_redacts_phones_after_links_and_keeps_control_text(
