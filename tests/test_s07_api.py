@@ -311,7 +311,7 @@ def test_export_text_keeps_tech_slash_names() -> None:
         "Node.js/Python and React.js/TypeScript and ASP.NET/Docker and "
         "ML.NET/Python and Node.js/NestJS and Node.js/Python/SQL and ASP.NET/REST "
         "and Node.js/Python? and ASP.NET/C# and Node.js/C#/SQL "
-        "and Node.js/(Python) and Node.js/(Python/SQL) "
+        "and Node.js/(Python) and Node.js/(Python/SQL) and Node.js/(Python.) "
         "and [Node.js/Python] and {Node.js/Python/SQL}"
     )
     escaped = escape_export_text(tech)
@@ -462,6 +462,14 @@ async def test_export_redacts_phones_after_links_and_keeps_control_text(
     assert "2024" in date_only
     assert "05-06" in date_only
     assert "zzcontrol" in date_only
+    for repeated_date in (
+        "Contact: 2024 https://example.org 2024 zzcontrol",
+        "Contact: 05-06 https://example.org 05-06 zzcontrol",
+    ):
+        rendered_date = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(repeated_date)))
+        assert "contact omitted" in rendered_date
+        assert "zzcontrol" in rendered_date
+        assert "example.org" not in rendered_date
     app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
     async with asgi_client(app) as client:
         space = await create_workspace(client, "S07 export long links")

@@ -187,7 +187,7 @@ def _clean_tech_path(path: str) -> str:
         end -= 1
     while end > start and value[end - 1] in CLOSE_TO_OPEN and matches[end - 1] == -1:
         end -= 1
-    return value[start:end]
+    return value[start:end].rstrip(".,;:!?'\"")
 
 
 DATE_FRAGMENT_RE = re.compile(
@@ -212,8 +212,11 @@ def _composite_is_version_or_date(text: str) -> bool:
     date_fragments = [token for token in tokens if DATE_FRAGMENT_RE.fullmatch(token)]
     if versions and years:
         return True
-    dated = {token for token in tokens if token in date_fragments or token in years}
-    return bool(tokens and len(dated) == len(tokens) and (date_fragments or years))
+    return bool(
+        tokens
+        and all(token in date_fragments or token in years for token in tokens)
+        and (date_fragments or years)
+    )
 
 
 def _phone_scan_text(
