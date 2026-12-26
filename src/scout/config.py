@@ -26,8 +26,8 @@ class Settings(BaseSettings):
     storage_dir: Path = Path(".local/scout-storage")
     job_lease_seconds: int = Field(default=30, ge=1, le=3600)
     job_max_attempts: int = Field(default=3, ge=1, le=10)
-    parse_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
-    worker_poll_seconds: float = Field(default=1.0, gt=0, le=60)
+    parse_timeout_seconds: float = Field(default=20.0, gt=0, le=120, allow_inf_nan=False)
+    worker_poll_seconds: float = Field(default=1.0, gt=0, le=60, allow_inf_nan=False)
     orphan_reconcile_seconds: int = Field(default=300, ge=0, le=3600)
     storage_orphan_grace_seconds: int = Field(default=3600, ge=1, le=86400)
     storage_tmp_grace_seconds: int = Field(default=3600, ge=1, le=86400)
@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     chunk_overlap_tokens: int = Field(default=60, ge=0, le=60)
     embedding_cache_batch_size: int = Field(default=64, ge=1, le=256)
     question_max_attempts: int = Field(default=3, ge=1, le=10)
-    answer_model_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
+    answer_model_timeout_seconds: float = Field(default=20.0, gt=0, le=120, allow_inf_nan=False)
     question_run_timeout_seconds: int = Field(default=60, ge=1, le=600)
     rag_context_max_tokens: int = Field(default=1800, ge=600, le=8000)
     live_model_base_url: str | None = None
@@ -45,15 +45,15 @@ class Settings(BaseSettings):
     live_model_id: str | None = None
     live_model_max_input_tokens: int = Field(default=24000, ge=1024, le=64000)
     live_model_max_output_tokens: int = Field(default=1000, ge=64, le=8000)
-    live_model_max_cost_usd: float | None = Field(default=None, ge=0)
+    live_model_max_cost_usd: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     live_model_chat_overhead_tokens: int | None = Field(default=None, ge=64, le=8192)
-    live_model_input_cost_per_mtok: float | None = Field(default=None, ge=0)
-    live_model_output_cost_per_mtok: float | None = Field(default=None, ge=0)
+    live_model_input_cost_per_mtok: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    live_model_output_cost_per_mtok: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     langfuse_enabled: bool = False
     langfuse_base_url: str | None = None
     langfuse_project_id: str | None = None
     langfuse_secret_key: SecretStr | None = None
-    langfuse_timeout_seconds: float = Field(default=5.0, ge=0.5, le=30)
+    langfuse_timeout_seconds: float = Field(default=5.0, ge=0.5, le=30, allow_inf_nan=False)
 
     @field_validator(
         "live_model_base_url",

@@ -377,6 +377,8 @@ def test_export_text_keeps_tech_slash_names() -> None:
         "call.example.भारत/join/PrivateRoomDevanagari",
         "«meet.example.org/RoomTestGuillemets»",
         "**meet.example.org/RoomTestBold**",
+        "Link=meet.example.org/private-room",
+        "Join—meet.example.org/private-room",
         "[2001:db8::1]/RoomTestIpv6",
     ):
         rendered_private = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))
@@ -385,6 +387,7 @@ def test_export_text_keeps_tech_slash_names() -> None:
         assert "PrivateRoomFragment" not in rendered_private
         assert "PrivateRoomTrailingDot" not in rendered_private
         assert "PrivateRoomDevanagari" not in rendered_private
+        assert "private-room" not in rendered_private
         assert "RoomTest" not in rendered_private
         assert "2001:db8" not in rendered_private
 

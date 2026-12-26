@@ -1,5 +1,4 @@
 import asyncio
-import hashlib
 import json
 import time
 from dataclasses import dataclass
@@ -65,6 +64,7 @@ from .errors import EvaluationError
 from .ids import EVALUATION_OWNER_ID, EVALUATION_WORKSPACE_ID
 from .langfuse import disabled_trace_export
 from .langfuse import export_langfuse as export_langfuse_event
+from .manual import canonical_claim_sha256
 from .metrics import (
     citation_overlaps_reference,
     question_retrieval_metrics,
@@ -451,29 +451,22 @@ def _raw_citation_counts(
 
 
 def _claim_sha256(question_id: str, claim_index: int, claim: ValidatedClaim) -> str:
-    payload = {
-        "question_id": question_id,
-        "claim_index": claim_index,
-        "text": claim.text,
-        "status": claim.status,
-        "citations": [
-            {
-                "chunk_id": str(citation.chunk_id),
-                "quote": citation.quote,
-                "char_start": int(citation.char_start),
-                "char_end": int(citation.char_end),
-            }
-            for citation in claim.citations
-        ],
-    }
-    raw = json.dumps(
-        payload,
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
-        allow_nan=False,
-    ).encode("utf-8")
-    return hashlib.sha256(raw).hexdigest()
+    citations = [
+        {
+            "chunk_id": str(citation.chunk_id),
+            "quote": citation.quote,
+            "char_start": int(citation.char_start),
+            "char_end": int(citation.char_end),
+        }
+        for citation in claim.citations
+    ]
+    return canonical_claim_sha256(
+        question_id,
+        claim_index,
+        claim.text,
+        claim.status,
+        citations,
+    )
 
 
 def _manual_rows_for_question(

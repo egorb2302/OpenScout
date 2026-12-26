@@ -146,7 +146,14 @@ def _merge_intervals(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return merged
 
 
-def _split_schemeless_url(raw: str) -> tuple[str, str | None, str, str] | None:
+def _valid_domain_suffix_start(host: str) -> int | None:
+    for start in range(len(host)):
+        if _is_unicode_domain_host(host[start:]):
+            return start
+    return None
+
+
+def _split_schemeless_url(raw: str) -> tuple[str, str | None, str, str, int] | None:
     depth = 0
     separator_index = -1
     for index, char in enumerate(raw):
@@ -187,7 +194,17 @@ def _split_schemeless_url(raw: str) -> tuple[str, str | None, str, str] | None:
         not port.isascii() or not port.isdigit() or not (1 <= int(port) <= 65535)
     ):
         return None
-    return host.lower(), port, separator, path
+    host_lower = host.lower()
+    if (
+        host_lower.startswith("[")
+        or ":" in host_lower
+        or re.fullmatch(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}", host_lower)
+    ):
+        return host_lower, port, separator, path, 0
+    host_start = _valid_domain_suffix_start(host)
+    if host_start is None:
+        return None
+    return host[host_start:].lower(), port, separator, path, host_start
 
 
 def _is_unicode_domain_host(host: str) -> bool:
@@ -212,17 +229,19 @@ def _is_unicode_domain_host(host: str) -> bool:
     return unicodedata.category(labels[-1][0])[0] == "L"
 
 
-def _schemeless_url_allowed(raw: str) -> bool:
+def _schemeless_url_trim(raw: str) -> int | None:
     parsed = _split_schemeless_url(raw)
     if parsed is None:
-        return True
-    host, port, separator, path = parsed
-    if host.startswith("[") or ":" in host or re.fullmatch(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}", host):
-        return True
-    if not _is_unicode_domain_host(host):
-        return False
-    if port is not None or separator != "/":
-        return True
+        return None
+    host, port, separator, path, trim = parsed
+    if (
+        host.startswith("[")
+        or ":" in host
+        or re.fullmatch(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}", host)
+        or port is not None
+        or separator != "/"
+    ):
+        return trim
     host_clean = host.rstrip(".")
     if host_clean.endswith(".js") or host_clean in TECH_DOTTED_HOSTS:
         cleaned = _clean_tech_path(path)
@@ -231,8 +250,9 @@ def _schemeless_url_allowed(raw: str) -> bool:
             re.fullmatch(r"[A-Za-z0-9+#.]+", part) and part.lower() in TECH_PATH_WORDS
             for part in parts
         )
-        return not tech_chain
-    return True
+        if tech_chain:
+            return None
+    return trim
 
 
 OPEN_TO_CLOSE = {"(": ")", "[": "]", "{": "}"}
@@ -340,8 +360,9 @@ def contact_spans(text: str) -> list[tuple[int, int, bool]]:
     for pattern in (CONTACT_URL_RE, URL_RE, EMAIL_RE, HANDLE_RE):
         base_intervals.extend((match.start(), match.end()) for match in pattern.finditer(text))
     for match in SCHEMELESS_URL_RE.finditer(text):
-        if _schemeless_url_allowed(match.group(0)):
-            base_intervals.append((match.start(), match.end()))
+        trim = _schemeless_url_trim(match.group(0))
+        if trim is not None:
+            base_intervals.append((match.start() + trim, match.end()))
     base_spans = _merge_intervals(base_intervals)
     spans: list[tuple[int, int, bool]] = [(start, end, False) for start, end in base_spans]
     scan_text, starts, ends, placeholders = _phone_scan_text(text, base_spans)

@@ -853,6 +853,21 @@ async def test_manual_review_opt_in_export_and_apply_validation(
     missing_claim_hash["verdict"] = "supported"
     missing_claim_hash.pop("claim_sha256")
     bad_cases.append([missing_claim_hash])
+    tampered_text = dict(lines[0])
+    tampered_text["verdict"] = "supported"
+    tampered_text["claim_text"] = f"{tampered_text['claim_text']} tampered"
+    bad_cases.append([tampered_text])
+    cited_line = next(line for line in lines if line["citations"])
+    tampered_quote = dict(cited_line)
+    tampered_quote["verdict"] = "supported"
+    tampered_quote["citations"] = [dict(citation) for citation in cited_line["citations"]]
+    tampered_quote["citations"][0]["quote"] += " tampered"
+    bad_cases.append([tampered_quote])
+    tampered_chunk = dict(cited_line)
+    tampered_chunk["verdict"] = "supported"
+    tampered_chunk["citations"] = [dict(citation) for citation in cited_line["citations"]]
+    tampered_chunk["citations"][0]["char_start"] += 1
+    bad_cases.append([tampered_chunk])
     for index, rows in enumerate(bad_cases):
         path = tmp_path / f"bad-{index}.jsonl"
         path.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")

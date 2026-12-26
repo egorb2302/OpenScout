@@ -309,6 +309,31 @@ def test_cli_invalid_config_and_no_secret_output(
     assert not (tmp_path / "out").exists()
 
 
+def test_cli_rejects_nonfinite_live_cost_settings(
+    tmp_path: Path,
+    monkeypatch,
+    capsys,
+) -> None:
+    for env_name in (
+        "SCOUT_LIVE_MODEL_MAX_COST_USD",
+        "SCOUT_LIVE_MODEL_INPUT_COST_PER_MTOK",
+        "SCOUT_LIVE_MODEL_OUTPUT_COST_PER_MTOK",
+    ):
+        for index, value in enumerate(("1e999", "nan", "-inf")):
+            monkeypatch.setenv(env_name, value)
+            output = tmp_path / f"nonfinite-{env_name}-{index}"
+            code = cli.main(["run", "--output-dir", str(output)])
+            captured = capsys.readouterr()
+            assert code == 2
+            assert captured.err == ""
+            assert json.loads(captured.out) == {
+                "status": "failed",
+                "error_code": "config_invalid",
+            }
+            assert not output.exists()
+        monkeypatch.delenv(env_name, raising=False)
+
+
 def test_cli_unexpected_error_static_no_traceback(
     test_url: str,
     tmp_path: Path,

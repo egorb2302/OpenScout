@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -16,6 +17,30 @@ MAX_REVIEW_LINES = 2000
 
 def _invalid() -> EvaluationError:
     return EvaluationError("manual_review_invalid")
+
+
+def canonical_claim_sha256(
+    question_id: str,
+    claim_index: int,
+    text: str,
+    status: str,
+    citations: list[dict[str, Any]],
+) -> str:
+    payload = {
+        "question_id": question_id,
+        "claim_index": claim_index,
+        "text": text,
+        "status": status,
+        "citations": citations,
+    }
+    raw = json.dumps(
+        payload,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
 
 
 def _read_json_object(path: Path, *, max_bytes: int | None = None) -> dict[str, Any]:
@@ -131,6 +156,54 @@ def _load_review_verdicts(
         if not (0 <= claim_index < len(hashes)):
             raise _invalid()
         if not isinstance(claim_sha256, str) or claim_sha256 != hashes[claim_index]:
+            raise _invalid()
+        claim_text = record.get("claim_text")
+        status = record.get("status")
+        raw_citations = record.get("citations")
+        if (
+            not isinstance(claim_text, str)
+            or not isinstance(status, str)
+            or not isinstance(raw_citations, list)
+        ):
+            raise _invalid()
+        canonical_citations: list[dict[str, Any]] = []
+        for citation in raw_citations:
+            if not isinstance(citation, dict):
+                raise _invalid()
+            chunk_id = citation.get("chunk_id")
+            quote = citation.get("quote")
+            char_start = citation.get("char_start")
+            char_end = citation.get("char_end")
+            if not isinstance(chunk_id, str) or not isinstance(quote, str):
+                raise _invalid()
+            try:
+                canonical_chunk_id = str(UUID(chunk_id))
+            except ValueError:
+                raise _invalid() from None
+            if (
+                type(char_start) is not int
+                or type(char_end) is not int
+                or char_start < 0
+                or char_end <= char_start
+                or citation.get("exact_verified") is not True
+            ):
+                raise _invalid()
+            canonical_citations.append(
+                {
+                    "chunk_id": canonical_chunk_id,
+                    "quote": quote,
+                    "char_start": char_start,
+                    "char_end": char_end,
+                }
+            )
+        recomputed = canonical_claim_sha256(
+            question_id,
+            claim_index,
+            claim_text,
+            status,
+            canonical_citations,
+        )
+        if recomputed != hashes[claim_index]:
             raise _invalid()
         if not isinstance(verdict, str) or verdict not in allowed_verdicts:
             raise _invalid()
