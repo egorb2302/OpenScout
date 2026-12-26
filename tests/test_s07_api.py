@@ -1,6 +1,7 @@
 import asyncio
 import html
 import re
+from collections.abc import Callable
 from typing import Any
 from uuid import UUID
 
@@ -390,6 +391,9 @@ def test_export_text_keeps_tech_slash_names() -> None:
         "_192.0.2.1:8080/PrivateRoomIp4Port_",
         "Link:meet.example.org:8443/PrivateRoomColonPort",
         "__[2001:db8::1]:8443/PrivateRoomIpv6Port__",
+        "[::ffff:192.0.2.1]:8443/PrivateRoomEmbedded6Port",
+        "meet.example.org:008443/PrivateRoomLeadingZeroPort",
+        "_192.0.2.1:008443/PrivateRoomIp4LeadingZeroPort_",
     ):
         rendered_private = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))
         assert "contact omitted" in rendered_private
@@ -405,6 +409,9 @@ def test_export_text_keeps_tech_slash_names() -> None:
         assert "PrivateRoomIp4Port" not in rendered_private
         assert "PrivateRoomColonPort" not in rendered_private
         assert "PrivateRoomIpv6Port" not in rendered_private
+        assert "PrivateRoomEmbedded6Port" not in rendered_private
+        assert "PrivateRoomLeadingZeroPort" not in rendered_private
+        assert "PrivateRoomIp4LeadingZeroPort" not in rendered_private
         assert "private-room" not in rendered_private
         assert "private-hyphen" not in rendered_private
         assert "RoomTest" not in rendered_private
@@ -414,21 +421,32 @@ def test_export_text_keeps_tech_slash_names() -> None:
 def test_export_contact_scan_handles_long_strings_linearly() -> None:
     import time
 
+    def median_seconds(fn: Callable[[], object]) -> float:
+        samples: list[float] = []
+        for _ in range(3):
+            started = time.perf_counter()
+            fn()
+            samples.append(time.perf_counter() - started)
+        return sorted(samples)[1]
+
     long_text = "a" * 30000 + ".123/x"
     started = time.perf_counter()
     escaped = escape_export_text(long_text)
     assert time.perf_counter() - started < 2.0
     assert "contact omitted" not in escaped
     underscore_text = "_a=" * 8000 + ".123/x"
-    started = time.perf_counter()
     assert contact_spans(underscore_text) == []
-    assert time.perf_counter() - started < 2.0
     escaped_underscore = escape_export_text(underscore_text)
     assert "contact omitted" not in escaped_underscore
-    bracket_text = "[" * 4000 + "/x"
-    started = time.perf_counter()
-    assert contact_spans(bracket_text) == []
-    assert time.perf_counter() - started < 2.0
+    for small_text, large_text in (
+        ("[" * 4000 + "/x", "[" * 8000 + "/x"),
+        ("_a=" * 4000 + ".123/x", "_a=" * 8000 + ".123/x"),
+    ):
+        assert contact_spans(small_text) == []
+        assert contact_spans(large_text) == []
+        small_time = median_seconds(lambda text=small_text: contact_spans(text))
+        large_time = median_seconds(lambda text=large_text: contact_spans(text))
+        assert large_time < small_time * 3.0 + 0.03
     huge_port = "x:" + "9" * 4301 + "/x"
     started = time.perf_counter()
     assert isinstance(contact_spans(huge_port), list)

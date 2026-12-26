@@ -1,5 +1,6 @@
 import re
 import unicodedata
+from ipaddress import IPv6Address
 
 CONTACT_OMITTED = "[contact omitted]"
 EMAIL_RE = re.compile(r"(?<![\w.%+-])[\w.%+-]+@[\w-]+(?:\.[\w-]+)*")
@@ -194,10 +195,21 @@ def _valid_domain_suffix_start(host: str) -> int | None:
 
 
 def _valid_port(port: str) -> int | None:
-    if not port or len(port) > 5 or not port.isascii() or not port.isdigit():
+    if not port or not port.isascii() or not port.isdigit():
         return None
-    value = int(port)
+    normalized = port.lstrip("0")
+    if not normalized or len(normalized) > 5:
+        return None
+    value = int(normalized)
     return value if 1 <= value <= 65535 else None
+
+
+def _valid_bracket_ipv6(content: str) -> bool:
+    try:
+        IPv6Address(content)
+    except ValueError:
+        return False
+    return True
 
 
 def _split_schemeless_url(raw: str) -> tuple[str, str | None, str, str, int] | None:
@@ -222,6 +234,8 @@ def _split_schemeless_url(raw: str) -> tuple[str, str | None, str, str, int] | N
         if closing < 0:
             return None
         host = authority[1:closing]
+        if not _valid_bracket_ipv6(host):
+            return None
         suffix = authority[closing + 1 :]
         if suffix:
             if not suffix.startswith(":"):
@@ -289,7 +303,7 @@ def _bracket_host_start(authority: str) -> int | None:
     if open_index < 0:
         return None
     content = authority[open_index + 1 : end - 1]
-    if not content or any(char not in "0123456789abcdefABCDEF:" for char in content):
+    if not content or not _valid_bracket_ipv6(content):
         return None
     return open_index
 
