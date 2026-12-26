@@ -1,3 +1,4 @@
+import html
 import re
 import unicodedata
 from ipaddress import IPv6Address
@@ -9,6 +10,7 @@ IPV4_FULL_RE = re.compile(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}")
 IPV4_SUFFIX_RE = re.compile(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}\.?$")
 RAW_IPV6_HOST_RE = re.compile(r"(?:[0-9A-Fa-f]{1,4}:){2,}[0-9A-Fa-f]{0,4}")
 PROTOCOL_ENTITIES = ("&quot;", "&#34;", "&apos;", "&#39;")
+HTML_ENTITY_RE = re.compile(r"&(?:[A-Za-z][A-Za-z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9A-Fa-f]{1,6});")
 TECH_DOTTED_HOSTS = frozenset(
     {
         "asp.net",
@@ -486,10 +488,21 @@ def _normalize_token_with_map(token: str) -> tuple[str, list[int]]:
 def _normalize_structural_with_map(token: str) -> tuple[str, list[int]]:
     chars: list[str] = []
     mapping: list[int] = []
-    for index, char in enumerate(token):
-        for normalized_char in _normalize_char(char):
+    index = 0
+    while index < len(token):
+        entity = HTML_ENTITY_RE.match(token, index)
+        if entity is not None:
+            decoded = html.unescape(entity.group(0))
+            for decoded_char in decoded:
+                for normalized_char in _normalize_char(decoded_char):
+                    chars.append(normalized_char)
+                    mapping.append(index)
+            index = entity.end()
+            continue
+        for normalized_char in _normalize_char(token[index]):
             chars.append(normalized_char)
             mapping.append(index)
+        index += 1
     return "".join(chars), mapping
 
 
@@ -604,6 +617,9 @@ def _protocol_relative_spans(
             if previous.isalnum():
                 search_from = found + 1
                 continue
+        if "@" in structured[found + 2 :]:
+            start_original = mapping[found] if found < len(mapping) else 0
+            return [(token_start + start_original, token_end)]
         prefix_bracket_depth = bracket_depths[found]
         prefix_paren_depth = paren_depths[found]
         region_start = found + 2
