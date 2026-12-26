@@ -357,15 +357,20 @@ def _candidate_host_starts(authority: str, *, allow_single_label: bool = False) 
     if bracket_start is not None:
         starts.add(bracket_start)
     for host_part in host_parts:
-        normalized_part = _normalize_domain_dots(host_part)
-        ipv4 = IPV4_SUFFIX_RE.search(normalized_part)
-        if ipv4 is not None:
-            starts.add(ipv4.start())
-        domain_start = _valid_domain_suffix_start(
-            normalized_part, allow_single_label=allow_single_label
-        )
-        if domain_start is not None:
-            starts.add(domain_start)
+        candidate_parts = [(0, host_part)]
+        if "@" in host_part:
+            at_index = host_part.rfind("@")
+            candidate_parts.append((at_index + 1, host_part[at_index + 1 :]))
+        for base_offset, candidate_part in candidate_parts:
+            normalized_part = _normalize_domain_dots(candidate_part)
+            ipv4 = IPV4_SUFFIX_RE.search(normalized_part)
+            if ipv4 is not None:
+                starts.add(base_offset + ipv4.start())
+            domain_start = _valid_domain_suffix_start(
+                normalized_part, allow_single_label=allow_single_label
+            )
+            if domain_start is not None:
+                starts.add(base_offset + domain_start)
     if ":" in authority:
         for match in RAW_IPV6_HOST_RE.finditer(authority):
             starts.add(match.start())
@@ -511,7 +516,7 @@ def _schemeless_contact_spans(text: str) -> list[tuple[int, int]]:
                         stop_token = True
                         break
                     span_start = host_abs + trim
-                    if allow_single_label and "@" in authority:
+                    if "@" in authority:
                         span_start = segment_start
                     start_index = min(span_start, len(origin) - 1)
                     spans.append((token_start + origin[start_index], token_end))

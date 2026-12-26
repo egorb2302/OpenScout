@@ -468,6 +468,16 @@ def test_local_priority_overrides_respect_sentence_and_tech_boundaries() -> None
         assert not by_skill[direct_skill][0].review_required
     for local_skill in ("rag", "sql", "kotlin"):
         assert all(item.review_required for item in by_skill[local_skill])
+    abbreviated = extract_vacancy(
+        "Required:\n- Optional skills, e.g. Python and SQL",
+        title="Backend Engineer",
+        metadata={},
+    )
+    by_abbreviated: dict[str, list[RequirementMention]] = {}
+    for mention in abbreviated.extraction.requirements:
+        by_abbreviated.setdefault(mention.skill_id, []).append(mention)
+    for skill in ("python", "sql"):
+        assert all(item.review_required for item in by_abbreviated[skill])
 
 
 def test_tech_slash_names_are_not_contacts_or_missing_mentions() -> None:

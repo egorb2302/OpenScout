@@ -461,6 +461,7 @@ def test_export_text_keeps_tech_slash_names() -> None:
         "//3.14/PrivateRoomMatrix",
         "//guest@meeting:443/PrivateRoomMatrix",
         "//guest:secret@meeting/PrivateRoomMatrix",
+        "//first.last:SecretValue!more@meeting:443/PrivateRoomMatrix",
         "%FF%6D%65%65%74%2Eorg/PrivateRoomMatrix",
         "%FF%2F%2F3meet%3A443%2FPrivateRoomMatrix",
         "meet%FF.example.org/PrivateRoomMatrix",
@@ -476,12 +477,15 @@ def test_export_redacts_protocol_authority_userinfo() -> None:
     for private_link in (
         "//guest@meeting:443/PrivateRoomUserinfo",
         "//guest:secret@meeting/PrivateRoomUserinfo",
+        "//first.last:SecretValue!more@meeting:443/PrivateRoomUserinfo",
     ):
         rendered = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))
         assert "contact omitted" in rendered
         assert "PrivateRoomUserinfo" not in rendered
         assert "guest@" not in rendered
         assert "guest:secret@" not in rendered
+        assert "SecretValue" not in rendered
+        assert "first.last" not in rendered
 
 
 def test_export_contact_scan_handles_long_strings_linearly() -> None:

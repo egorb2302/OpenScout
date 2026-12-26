@@ -565,6 +565,11 @@ class _Atom:
     review_required: bool = False
 
 
+ABBREVIATION_RE = re.compile(
+    r"(?i)(?:^|[^A-Za-z])(?:e\.g|i\.e|etc|vs|mr|mrs|ms|dr|no|fig|approx)\.$"
+)
+
+
 def _priority_segments(line: str) -> list[tuple[int, int]]:
     segments: list[tuple[int, int]] = []
     start = 0
@@ -581,7 +586,9 @@ def _priority_segments(line: str) -> list[tuple[int, int]]:
         boundary = char in ";\n"
         if char in ".!?":
             next_index = index + 1
-            boundary = next_index >= len(line) or line[next_index].isspace()
+            at_end_or_space = next_index >= len(line) or line[next_index].isspace()
+            is_abbreviation = char == "." and ABBREVIATION_RE.search(line[: index + 1]) is not None
+            boundary = at_end_or_space and not is_abbreviation
         if boundary:
             segments.append((start, index))
             start = index + 1
