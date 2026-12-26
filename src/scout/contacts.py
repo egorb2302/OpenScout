@@ -161,7 +161,7 @@ def _is_ipv4_host(host: str) -> bool:
     return IPV4_FULL_RE.fullmatch(host.rstrip(".")) is not None
 
 
-def _valid_domain_suffix_start(host: str) -> int | None:
+def _valid_domain_suffix_start(host: str, *, allow_single_label: bool = False) -> int | None:
     host = _normalize_domain_dots(host)
     end = len(host)
     if end and host[-1] == ".":
@@ -173,12 +173,14 @@ def _valid_domain_suffix_start(host: str) -> int | None:
             labels.append((start, index))
             start = index + 1
     labels.append((start, end))
-    if len(labels) < 2:
+    if len(labels) < 2 and not (allow_single_label and len(labels) == 1):
         return None
     tld_start, tld_end = labels[-1]
     tld = host[tld_start:tld_end]
     if not _domain_label_valid(tld) or unicodedata.category(tld[0])[0] != "L":
         return None
+    if len(labels) == 1:
+        return 0
     invalid_index: int | None = None
     for index, (label_start, label_end) in enumerate(labels[:-1]):
         if not _domain_label_valid(host[label_start:label_end]):
@@ -223,7 +225,9 @@ def _valid_bracket_ipv6(content: str) -> bool:
     return True
 
 
-def _split_schemeless_url(raw: str) -> tuple[str, str | None, str, str, int] | None:
+def _split_schemeless_url(
+    raw: str, *, allow_single_label: bool = False
+) -> tuple[str, str | None, str, str, int] | None:
     depth = 0
     separator_index = -1
     for index, char in enumerate(raw):
@@ -270,14 +274,14 @@ def _split_schemeless_url(raw: str) -> tuple[str, str | None, str, str, int] | N
     host_lower = normalized_host.lower()
     if host_lower.startswith("[") or ":" in host_lower or _is_ipv4_host(host_lower):
         return host_lower, port, separator, path, 0
-    host_start = _valid_domain_suffix_start(normalized_host)
+    host_start = _valid_domain_suffix_start(normalized_host, allow_single_label=allow_single_label)
     if host_start is None:
         return None
     return normalized_host[host_start:].lower(), port, separator, path, host_start
 
 
-def _schemeless_candidate(raw: str) -> tuple[bool, int | None]:
-    parsed = _split_schemeless_url(raw)
+def _schemeless_candidate(raw: str, *, allow_single_label: bool = False) -> tuple[bool, int | None]:
+    parsed = _split_schemeless_url(raw, allow_single_label=allow_single_label)
     if parsed is None:
         return False, None
     host, port, separator, path, trim = parsed
@@ -320,7 +324,7 @@ def _bracket_host_start(authority: str) -> int | None:
     return open_index
 
 
-def _candidate_host_starts(authority: str) -> list[int]:
+def _candidate_host_starts(authority: str, *, allow_single_label: bool = False) -> list[int]:
     starts: set[int] = set()
     host_parts = [authority]
     last_colon = authority.rfind(":")
@@ -336,7 +340,9 @@ def _candidate_host_starts(authority: str) -> list[int]:
         ipv4 = IPV4_SUFFIX_RE.search(normalized_part)
         if ipv4 is not None:
             starts.add(ipv4.start())
-        domain_start = _valid_domain_suffix_start(normalized_part)
+        domain_start = _valid_domain_suffix_start(
+            normalized_part, allow_single_label=allow_single_label
+        )
         if domain_start is not None:
             starts.add(domain_start)
     if ":" in authority:
@@ -416,8 +422,13 @@ def _normalize_token_with_map(token: str) -> tuple[str, list[int]]:
                     for normalized_char in _normalize_char(decoded_char):
                         chars.append(normalized_char)
                         mapping.append(start)
-                index = cursor
-                continue
+            else:
+                for raw_index in range(start, cursor):
+                    for normalized_char in _normalize_char(token[raw_index]):
+                        chars.append(normalized_char)
+                        mapping.append(raw_index)
+            index = cursor
+            continue
         for normalized_char in _normalize_char(char):
             chars.append(normalized_char)
             mapping.append(index)
@@ -439,14 +450,20 @@ def _schemeless_contact_spans(text: str) -> list[tuple[int, int]]:
                 continue
             authority = token[segment_start:sep_index]
             if authority:
-                for host_rel in _candidate_host_starts(authority):
+                allow_single_label = (
+                    segment_start >= 2 and token[segment_start - 2 : segment_start] == "//"
+                )
+                for host_rel in _candidate_host_starts(
+                    authority, allow_single_label=allow_single_label
+                ):
                     host_abs = segment_start + host_rel
                     if host_abs >= len(origin):
                         continue
-                    original_host = origin[host_abs]
-                    if not _schemeless_boundary_ok(original_token, original_host):
+                    if not _schemeless_boundary_ok(token, host_abs):
                         continue
-                    matched, trim = _schemeless_candidate(token[host_abs:])
+                    matched, trim = _schemeless_candidate(
+                        token[host_abs:], allow_single_label=allow_single_label
+                    )
                     if not matched:
                         continue
                     if trim is None:

@@ -451,6 +451,10 @@ def test_export_text_keeps_tech_slash_names() -> None:
         "//meet.example.org:00000/PrivateRoomMatrix",
         "//meet.example.org:99999/PrivateRoomMatrix",
         "//[::1]:00000/PrivateRoomMatrix",
+        "%2F%2Fmeet.example.org/PrivateRoomMatrix",
+        "Link%3Ameet.example.org/PrivateRoomMatrix",
+        "//meeting:443/PrivateRoomMatrix",
+        "//meeting/PrivateRoomMatrix",
     ],
 )
 def test_export_redacts_normalized_private_links(private_link: str) -> None:
@@ -482,6 +486,7 @@ def test_export_contact_scan_handles_long_strings_linearly() -> None:
     for small_text, large_text in (
         ("[" * 4000 + "/x", "[" * 8000 + "/x"),
         ("_a=" * 4000 + ".123/x", "_a=" * 8000 + ".123/x"),
+        ("%FF" * 1000, "%FF" * 2000),
     ):
         assert contact_spans(small_text) == []
         assert contact_spans(large_text) == []
