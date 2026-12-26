@@ -12,7 +12,7 @@
 - SQL-подсчёты по полному набору выборки: одна вакансия — максимум один голос за навык; доля = число обязательных / `N`, при `N=0` проценты не считаются.
 - Независимый поиск по профилю (только `resume`, `project`, `course`, без `note`) с квотой 5 фрагментов на навык и консервативной классификацией: курс — только `learning_only`, не коммерческая практика.
 - Ручная поправка `PATCH /api/v1/requirements/{id}` с `expected_version` и `expected_global_version`, снимок отчёта не меняется чужими PATCH, новая версия материала с тем же содержимым подхватывает поправку.
-- Markdown-экспорт: дата, фильтры, зафиксированные версии, объём выборки, матрица, рекомендации по критериям, альтернативы, конфликты, доказательства профиля, незакрытые проверки; контакты вырезаются, HTML/Markdown экранируются.
+- Markdown-экспорт: дата, фильтры, зафиксированные версии, объём выборки, матрица, рекомендации по критериям, альтернативы, конфликты, доказательства профиля, незакрытые проверки; контакты, приватные ссылки и телефоны вырезаются, HTML/Markdown экранируются.
 - Удаление источника: двухфазная очистка, дубликаты сохраняют группу, при удалении представителя он повышается из выжившего дубликата с пересчётом страниц/метаданных и переносом поправок.
 
 ## Теория коротко
@@ -47,6 +47,8 @@
 - `src/scout/career.py`: `create_career_report`, `_build_report`, `_aggregate_requirements`, `_build_profile_evidence`, `classify_profile_evidence`, `_sentence_bounds`, `_clause_bounds`, `_association_practice`, `_matrix_rows`, `get_career_report`, `get_skill_detail`, `list_career_reports`, `patch_requirement`, `scrub_career_reports_for_source`, `_promote_representative`, `_merge_override_to_target`, `escape_export_text`, `redact_contacts`, `get_career_export`.
 - `src/scout/models.py`: `CareerReport`, `CareerReportDocument`, `CareerReportVersion`, `CareerReportRequirement`, `RequirementEvidence`, `RequirementOverride`, `CareerReportProfileEvidence`.
 - `alembic/versions/0008_s07_career_matrix.py`: таблицы, CHECK/FK, guard-триггеры (`career_reports_guard`, `career_report_documents_guard`, `career_report_versions_guard`, `career_report_requirements_guard`, `requirement_evidence_guard`, `career_report_profile_evidence_guard`, no-delete), `downgrade`.
+- `alembic/versions/0012_s07_override_shape.py`: ужесточает CHECK снимка поправки (не-null `applied_override_version`/`effective_priority` при заданном `reviewer_value`) и чинит старые неполные снимки при обновлении, включая потерянные строки.
+- `src/scout/contacts.py`: `contact_spans`, `trim_quote_contacts`, `redact_contacts` — URL/email/телефоны/приватные ссылки и защита tech-цепочек вроде `Node.js/Python`.
 - `src/scout/api/career_routes.py` + `src/scout/api/schemas.py`: `CareerReportRequest/Out`, `SkillDetailOut`, `RequirementOut`, `RequirementPatchRequest`, маршруты и лимиты.
 - `src/scout/workspaces_service.py`: вызов `scrub_career_reports_for_source` при удалении источника.
 - `tests/test_s07_*.py`, `tests/s07_support.py`: извлечение, контрольная история A/A-copy/B/C, фильтры/матрица/лимиты/профиль/экспорт/поправки/удаление/миграция.

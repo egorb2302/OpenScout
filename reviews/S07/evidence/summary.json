@@ -7,7 +7,7 @@
           "body": {
             "code": "demo_corpus_unavailable",
             "message": "Demo corpus is unavailable or does not match the recorded answer.",
-            "request_id": "b0e3540bc17f5f7356a506add81729be",
+            "request_id": "db51cddbcd45ab4eef8d8db6780dd959",
             "retryable": false
           },
           "status": 409
@@ -115,13 +115,13 @@
     },
     "delayed_source_keeps_api_responsive": {
       "detail": {
-        "active_meta_sample_count": 33,
-        "active_sample_count": 66,
-        "detection_offset_ms": 66.98,
-        "max_active_probe_duration_ms": 29.346,
-        "max_active_sample_end_ms": 2017.346,
-        "min_active_sample_start_ms": 45.437,
-        "pull_completed_offset_ms": 2042.793,
+        "active_meta_sample_count": 32,
+        "active_sample_count": 64,
+        "detection_offset_ms": 76.283,
+        "max_active_probe_duration_ms": 33.697,
+        "max_active_sample_end_ms": 2013.623,
+        "min_active_sample_start_ms": 50.803,
+        "pull_completed_offset_ms": 2036.896,
         "pull_start_offset_ms": 0.0
       },
       "passed": true
@@ -140,7 +140,7 @@
         "ask_known": {
           "code": "live_unavailable",
           "message": "Live model integration is not available in Scout S01.",
-          "request_id": "45a8886dd118b6d3785594510f12ee2c",
+          "request_id": "11bc6634de82525eb3b4ac3995618620",
           "retryable": false
         },
         "demo_statuses": [
@@ -186,7 +186,7 @@
     },
     "logs_content_free": {
       "detail": {
-        "delay_log_bytes": 13495,
+        "delay_log_bytes": 13128,
         "delay_log_contains_document_content": false,
         "demo_log_bytes": 43618,
         "demo_log_contains_document_content": false,
@@ -203,7 +203,7 @@
           "upgrade",
           "head"
         ],
-        "elapsed_ms": 1361.467,
+        "elapsed_ms": 1490.052,
         "returncode": 0,
         "stderr": "",
         "stdout": ""
@@ -349,6 +349,21 @@
       },
       "passed": true
     },
+    "s08_evaluation": {
+      "detail": {
+        "answer_refusals_and_citations": true,
+        "dataset_manifest": true,
+        "live_not_run_without_key": true,
+        "prepare_created_then_unchanged": true,
+        "privacy_no_raw_text_or_passed_word": true,
+        "retrieval_metrics_and_raw_records": true,
+        "run_completed": true,
+        "same_snapshot_and_config": true,
+        "traces_redacted": true,
+        "validate_dataset": true
+      },
+      "passed": true
+    },
     "two_seed_runs_same_corpus": {
       "detail": {
         "check_exit": 0,
@@ -383,10 +398,10 @@
   "golden_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
   "mode": "local-windows-postgres18-uvicorn",
   "secret_leak_check": {
-    "files_scanned": 23,
+    "files_scanned": 27,
     "leaks": [],
     "passed": true,
-    "secrets_checked": 1
+    "secrets_checked": 2
   },
   "test_database_endpoint": {
     "database": "scout_test",

@@ -39,6 +39,6 @@
 - `src/scout/skills.py` — словарь, границы, `match_skills`.
 - `src/scout/career_extract.py` — Pydantic-схемы, LangChain LCEL-цепочка, парсер выражений, проверка цитат.
 - `src/scout/career.py` — отчёты, SQL-матрица, профиль, поправки, экспорт, двухфазная очистка.
-- `src/scout/models.py`, `alembic/versions/0008_s07_career_matrix.py` — схема и guard-триггеры.
+- `src/scout/models.py`, `alembic/versions/0008_s07_career_matrix.py` … `0012_s07_override_shape.py` — схема, guard-триггеры и CHECK снимка поправки.
 - `src/scout/api/career_routes.py`, `src/scout/api/schemas.py` — API и валидация.
 - `tests/test_s07_*.py` — доказательства поведения и регрессии F1–F26.

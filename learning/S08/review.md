@@ -35,7 +35,7 @@ S08 отвечает на вопрос «стало ли лучше искать
 ## Приватность и Langfuse
 
 - Трассы и артефакты — только allowlist: id, коды, счётчики, длительности; без текстов вопросов/документов/цитат/claim/промптов/ключей; `basename` датасета без абсолютного пути.
-- Langfuse по умолчанию выключен и не делает сетевых вызовов. При включении: один POST на `/api/public/otel/v1/traces`, заголовки `Authorization: Bearer <secret>`, `langfuse-project-id: <public>`, `x-langfuse-ingestion-version: 4`, OTLP JSON-конверт `resourceSpans/scopeSpans/spans`, HTTPS (loopback HTTP только для тестов), таймаут, лимиты размера, без редиректов/повторов/логирования тела и ключей.
+- Langfuse по умолчанию выключен и не делает сетевых вызовов. При включении: один POST на `/api/public/otel/v1/traces`, заголовки `Authorization: Bearer <secret>`, `langfuse-project-id: <project-id>` (ASCII project id из настроек Langfuse), `x-langfuse-ingestion-version: 4`, OTLP JSON-конверт `resourceSpans/scopeSpans/spans`, HTTPS (loopback HTTP только для тестов), таймаут, лимиты размера, без редиректов/повторов/логирования тела и ключей.
 - Ручной `manual-review-out` содержит тексты claim/цитат только локально для синтетики и не входит в стандартные артефакты.
 
 ## Опорные файлы
@@ -45,7 +45,7 @@ S08 отвечает на вопрос «стало ли лучше искать
 - `src/scout/evaluation/workspace.py` — `prepare_evaluation_workspace`, `verify_evaluation_snapshot`.
 - `src/scout/evaluation/runner.py` — `run_evaluation`, `_run_retrieval`, `_evaluate_answers`, `LiveBudget`, `_evaluate_single_answer`.
 - `src/scout/evaluation/metrics.py` — `question_retrieval_metrics`, `summarize_retrieval`, `summarize_answer_rows`, `percentile_nearest_rank`, `citation_overlaps_reference`.
-- `src/scout/evaluation/traces.py` — `TraceRecorder`, allowlist/redaction, `atomic_write_bytes`.
+- `src/scout/evaluation/traces.py` — `TraceRecorder`, allowlist/redaction, `atomic_write_bytes` (уникальный временный файл + replace с повтором на Windows).
 - `src/scout/evaluation/langfuse.py` — `build_otlp_payload`, `export_langfuse`.
 - `src/scout/evaluation/manual.py` — `apply_manual_review`.
 - `src/scout/evaluation/cli.py`, `__main__.py` — CLI.
