@@ -506,6 +506,8 @@ def test_export_redacts_protocol_authority_userinfo() -> None:
         "//guest:SecretValue!@meeting:443[ref]",
         "//guest:SecretValue!@meeting:443(guide.md)",
         "//meeting:443(guide.md)",
+        "[Join](//guest:SecretValue!@[::1])now",
+        "[Join](//guest@meeting:443)now",
     ):
         rendered = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))
         assert "contact omitted" in rendered
@@ -540,6 +542,7 @@ def test_export_contact_scan_handles_long_strings_linearly() -> None:
         ("[" * 4000 + "/x", "[" * 8000 + "/x"),
         ("_a=" * 4000 + ".123/x", "_a=" * 8000 + ".123/x"),
         ("%FF" * 1000, "%FF" * 2000),
+        ("/" * 2000, "/" * 4000),
     ):
         assert contact_spans(small_text) == []
         assert contact_spans(large_text) == []

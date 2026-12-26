@@ -554,6 +554,21 @@ def _protocol_relative_spans(
     structured, mapping = _normalize_structural_with_map(original_token)
     if "//" not in structured:
         return []
+    bracket_depths: list[int] = []
+    paren_depths: list[int] = []
+    bracket_depth = 0
+    paren_depth = 0
+    for char in structured:
+        bracket_depths.append(bracket_depth)
+        paren_depths.append(paren_depth)
+        if char == "[":
+            bracket_depth += 1
+        elif char == "]" and bracket_depth > 0:
+            bracket_depth -= 1
+        elif char == "(":
+            paren_depth += 1
+        elif char == ")" and paren_depth > 0:
+            paren_depth -= 1
     search_from = 0
     while True:
         found = structured.find("//", search_from)
@@ -564,24 +579,31 @@ def _protocol_relative_spans(
             if previous.isalnum():
                 search_from = found + 1
                 continue
-        prefix_depth = 0
-        for prefix_char in structured[:found]:
-            if prefix_char == "[":
-                prefix_depth += 1
-            elif prefix_char == "]" and prefix_depth > 0:
-                prefix_depth -= 1
-        depth = prefix_depth
+        prefix_bracket_depth = bracket_depths[found]
+        prefix_paren_depth = paren_depths[found]
+        current_bracket_depth = prefix_bracket_depth
+        current_paren_depth = prefix_paren_depth
         authority_end = found + 2
         while authority_end < len(structured):
             char = structured[authority_end]
-            if prefix_depth > 0 and char == "]" and depth == prefix_depth:
+            if (
+                prefix_bracket_depth > 0
+                and char == "]"
+                and current_bracket_depth == prefix_bracket_depth
+            ):
+                break
+            if prefix_paren_depth > 0 and char == ")" and current_paren_depth == prefix_paren_depth:
+                break
+            if char in "/?#":
                 break
             if char == "[":
-                depth += 1
-            elif char == "]" and depth > 0:
-                depth -= 1
-            elif char in "/?#":
-                break
+                current_bracket_depth += 1
+            elif char == "]" and current_bracket_depth > 0:
+                current_bracket_depth -= 1
+            if char == "(":
+                current_paren_depth += 1
+            elif char == ")" and current_paren_depth > 0:
+                current_paren_depth -= 1
             authority_end += 1
         authority = structured[found + 2 : authority_end]
         if authority and _valid_protocol_authority(authority):
