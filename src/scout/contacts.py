@@ -162,25 +162,32 @@ def _schemeless_url_allowed(raw: str) -> bool:
     return True
 
 
+OPEN_TO_CLOSE = {"(": ")", "[": "]", "{": "}"}
+CLOSE_TO_OPEN = {close: open_ for open_, close in OPEN_TO_CLOSE.items()}
+
+
 def _clean_tech_path(path: str) -> str:
     value = path.rstrip(".,;:!?'\"")
-    while value.startswith("(") and value.endswith(")"):
-        depth = 0
-        encloses = True
-        for index, char in enumerate(value):
-            if char == "(":
-                depth += 1
-            elif char == ")":
-                depth -= 1
-                if depth == 0 and index != len(value) - 1:
-                    encloses = False
-                    break
-        if not encloses or depth != 0:
-            break
-        value = value[1:-1].rstrip(".,;:!?'\"")
-    while value.endswith(")") and value.count(")") > value.count("("):
-        value = value[:-1]
-    return value
+    matches = [-2] * len(value)
+    stack: list[tuple[int, str]] = []
+    for index, char in enumerate(value):
+        if char in OPEN_TO_CLOSE:
+            stack.append((index, char))
+        elif char in CLOSE_TO_OPEN:
+            if stack and stack[-1][1] == CLOSE_TO_OPEN[char]:
+                open_index, _ = stack.pop()
+                matches[open_index] = index
+                matches[index] = open_index
+            else:
+                matches[index] = -1
+    start = 0
+    end = len(value)
+    while start < end and value[start] in OPEN_TO_CLOSE and matches[start] == end - 1:
+        start += 1
+        end -= 1
+    while end > start and value[end - 1] in CLOSE_TO_OPEN and matches[end - 1] == -1:
+        end -= 1
+    return value[start:end]
 
 
 DATE_FRAGMENT_RE = re.compile(
@@ -203,11 +210,10 @@ def _composite_is_version_or_date(text: str) -> bool:
         if re.fullmatch(r"(?:\d\.\d+(?:\.\d+)*|\d{1,2}\.\d+\.\d+(?:\.\d+)*)", token)
     ]
     date_fragments = [token for token in tokens if DATE_FRAGMENT_RE.fullmatch(token)]
-    if date_fragments:
-        return True
     if versions and years:
         return True
-    return bool(tokens and len(years) == len(tokens))
+    dated = {token for token in tokens if token in date_fragments or token in years}
+    return bool(tokens and len(dated) == len(tokens) and (date_fragments or years))
 
 
 def _phone_scan_text(

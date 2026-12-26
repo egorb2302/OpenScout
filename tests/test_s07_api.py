@@ -300,11 +300,19 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
 
 
 def test_export_text_keeps_tech_slash_names() -> None:
+    import time
+
+    nested = "Node.js/" + "(" * 20000 + "Python" + ")" * 20000
+    started = time.perf_counter()
+    nested_escaped = escape_export_text(nested)
+    assert time.perf_counter() - started < 2.0
+    assert "contact omitted" not in nested_escaped
     tech = (
         "Node.js/Python and React.js/TypeScript and ASP.NET/Docker and "
         "ML.NET/Python and Node.js/NestJS and Node.js/Python/SQL and ASP.NET/REST "
         "and Node.js/Python? and ASP.NET/C# and Node.js/C#/SQL "
-        "and Node.js/(Python) and Node.js/(Python/SQL)"
+        "and Node.js/(Python) and Node.js/(Python/SQL) "
+        "and [Node.js/Python] and {Node.js/Python/SQL}"
     )
     escaped = escape_export_text(tech)
     assert "[contact omitted]" not in escaped
@@ -422,6 +430,13 @@ async def test_export_redacts_phones_after_links_and_keeps_control_text(
                 escape_export_text("Phone: 61.23 https://example.org 45.72 zzcontrol"),
             )
         ),
+        html.unescape(
+            re.sub(
+                r"\\(.)",
+                r"\1",
+                escape_export_text("Phone: 6123 https://example.org 05-06 zzcontrol"),
+            )
+        ),
     ):
         for fragment in (
             "202",
@@ -432,6 +447,7 @@ async def test_export_redacts_phones_after_links_and_keeps_control_text(
             "4572",
             "61.23",
             "45.72",
+            "05-06",
             "example.org",
         ):
             assert fragment not in split_phone
