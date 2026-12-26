@@ -1251,6 +1251,11 @@ def _association_practice(
         return False
     for action in action_matches:
         action_start, action_end = action.start(), action.end()
+        if (
+            action.group(0).lower() == "design"
+            and FIRST_PERSON_RE.search(sentence[clause_start:action_start]) is None
+        ):
+            continue
         if _has_foreign_prefix_subject(sentence[clause_start:action_start]):
             continue
         if _has_foreign_agent_suffix(sentence[action_end:clause_end]):

@@ -539,8 +539,24 @@ def _protocol_relative_spans(
             if previous.isalnum():
                 search_from = found + 1
                 continue
+        prefix_depth = 0
+        for prefix_char in structured[:found]:
+            if prefix_char == "[":
+                prefix_depth += 1
+            elif prefix_char == "]" and prefix_depth > 0:
+                prefix_depth -= 1
+        depth = prefix_depth
         authority_end = found + 2
-        while authority_end < len(structured) and structured[authority_end] not in "/?#":
+        while authority_end < len(structured):
+            char = structured[authority_end]
+            if prefix_depth > 0 and char == "]" and depth == prefix_depth:
+                break
+            if char == "[":
+                depth += 1
+            elif char == "]" and depth > 0:
+                depth -= 1
+            elif char in "/?#":
+                break
             authority_end += 1
         authority = structured[found + 2 : authority_end]
         if authority and _valid_protocol_authority(authority):
