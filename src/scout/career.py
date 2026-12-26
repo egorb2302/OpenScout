@@ -161,7 +161,7 @@ FAILED_RU_CUES = ("не удалось", "пытал", "пробовал", "не
 ACTION_VERB_RE = re.compile(
     r"(?<![\w])(?:built|building|build|developed|developing|develop|implemented|"
     r"implementing|implement|wrote|written|writing|write|created|creating|create|"
-    r"maintained|maintaining|maintain|designed|designing|deployed|deploying|"
+    r"maintained|maintaining|maintain|design|designed|designing|deployed|deploying|"
     r"deploy|automated|automating|automate|used|using|use|worked|working|"
     r"validated|validating|validate|loaded|loading|load|tested|testing|test|"
     r"integrated|integrating|integrate|evaluated|evaluating|evaluate|analyzed|"

@@ -505,11 +505,21 @@ def _parse_protocol_authority(authority: str) -> bool:
 
 
 def _valid_protocol_authority(authority: str) -> bool:
-    stripped = authority.rstrip(".,;:!?)}»'\"\u201d\u2019*_~`|]")
-    if not stripped:
+    wrapper_chars = ".,;:!?)}»'\"\u201d\u2019*_~`|]"
+    end = len(authority)
+    opens = authority.count("[")
+    closes = authority.count("]")
+    while end > 0 and authority[end - 1] in wrapper_chars:
+        if authority[end - 1] == "]" and opens >= closes:
+            break
+        if authority[end - 1] == "]":
+            closes -= 1
+        end -= 1
+    if end <= 0:
         return False
-    return _parse_protocol_authority(authority) or (
-        stripped != authority and _parse_protocol_authority(stripped)
+    trimmed = authority[:end]
+    return _parse_protocol_authority(trimmed) or (
+        trimmed != authority and _parse_protocol_authority(authority)
     )
 
 
