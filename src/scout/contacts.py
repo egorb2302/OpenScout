@@ -180,7 +180,9 @@ def _valid_domain_suffix_start(host: str, *, allow_single_label: bool = False) -
         return None
     tld_start, tld_end = labels[-1]
     tld = host[tld_start:tld_end]
-    if not _domain_label_valid(tld) or unicodedata.category(tld[0])[0] != "L":
+    if not _domain_label_valid(tld) or (
+        unicodedata.category(tld[0])[0] != "L" and not allow_single_label
+    ):
         return None
     invalid_index: int | None = None
     for index, (label_start, label_end) in enumerate(labels[:-1]):
@@ -416,7 +418,6 @@ def _decode_percent_bytes(data: bytes) -> list[tuple[str, int]]:
                 decoded.append((text, index))
                 index += size
                 continue
-        decoded.append(("\ufffd", index))
         index += 1
     return decoded
 
