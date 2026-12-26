@@ -454,17 +454,20 @@ def test_tech_slash_names_are_not_contacts_or_missing_mentions() -> None:
         "Tech Co is hiring a Platform Engineer for services.\n\n"
         "Requirements (required):\n"
         "- Node.js/Python and React.js/TypeScript.\n"
-        "- ML.NET/Python.\n",
+        "- ML.NET/Python.\n"
+        "- Node.js/Python/SQL and ASP.NET/REST.\n",
         title="Platform Engineer — Tech Co",
         metadata={},
     )
     assert {item.skill_id for item in outcome.extraction.requirements} == {
+        "dotnet",
         "nodejs",
         "python",
         "react",
+        "sql",
         "typescript",
     }
-    assert sum(1 for item in outcome.extraction.requirements if item.skill_id == "python") == 2
+    assert sum(1 for item in outcome.extraction.requirements if item.skill_id == "python") == 3
 
 
 def test_role_article_does_not_truncate_android_title() -> None:

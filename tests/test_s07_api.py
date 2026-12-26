@@ -223,6 +223,7 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
                 "mailto:first.last@example.com?subject=Hello "
                 "mailto:alice@example.org?subject=Interview(PrivateRoomParen) "
                 "ml.net/join/PrivateRoomToken?token=sample "
+                "ml.net/api/invite/PrivateRoomApi?token=sample "
                 "Contact: https://example.com/room42 202 555 0146 zzcontrolone "
                 "https://t.me?domain=PrivateInterviewQuery "
                 "tg://resolve?text=alice@example.com&domain=zzdomain2; "
@@ -271,6 +272,7 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
             "PrivateRoomMd",
             "PrivateRoomParen",
             "PrivateRoomToken",
+            "PrivateRoomApi",
             "first.last",
             "mailto:",
             "alice@example.org",
@@ -300,7 +302,7 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
 def test_export_text_keeps_tech_slash_names() -> None:
     tech = (
         "Node.js/Python and React.js/TypeScript and ASP.NET/Docker and "
-        "ML.NET/Python and Node.js/NestJS"
+        "ML.NET/Python and Node.js/NestJS and Node.js/Python/SQL and ASP.NET/REST"
     )
     escaped = escape_export_text(tech)
     assert "[contact omitted]" not in escaped
@@ -309,6 +311,34 @@ def test_export_text_keeps_tech_slash_names() -> None:
     rendered_versions = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(versions)))
     assert "contact omitted" in rendered_versions
     assert "2020-2024" in rendered_versions
+    before_link = html.unescape(
+        re.sub(
+            r"\\(.)",
+            r"\1",
+            escape_export_text("202 555 0146 https://example.org 2024"),
+        )
+    )
+    assert "202 555 0146" not in before_link
+    assert "2024" in before_link
+    version_only = html.unescape(
+        re.sub(
+            r"\\(.)",
+            r"\1",
+            escape_export_text("Contact: 3.11 https://example.org 2024"),
+        )
+    )
+    assert "3.11" in version_only
+    assert "2024" in version_only
+    assert "example.org" not in version_only
+    private_net = html.unescape(
+        re.sub(
+            r"\\(.)",
+            r"\1",
+            escape_export_text("ml.net/api/invite/PrivateRoom?token=sample"),
+        )
+    )
+    assert "PrivateRoom" not in private_net
+    assert "ml.net" not in private_net
 
 
 async def test_export_redacts_phones_after_links_and_keeps_control_text(

@@ -83,6 +83,7 @@ TECH_PATH_WORDS = frozenset(
         "rag",
         "react",
         "redis",
+        "rest",
         "rust",
         "sass",
         "svelte",
@@ -147,11 +148,19 @@ def _schemeless_url_allowed(raw: str) -> bool:
     host = parsed.group(1).lower()
     path = parsed.group(2)
     if host.endswith(".js") or host in TECH_DOTTED_HOSTS:
-        cleaned = path.strip(".,;:!?()[]{}'\"")
-        if not re.fullmatch(r"[A-Za-z0-9+#.]+", cleaned):
+        if "?" in path:
             return True
-        return cleaned.lower() not in TECH_PATH_WORDS
+        cleaned = path.strip(".,;:!?()[]{}'\"")
+        parts = cleaned.split("/")
+        allowed = bool(parts) and all(
+            re.fullmatch(r"[A-Za-z0-9+#.]+", part) and part.lower() in TECH_PATH_WORDS
+            for part in parts
+        )
+        return not allowed
     return True
+
+
+VERSION_OR_YEAR_RE = re.compile(r"(?<!\d)(?:\d{1,3}\.\d+(?:\.\d+)?|(?:19|20)\d{2})(?!\d)")
 
 
 def _phone_scan_text(
@@ -207,26 +216,52 @@ def contact_spans(text: str) -> list[tuple[int, int, bool]]:
     base_spans = _merge_intervals(base_intervals)
     spans: list[tuple[int, int, bool]] = [(start, end, False) for start, end in base_spans]
     scan_text, starts, ends, placeholders = _phone_scan_text(text, base_spans)
-    placeholder_index = 0
-    for match in PHONE_RE.finditer(scan_text):
-        start, end = match.start(), match.end()
-        while placeholder_index < len(placeholders) and placeholders[placeholder_index] < start:
-            placeholder_index += 1
-        crosses_contact = (
-            placeholder_index < len(placeholders) and placeholders[placeholder_index] < end
-        )
-        digits = _digit_count(match.group(0))
-        prefix = scan_text[max(0, start - 80) : start]
-        has_context = PHONE_CONTEXT_RE.search(prefix) is not None
-        original_start = starts[start]
-        original_end = ends[end - 1]
-        if crosses_contact:
-            if has_context:
+    segments: list[tuple[int, int]] = []
+    segment_start = 0
+    for placeholder in placeholders:
+        segments.append((segment_start, placeholder))
+        segment_start = placeholder + 1
+    segments.append((segment_start, len(scan_text)))
+
+    def has_phone_context(position: int) -> bool:
+        prefix = scan_text[max(0, position - 80) : position]
+        return PHONE_CONTEXT_RE.search(prefix) is not None
+
+    standalone_intervals: list[tuple[int, int]] = []
+    for seg_start, seg_end in segments:
+        for match in PHONE_RE.finditer(scan_text, seg_start, seg_end):
+            start, end = match.start(), match.end()
+            digits = _digit_count(match.group(0))
+            original_start = starts[start]
+            original_end = ends[end - 1]
+            if digits >= 10:
+                spans.append((original_start, original_end, False))
+                standalone_intervals.append((start, end))
+            elif digits >= SHORT_PHONE_FLOOR and has_phone_context(start):
                 spans.append((original_start, original_end, True))
-        elif digits >= 10:
-            spans.append((original_start, original_end, False))
-        elif digits >= SHORT_PHONE_FLOOR and has_context:
-            spans.append((original_start, original_end, True))
+                standalone_intervals.append((start, end))
+    if placeholders:
+        placeholder_index = 0
+        for match in PHONE_RE.finditer(scan_text):
+            start, end = match.start(), match.end()
+            while placeholder_index < len(placeholders) and placeholders[placeholder_index] < start:
+                placeholder_index += 1
+            crosses_contact = (
+                placeholder_index < len(placeholders) and placeholders[placeholder_index] < end
+            )
+            if not crosses_contact:
+                continue
+            if any(
+                start < item_end and item_start < end
+                for item_start, item_end in standalone_intervals
+            ):
+                continue
+            digits = _digit_count(match.group(0))
+            if digits < 10 or not has_phone_context(start):
+                continue
+            if VERSION_OR_YEAR_RE.search(match.group(0)):
+                continue
+            spans.append((starts[start], ends[end - 1], True))
     merged: list[tuple[int, int, bool]] = []
     for start, end, needs_context in sorted(spans, key=lambda item: (item[0], item[1])):
         if merged and start < merged[-1][1]:
