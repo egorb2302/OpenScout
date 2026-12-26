@@ -462,14 +462,15 @@ async def test_export_redacts_phones_after_links_and_keeps_control_text(
     assert "2024" in date_only
     assert "05-06" in date_only
     assert "zzcontrol" in date_only
-    for repeated_date in (
-        "Contact: 2024 https://example.org 2024 zzcontrol",
-        "Contact: 05-06 https://example.org 05-06 zzcontrol",
+    for repeated_date, date_token in (
+        ("Contact: 2024 https://example.org 2024 zzcontrol", "2024"),
+        ("Contact: 05-06 https://example.org 05-06 zzcontrol", "05-06"),
     ):
         rendered_date = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(repeated_date)))
         assert "contact omitted" in rendered_date
         assert "zzcontrol" in rendered_date
         assert "example.org" not in rendered_date
+        assert rendered_date.count(date_token) == 2
     app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
     async with asgi_client(app) as client:
         space = await create_workspace(client, "S07 export long links")
