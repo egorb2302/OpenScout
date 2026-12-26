@@ -492,6 +492,9 @@ def test_export_redacts_protocol_authority_userinfo() -> None:
         "[//guest@[::1]:443]",
         "(//first.last:SecretValue!more@[::1]:443)",
         "[//first.last:SecretValue!more@meeting:443]",
+        "**//guest:SecretValue!@meet.example.org:443**",
+        "__//guest:SecretValue!@meet.example.org:443__",
+        "`//guest:SecretValue!@meet.example.org:443`",
     ):
         rendered = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))
         assert "contact omitted" in rendered

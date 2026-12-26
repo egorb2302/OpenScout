@@ -505,7 +505,7 @@ def _parse_protocol_authority(authority: str) -> bool:
 
 
 def _valid_protocol_authority(authority: str) -> bool:
-    while authority and authority[-1] in ".,;:!?)}»'\"\u201d\u2019":
+    while authority and authority[-1] in ".,;:!?)}»'\"\u201d\u2019*_~`|":
         authority = authority[:-1]
     if not authority:
         return False
@@ -529,7 +529,7 @@ def _protocol_relative_spans(
             return []
         if found > 0:
             previous = structured[found - 1]
-            if previous.isalnum() or previous in "._-":
+            if previous.isalnum():
                 search_from = found + 1
                 continue
         authority_end = found + 2
