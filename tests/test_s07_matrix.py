@@ -274,6 +274,55 @@ async def test_local_priority_overrides_are_unresolved_not_required(
     await app.state.engine.dispose()
 
 
+async def test_local_priority_overrides_are_per_segment_and_strict(test_url: str, tmp_path) -> None:
+    app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S07 local segment overrides")
+        await _vacancy(
+            client,
+            space["id"],
+            "Segment override vacancy",
+            (
+                "Override Co is hiring a Backend Engineer for services.\n\n"
+                "Requirements (required):\n"
+                "- Python required; RAG optional.\n"
+                "- Java is not strictly required.\n"
+            ),
+        )
+        report = await create_report(client, space["id"], "local-segments-1")
+        python = _skill(report, "python")
+        assert python["required_count"] == 1
+        assert python["unresolved_count"] == 0
+        assert python["review_required_mentions"] == 0
+        for skill_id in ("rag", "java"):
+            skill = _skill(report, skill_id)
+            assert skill["required_count"] == 0
+            assert skill["unresolved_count"] == 1
+            assert skill["review_required_mentions"] == 1
+    await app.state.engine.dispose()
+
+
+async def test_filter_android_role_article_boundary(test_url: str, tmp_path) -> None:
+    app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+    async with asgi_client(app) as client:
+        space = await create_workspace(client, "S07 android filter")
+        await _vacancy(
+            client,
+            space["id"],
+            "Android role",
+            (
+                "Acme is hiring Android Developer for mobile apps.\n\n"
+                "Requirements (required):\n"
+                "- Python engineering experience.\n"
+            ),
+        )
+        report = await create_report(client, space["id"], "android-filter-1", direction="Android")
+        assert report["sample"]["matched_sources"] == 1
+        assert report["sample"]["valid_unique_vacancies"] == 1
+        assert {item["skill_id"] for item in report["skills"]} == {"python"}
+    await app.state.engine.dispose()
+
+
 async def test_either_alternative_group_keeps_python_direct_count(test_url: str, tmp_path) -> None:
     app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
     async with asgi_client(app) as client:

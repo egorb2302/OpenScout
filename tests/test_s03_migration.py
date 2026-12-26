@@ -21,7 +21,7 @@ from tests.support import (
     run_alembic,
 )
 
-HEAD = "0011_s07_rep_consistency"
+HEAD = "0012_s07_override_shape"
 S03 = "0004_s03_ingestion_jobs"
 PREVIOUS = "0003_s02_workspaces_versions"
 

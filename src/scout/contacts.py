@@ -124,6 +124,7 @@ def redact_contacts(value: str) -> str:
         return match.group(0)
 
     result = CONTACT_URL_RE.sub(CONTACT_OMITTED, value)
+    result = URL_RE.sub(CONTACT_OMITTED, result)
     result = EMAIL_RE.sub(CONTACT_OMITTED, result)
     phone_source = result
     result = PHONE_RE.sub(phone_replacement, phone_source)

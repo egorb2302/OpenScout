@@ -101,7 +101,7 @@ NEGATED_REQUIRED_RE = re.compile(
     re.IGNORECASE,
 )
 LOCAL_PRIORITY_OVERRIDE_RE = re.compile(
-    r"(?<![\w])(?:not|no)\s+(?:required|mandatory|necessary)(?![\w])|"
+    r"(?<![\w])(?:not|no)\s+(?:strictly\s+)?(?:required|mandatory|necessary)(?![\w])|"
     r"(?<![\w])(?:optional|preferred)(?![\w])|"
     r"не\s+обязательн|необязательн|по\s+желанию|желательн",
     re.IGNORECASE,
@@ -126,7 +126,7 @@ POSTED_RE = re.compile(
 EN_ROLE_RE = re.compile(
     r"^(?P<employer>[^\n]{1,120}?)\s+"
     r"(?:is hiring|is seeking|is looking for|needs|seeks|is recruiting)\s+"
-    r"(?:an?|the)?\s*(?P<role>[^\n]{1,120}?)(?=\s+(?:for|to|in|at)\b|[.,!?]|$)",
+    r"(?:(?:an?|the)\s+)?(?P<role>[^\n]{1,120}?)(?=\s+(?:for|to|in|at)\b|[.,!?]|$)",
     re.IGNORECASE,
 )
 RU_COMPANY_RE = re.compile(
@@ -563,6 +563,33 @@ class _Atom:
     group_id: UUID | None = None
     alternative_index: int | None = None
     review_required: bool = False
+
+
+def _priority_segments(line: str) -> list[tuple[int, int]]:
+    segments: list[tuple[int, int]] = []
+    start = 0
+    depth = 0
+    for index, char in enumerate(line):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth = max(0, depth - 1)
+        elif char == ";" and depth == 0:
+            segments.append((start, index))
+            start = index + 1
+    segments.append((start, len(line)))
+    return segments
+
+
+def _local_priority_override(
+    line: str,
+    segments: list[tuple[int, int]],
+    position: int,
+) -> bool:
+    for start, end in segments:
+        if start <= position < end or (position == end and end == len(line)):
+            return LOCAL_PRIORITY_OVERRIDE_RE.search(line[start:end]) is not None
+    return LOCAL_PRIORITY_OVERRIDE_RE.search(line) is not None
 
 
 def _level_segments(
@@ -1080,10 +1107,11 @@ def parse_vacancy_text(text: str) -> TextFacts:
         )
         if line_mentions:
             recognized += 1
-            local_override = LOCAL_PRIORITY_OVERRIDE_RE.search(line_content) is not None
+            priority_segments = _priority_segments(line_content)
             for mention in line_mentions:
                 mention["priority"] = current_priority
-                if local_override:
+                mention_start = mention["evidence"]["match_char_start"] - line_start
+                if _local_priority_override(line_content, priority_segments, mention_start):
                     mention["review_required"] = True
                     mention["group_id"] = None
                     mention["alternative_index"] = None

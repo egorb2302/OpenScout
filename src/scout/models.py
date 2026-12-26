@@ -1534,6 +1534,7 @@ class CareerReportRequirement(Base):
             "(reviewer_value IS NULL AND applied_override_version IS NULL "
             "AND expected_version = 1 AND effective_priority IS NOT DISTINCT FROM "
             "extracted_priority) OR (reviewer_value IS NOT NULL "
+            "AND applied_override_version IS NOT NULL AND effective_priority IS NOT NULL "
             "AND applied_override_version = expected_version AND expected_version >= 2 "
             "AND effective_priority = reviewer_value)",
             name="ck_career_report_requirements_override_shape",

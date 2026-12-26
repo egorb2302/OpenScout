@@ -28,7 +28,7 @@ from tests.support import (
     sync_database_url,
 )
 
-HEAD = "0011_s07_rep_consistency"
+HEAD = "0012_s07_override_shape"
 GOLDEN_DIGEST = "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8"
 
 
@@ -298,9 +298,13 @@ async def test_two_revision_chain_behind_then_ready(
         ALEMBIC_SCRIPT_LOCATION / "versions" / "0011_s07_rep_consistency.py",
         versions_dir / "0011_s07_rep_consistency.py",
     )
-    (versions_dir / "0012_test_head.py").write_text(
-        'revision = "0012_test_head"\n'
-        'down_revision = "0011_s07_rep_consistency"\n'
+    shutil.copy(
+        ALEMBIC_SCRIPT_LOCATION / "versions" / "0012_s07_override_shape.py",
+        versions_dir / "0012_s07_override_shape.py",
+    )
+    (versions_dir / "0013_test_head.py").write_text(
+        'revision = "0013_test_head"\n'
+        'down_revision = "0012_s07_override_shape"\n'
         "branch_labels = None\n"
         "depends_on = None\n\n"
         "def upgrade() -> None:\n"
@@ -322,7 +326,7 @@ async def test_two_revision_chain_behind_then_ready(
             run_alembic(test_url, "upgrade", "head", script_location=scripts_dir)
             assert fetch_test_scalar(
                 test_url, main_url, "SELECT version_num FROM alembic_version"
-            ) == ("0012_test_head")
+            ) == ("0013_test_head")
             current = await client.get("/api/v1/health/ready")
             assert current.status_code == 200
             assert current.json()["checks"] == {"database": "ok", "migrations": "ok"}

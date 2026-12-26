@@ -41,6 +41,7 @@ async def test_profile_course_intent_future_and_shared_verb_not_confirming(
                 "I can build a RAG pipeline.\n"
                 "Built dashboards for rag@example.org.\n"
                 "Design experience with RAG required.\n"
+                "Design of RAG systems.\n"
                 "I built dashboards and the vacancy requires RAG.\n"
                 "I built dashboards and RAG is required.\n"
                 "I built dashboards for person@example.org. RAG experience required.\n"

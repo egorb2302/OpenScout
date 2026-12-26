@@ -414,6 +414,41 @@ def test_local_priority_overrides_and_unknown_section_reset() -> None:
     assert all(item.group_id is None for item in mentions)
 
 
+def test_local_priority_overrides_apply_per_segment_and_reject_strictly() -> None:
+    outcome = extract_vacancy(
+        "Override Co is hiring a Backend Engineer for services.\n\n"
+        "Required:\n"
+        "- Python required; RAG optional.\n"
+        "- Java is not strictly required.\n"
+        "- Go (preferred).\n",
+        title="Backend Engineer — Override Co",
+        metadata={},
+    )
+    by_skill: dict[str, list[RequirementMention]] = {}
+    for mention in outcome.extraction.requirements:
+        by_skill.setdefault(mention.skill_id, []).append(mention)
+    assert sorted(by_skill) == ["go", "java", "python", "rag"]
+    python = by_skill["python"]
+    assert len(python) == 1 and not python[0].review_required
+    assert python[0].priority == "required"
+    assert python[0].group_id is None
+    for skill_id in ("rag", "java", "go"):
+        assert all(item.review_required for item in by_skill[skill_id])
+        assert all(item.group_id is None for item in by_skill[skill_id])
+
+
+def test_role_article_does_not_truncate_android_title() -> None:
+    outcome = extract_vacancy(
+        "Acme is hiring Android Developer for mobile apps.\n\n"
+        "Requirements (required):\n"
+        "- Python engineering experience.\n",
+        title="Android Developer — Acme",
+        metadata={},
+    )
+    assert outcome.extraction.employer == "Acme"
+    assert outcome.extraction.role == "Android Developer"
+
+
 def test_negated_required_heading_is_preferred() -> None:
     outcome = extract_vacancy(
         "Heading Co is hiring a Backend Engineer for services.\n\n"
@@ -548,6 +583,7 @@ def test_profile_classification_clause_action_and_guards() -> None:
     assert cls("As a developer I built a RAG pipeline.", "resume") == "resume_experience"
     assert cls("RAG pipeline built by my colleague.", "resume") == "unclassified"
     assert cls("Design experience with RAG required.", "resume") == "unclassified"
+    assert cls("Design of RAG systems.", "resume") == "unclassified"
     assert cls("I built dashboards and the vacancy requires RAG.", "resume") == "unclassified"
     assert cls("I built dashboards and RAG is required.", "resume") == "unclassified"
     assert (

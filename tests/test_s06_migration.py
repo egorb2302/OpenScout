@@ -28,7 +28,7 @@ assert _SPEC is not None and _SPEC.loader is not None
 migration_0007 = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(migration_0007)
 
-HEAD = "0011_s07_rep_consistency"
+HEAD = "0012_s07_override_shape"
 PREVIOUS = "0006_s05_search_rag"
 GOLDEN_DIGEST = "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8"
 

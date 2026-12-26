@@ -4,7 +4,7 @@ from tests.s05_support import ask_question, indexed_source, run_run_steps
 from tests.s06_support import s06_app, search
 from tests.support import asgi_client, fetch_test_scalar, run_alembic
 
-HEAD = "0011_s07_rep_consistency"
+HEAD = "0012_s07_override_shape"
 PREVIOUS = "0006_s05_search_rag"
 SPLIT_CONTENT = " ".join(["x"] * 449 + ["C#"] + ["y"] * 400)
 

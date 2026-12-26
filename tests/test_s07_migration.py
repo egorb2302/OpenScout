@@ -12,7 +12,7 @@ from tests.support import (
     run_alembic,
 )
 
-HEAD = "0011_s07_rep_consistency"
+HEAD = "0012_s07_override_shape"
 PREVIOUS = "0007_s06_hybrid_search"
 GOLDEN_DIGEST = "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8"
 S07_TABLES = (
@@ -451,3 +451,82 @@ async def test_migration_0008_triggers_downgrade_refusal_and_clean_downgrade(
     finally:
         run_alembic(test_url, "upgrade", "head")
     await app.state.engine.dispose()
+
+
+async def test_migration_0012_rejects_null_override_snapshot_fields(
+    test_url: str, main_url: str, tmp_path
+) -> None:
+    run_alembic(test_url, "downgrade", "base")
+    app = None
+    try:
+        run_alembic(test_url, "upgrade", HEAD)
+        app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+        async with asgi_client(app) as client:
+            space = await create_workspace(client, "S07 0012 override shape")
+            await import_source(
+                client,
+                space["id"],
+                kind="vacancy",
+                title="Override shape vacancy",
+                content=(
+                    "Shape Co is hiring a Backend Engineer for services.\n\n"
+                    "Requirements (required):\n- Python engineering experience.\n"
+                ),
+                metadata={"language": "en"},
+            )
+            report = await create_report(client, space["id"], "shape-0012")
+        requirement_id = fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT r.id::text FROM career_report_requirements r JOIN career_reports cr "
+            f"ON cr.id = r.report_id WHERE cr.id = '{report['report_id']}' LIMIT 1",
+        )
+        with pytest.raises(SQLAlchemyError):
+            execute_test_sql(
+                test_url,
+                main_url,
+                "UPDATE career_report_requirements SET reviewer_value = 'preferred', "
+                "effective_priority = 'preferred', expected_version = 2, "
+                "applied_override_version = NULL, updated_at = clock_timestamp() "
+                f"WHERE id = '{requirement_id}'",
+            )
+        with pytest.raises(SQLAlchemyError):
+            execute_test_sql(
+                test_url,
+                main_url,
+                "UPDATE career_report_requirements SET reviewer_value = 'preferred', "
+                "effective_priority = NULL, expected_version = 2, "
+                "applied_override_version = 2, updated_at = clock_timestamp() "
+                f"WHERE id = '{requirement_id}'",
+            )
+        execute_test_sql(
+            test_url,
+            main_url,
+            "UPDATE career_report_requirements SET reviewer_value = 'preferred', "
+            "effective_priority = 'preferred', expected_version = 2, "
+            "applied_override_version = 2, updated_at = clock_timestamp() "
+            f"WHERE id = '{requirement_id}'",
+        )
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT reviewer_value || ':' || effective_priority || ':' || "
+                "expected_version || ':' || applied_override_version "
+                f"FROM career_report_requirements WHERE id = '{requirement_id}'",
+            )
+            == "preferred:preferred:2:2"
+        )
+        run_alembic(test_url, "downgrade", "0011_s07_rep_consistency")
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version")
+            == "0011_s07_rep_consistency"
+        )
+        run_alembic(test_url, "upgrade", HEAD)
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+        )
+    finally:
+        run_alembic(test_url, "upgrade", "head")
+    if app is not None:
+        await app.state.engine.dispose()
