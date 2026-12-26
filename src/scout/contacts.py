@@ -152,7 +152,7 @@ def _schemeless_url_allowed(raw: str) -> bool:
     if port is not None or separator == "?":
         return True
     if host.endswith(".js") or host in TECH_DOTTED_HOSTS:
-        cleaned = path.rstrip(".,;:!?()[]{}'\"")
+        cleaned = _clean_tech_path(path)
         parts = cleaned.split("/")
         tech_chain = bool(parts) and all(
             re.fullmatch(r"[A-Za-z0-9+#.]+", part) and part.lower() in TECH_PATH_WORDS
@@ -162,13 +162,52 @@ def _schemeless_url_allowed(raw: str) -> bool:
     return True
 
 
+def _clean_tech_path(path: str) -> str:
+    value = path.rstrip(".,;:!?'\"")
+    while value.startswith("(") and value.endswith(")"):
+        depth = 0
+        encloses = True
+        for index, char in enumerate(value):
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if depth == 0 and index != len(value) - 1:
+                    encloses = False
+                    break
+        if not encloses or depth != 0:
+            break
+        value = value[1:-1].rstrip(".,;:!?'\"")
+    while value.endswith(")") and value.count(")") > value.count("("):
+        value = value[:-1]
+    return value
+
+
+DATE_FRAGMENT_RE = re.compile(
+    r"^(?:"
+    r"(?:0?[1-9]|1[0-2])[.\-/](?:0?[1-9]|[12]\d|3[01])|"
+    r"(?:0?[1-9]|[12]\d|3[01])[.\-/](?:0?[1-9]|1[0-2])|"
+    r"(?:19|20)\d{2}[.\-/](?:0?[1-9]|1[0-2])[.\-/](?:0?[1-9]|[12]\d|3[01])"
+    r")$"
+)
+
+
 def _composite_is_version_or_date(text: str) -> bool:
-    tokens = re.findall(r"\d+(?:\.\d+)*", text)
+    tokens = re.findall(r"\d+(?:[.\-/]\d+)*", text)
     if not tokens:
         return True
-    if any(re.fullmatch(r"\d{1,2}(?:\.\d+)+", token) for token in tokens):
+    years = [token for token in tokens if re.fullmatch(r"(?:19|20)\d{2}", token)]
+    versions = [
+        token
+        for token in tokens
+        if re.fullmatch(r"(?:\d\.\d+(?:\.\d+)*|\d{1,2}\.\d+\.\d+(?:\.\d+)*)", token)
+    ]
+    date_fragments = [token for token in tokens if DATE_FRAGMENT_RE.fullmatch(token)]
+    if date_fragments:
         return True
-    return all(re.fullmatch(r"(?:19|20)\d{2}", token) for token in tokens)
+    if versions and years:
+        return True
+    return bool(tokens and len(years) == len(tokens))
 
 
 def _phone_scan_text(

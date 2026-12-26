@@ -303,7 +303,8 @@ def test_export_text_keeps_tech_slash_names() -> None:
     tech = (
         "Node.js/Python and React.js/TypeScript and ASP.NET/Docker and "
         "ML.NET/Python and Node.js/NestJS and Node.js/Python/SQL and ASP.NET/REST "
-        "and Node.js/Python? and ASP.NET/C# and Node.js/C#/SQL"
+        "and Node.js/Python? and ASP.NET/C# and Node.js/C#/SQL "
+        "and Node.js/(Python) and Node.js/(Python/SQL)"
     )
     escaped = escape_export_text(tech)
     assert "[contact omitted]" not in escaped
@@ -414,10 +415,37 @@ async def test_export_redacts_phones_after_links_and_keeps_control_text(
                 escape_export_text("Contact: +1 202 555 https://example.org 0146 zzcontrol"),
             )
         ),
+        html.unescape(
+            re.sub(
+                r"\\(.)",
+                r"\1",
+                escape_export_text("Phone: 61.23 https://example.org 45.72 zzcontrol"),
+            )
+        ),
     ):
-        for fragment in ("202", "555", "0146", "2024", "6123", "4572", "example.org"):
+        for fragment in (
+            "202",
+            "555",
+            "0146",
+            "2024",
+            "6123",
+            "4572",
+            "61.23",
+            "45.72",
+            "example.org",
+        ):
             assert fragment not in split_phone
         assert "zzcontrol" in split_phone
+    date_only = html.unescape(
+        re.sub(
+            r"\\(.)",
+            r"\1",
+            escape_export_text("Contact: 2024 https://example.org 05-06 zzcontrol"),
+        )
+    )
+    assert "2024" in date_only
+    assert "05-06" in date_only
+    assert "zzcontrol" in date_only
     app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
     async with asgi_client(app) as client:
         space = await create_workspace(client, "S07 export long links")
