@@ -1048,3 +1048,49 @@ def test_manual_review_export_matches_import_limits(tmp_path: Path, monkeypatch)
         )
     assert too_large.value.code == "manual_review_invalid"
     assert not (tmp_path / "too-large.jsonl").exists()
+
+
+def test_demo_fatal_answer_returns_incomplete(monkeypatch) -> None:
+    import asyncio
+
+    from scout.evaluation import runner as runner_module
+
+    question = make_question(question_id="q1", question="Python?")
+    dataset = _mini_dataset((question,))
+    candidate_map = {("hybrid", "q1"): [make_passage(quote=PASSAGE_QUOTE)]}
+
+    async def fake_single(question, candidates, settings, model, **kwargs):
+        row = runner_module._base_answer_row(question)
+        row["error_code"] = "model_unavailable"
+        return row, "model_unavailable", None
+
+    monkeypatch.setattr(runner_module, "_evaluate_single_answer", fake_single)
+    settings = make_eval_settings(
+        "postgresql+asyncpg://scout:scout@127.0.0.1:55432/scout_test",
+        Path("."),
+    )
+    answers, model_evaluation, manual_rows, run_status, error, _ = asyncio.run(
+        _evaluate_answers(
+            settings,
+            dataset,
+            candidate_map,
+            answer_model="demo",
+            answer_strategy="hybrid",
+            context_top_k=5,
+            run_id=RUN_ID,
+            model_factory=lambda settings, provider, model_id: ReferenceAnswerModel(),
+            recorder=TraceRecorder(RUN_ID),
+            collect_manual=False,
+        )
+    )
+    assert manual_rows == []
+    assert run_status == "incomplete"
+    assert error == "model_unavailable"
+    assert model_evaluation["demo_reference"]["status"] == "failed"
+    assert model_evaluation["demo_reference"]["failed_questions"] == 1
+    assert model_evaluation["live_model"]["status"] == "not_run"
+    assert (
+        answers["demo_reference"]["full"]["summary"]["refusal_target"]["target_status"]
+        == "incomplete"
+    )
+    assert answers["demo_reference"]["full"]["summary"]["failed_questions"] == 1

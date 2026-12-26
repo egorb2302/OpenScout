@@ -261,6 +261,8 @@ def _split_schemeless_url(raw: str) -> tuple[str, str | None, str, str, int] | N
             host = authority
     if not host:
         return None
+    if port == "":
+        port = None
     if port is not None and _valid_port(port) is None:
         return None
     normalized_host = _normalize_domain_dots(host)
@@ -319,8 +321,10 @@ def _candidate_host_starts(authority: str) -> list[int]:
     starts: set[int] = set()
     host_parts = [authority]
     last_colon = authority.rfind(":")
-    if last_colon > 0 and _valid_port(authority[last_colon + 1 :]) is not None:
-        host_parts.insert(0, authority[:last_colon])
+    if last_colon > 0:
+        port_part = authority[last_colon + 1 :]
+        if port_part == "" or _valid_port(port_part) is not None:
+            host_parts.insert(0, authority[:last_colon])
     bracket_start = _bracket_host_start(authority)
     if bracket_start is not None:
         starts.add(bracket_start)
@@ -348,12 +352,35 @@ def _schemeless_boundary_ok(token: str, start: int) -> bool:
     return not (previous.isalnum() or previous in "._")
 
 
+def _normalize_token_with_map(token: str) -> tuple[str, list[int]]:
+    chars: list[str] = []
+    mapping: list[int] = []
+    for index, char in enumerate(token):
+        if unicodedata.category(char) == "Cf":
+            continue
+        normalized = unicodedata.normalize("NFKC", char)
+        normalized = (
+            normalized.replace("\u3002", ".")
+            .replace("\uff0e", ".")
+            .replace("\uff61", ".")
+            .replace("\u2024", ".")
+            .replace("\ufe52", ".")
+        )
+        for normalized_char in normalized:
+            if unicodedata.category(normalized_char) == "Cf":
+                continue
+            chars.append(normalized_char)
+            mapping.append(index)
+    return "".join(chars), mapping
+
+
 def _schemeless_contact_spans(text: str) -> list[tuple[int, int]]:
     spans: list[tuple[int, int]] = []
     for token_match in re.finditer(r"\S+", text):
-        token = token_match.group(0)
+        original_token = token_match.group(0)
         token_start = token_match.start()
         token_end = token_match.end()
+        token, origin = _normalize_token_with_map(original_token)
         segment_start = 0
         stop_token = False
         for sep_index, char in enumerate(token):
@@ -363,7 +390,10 @@ def _schemeless_contact_spans(text: str) -> list[tuple[int, int]]:
             if authority:
                 for host_rel in _candidate_host_starts(authority):
                     host_abs = segment_start + host_rel
-                    if not _schemeless_boundary_ok(token, host_abs):
+                    if host_abs >= len(origin):
+                        continue
+                    original_host = origin[host_abs]
+                    if not _schemeless_boundary_ok(original_token, original_host):
                         continue
                     matched, trim = _schemeless_candidate(token[host_abs:])
                     if not matched:
@@ -371,7 +401,8 @@ def _schemeless_contact_spans(text: str) -> list[tuple[int, int]]:
                     if trim is None:
                         stop_token = True
                         break
-                    spans.append((token_start + host_abs + trim, token_end))
+                    start_index = min(host_abs + trim, len(origin) - 1)
+                    spans.append((token_start + origin[start_index], token_end))
                     stop_token = True
                     break
             if stop_token:

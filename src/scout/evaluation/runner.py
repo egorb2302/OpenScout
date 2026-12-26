@@ -1116,6 +1116,22 @@ async def _evaluate_answers(
             "live_model": live_block,
         }
         return answers, model_evaluation, manual_rows, "incomplete", fatal, None
+    if fatal is not None:
+        model_evaluation = {
+            "demo_reference": _demo_model_block("failed", rows),
+            "live_model": _live_model_block(
+                settings,
+                answer_model,
+                status="not_run",
+                reason="live_model_not_requested",
+                calls_made=0,
+                calls_limit=calls_limit,
+                duration_ms=0.0,
+                cost_spent_usd=0.0,
+                cost_known=True,
+            ),
+        }
+        return answers, model_evaluation, manual_rows, "incomplete", fatal, None
     model_evaluation = {
         "demo_reference": _demo_model_block("completed", rows),
         "live_model": _live_model_block(
@@ -1462,6 +1478,9 @@ def _validate_output_paths(
     try:
         for candidate in (output_resolved, *output_resolved.parents):
             if candidate.exists() and not candidate.is_dir():
+                raise EvaluationError("validation_error")
+        for artifact_path in artifact_paths:
+            if artifact_path.exists() and not artifact_path.is_file():
                 raise EvaluationError("validation_error")
     except OSError:
         raise EvaluationError("validation_error") from None

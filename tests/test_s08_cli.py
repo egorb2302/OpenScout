@@ -262,6 +262,12 @@ def test_cli_run_validation_limits_run_id_dataset_and_langfuse_config(
     assert code == 2
     assert json.loads(capsys.readouterr().out)["error_code"] == "validation_error"
     assert file_parent.read_text(encoding="utf-8") == "not a directory"
+    artifact_dir_conflict = tmp_path / "artifact-dir-conflict"
+    (artifact_dir_conflict / "evaluation-report.md").mkdir(parents=True)
+    code = cli.main(["run", "--output-dir", str(artifact_dir_conflict)])
+    assert code == 2
+    assert json.loads(capsys.readouterr().out)["error_code"] == "validation_error"
+    assert (artifact_dir_conflict / "evaluation-report.md").is_dir()
 
     for artifact_name in ("evaluation-run.json", "evaluation-report.md", "traces.jsonl"):
         artifact_dataset_dir = tmp_path / f"dataset-artifact-{artifact_name}"

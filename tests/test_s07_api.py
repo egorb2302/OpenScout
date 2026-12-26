@@ -5,6 +5,8 @@ from collections.abc import Callable
 from typing import Any
 from uuid import UUID
 
+import pytest
+
 from scout.career import escape_export_text, get_career_report
 from scout.contacts import contact_spans
 from scout.corpus.generator import load_corpus
@@ -428,6 +430,24 @@ def test_export_text_keeps_tech_slash_names() -> None:
         assert "private-hyphen" not in rendered_private
         assert "RoomTest" not in rendered_private
         assert "2001:db8" not in rendered_private
+
+
+@pytest.mark.parametrize(
+    "private_link",
+    [
+        "//\uff11\uff19\uff12.\uff10.\uff12.\uff11/PrivateRoomMatrix",
+        "//meet.example.org\u200b/PrivateRoomMatrix",
+        "//meet.example.org:/PrivateRoomMatrix",
+        "meet\uff0eexample\uff0eorg\uff1a8443/PrivateRoomMatrix",
+        "\uff0f\uff0fmeet\u3002example\u3002org\uff0fPrivateRoomMatrix",
+        "Link\uff1ameet.example.org\uff1a008443/PrivateRoomMatrix",
+        "192\uff0e0\uff0e2\uff0e1\uff0e\uff1a8443/PrivateRoomMatrix",
+    ],
+)
+def test_export_redacts_normalized_private_links(private_link: str) -> None:
+    rendered_private = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(private_link)))
+    assert "contact omitted" in rendered_private
+    assert "PrivateRoomMatrix" not in rendered_private
 
 
 def test_export_contact_scan_handles_long_strings_linearly() -> None:
