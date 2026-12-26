@@ -32,10 +32,8 @@ TECH_DOTTED_HOSTS = frozenset(
 )
 TECH_PATH_WORDS = frozenset(
     {
-        "ai",
         "airflow",
         "angular",
-        "api",
         "asp.net",
         "aws",
         "azure",
@@ -64,10 +62,11 @@ TECH_PATH_WORDS = frozenset(
         "kubernetes",
         "langchain",
         "langgraph",
+        "less",
         "linux",
-        "ml",
         "ml.net",
         "mongodb",
+        "nestjs",
         "nextjs",
         "node.js",
         "nodejs",
@@ -84,7 +83,6 @@ TECH_PATH_WORDS = frozenset(
         "rag",
         "react",
         "redis",
-        "rest",
         "rust",
         "sass",
         "svelte",
@@ -149,39 +147,54 @@ def _schemeless_url_allowed(raw: str) -> bool:
     host = parsed.group(1).lower()
     path = parsed.group(2)
     if host.endswith(".js") or host in TECH_DOTTED_HOSTS:
-        first_path = re.split(r"[/?]", path, maxsplit=1)[0].strip(".,;:()[]{}'\"")
-        return first_path.lower() not in TECH_PATH_WORDS
+        cleaned = path.strip(".,;:!?()[]{}'\"")
+        if not re.fullmatch(r"[A-Za-z0-9+#.]+", cleaned):
+            return True
+        return cleaned.lower() not in TECH_PATH_WORDS
     return True
 
 
-def _masked_and_normalized(
+def _phone_scan_text(
     text: str,
     spans: list[tuple[int, int]],
-) -> tuple[str, str, list[int]]:
-    masked_chars = list(text)
-    normalized_chars: list[str] = []
-    orig_to_norm = [0] * (len(text) + 1)
-    cursor = 0
-    for start, end in spans:
-        for index in range(start, end):
-            if masked_chars[index] != "\n":
-                masked_chars[index] = " "
-        while cursor < start:
-            orig_to_norm[cursor] = len(normalized_chars)
-            normalized_chars.append(text[cursor])
-            cursor += 1
-        while cursor < end:
-            orig_to_norm[cursor] = len(normalized_chars)
-            cursor += 1
-        normalized_chars.append(" ")
-        orig_to_norm[cursor] = len(normalized_chars)
-        cursor = end
-    while cursor < len(text):
-        orig_to_norm[cursor] = len(normalized_chars)
-        normalized_chars.append(text[cursor])
-        cursor += 1
-    orig_to_norm[len(text)] = len(normalized_chars)
-    return "".join(masked_chars), "".join(normalized_chars), orig_to_norm
+) -> tuple[str, list[int], list[int], list[int]]:
+    chars: list[str] = []
+    starts: list[int] = []
+    ends: list[int] = []
+    placeholders: list[int] = []
+    index = 0
+    span_index = 0
+    previous_space = False
+    while index < len(text):
+        if span_index < len(spans) and index == spans[span_index][0]:
+            start, end = spans[span_index]
+            chars.append(" ")
+            starts.append(start)
+            ends.append(end)
+            placeholders.append(len(chars) - 1)
+            previous_space = True
+            index = end
+            span_index += 1
+            continue
+        char = text[index]
+        if char in " \t\r\f\v":
+            if not previous_space:
+                chars.append(" ")
+                starts.append(index)
+                ends.append(index + 1)
+                previous_space = True
+        elif char == "\n":
+            chars.append(char)
+            starts.append(index)
+            ends.append(index + 1)
+            previous_space = False
+        else:
+            chars.append(char)
+            starts.append(index)
+            ends.append(index + 1)
+            previous_space = False
+        index += 1
+    return "".join(chars), starts, ends, placeholders
 
 
 def contact_spans(text: str) -> list[tuple[int, int, bool]]:
@@ -193,30 +206,27 @@ def contact_spans(text: str) -> list[tuple[int, int, bool]]:
             base_intervals.append((match.start(), match.end()))
     base_spans = _merge_intervals(base_intervals)
     spans: list[tuple[int, int, bool]] = [(start, end, False) for start, end in base_spans]
-    if not base_spans:
-        masked, normalized, orig_to_norm = _masked_and_normalized(text, [])
-        segments = [(0, len(text))]
-    else:
-        masked, normalized, orig_to_norm = _masked_and_normalized(text, base_spans)
-        segments = []
-        cursor = 0
-        for start, end in base_spans:
-            if cursor < start:
-                segments.append((cursor, start))
-            cursor = end
-        if cursor < len(text):
-            segments.append((cursor, len(text)))
-    for seg_start, seg_end in segments:
-        for match in PHONE_RE.finditer(masked, seg_start, seg_end):
-            start, end = match.start(), match.end()
-            digits = _digit_count(match.group(0))
-            if digits >= 10:
-                spans.append((start, end, False))
-            elif digits >= SHORT_PHONE_FLOOR:
-                norm_pos = orig_to_norm[start]
-                window_start = max(0, norm_pos - 80)
-                if PHONE_CONTEXT_RE.search(normalized[window_start:norm_pos]):
-                    spans.append((start, end, True))
+    scan_text, starts, ends, placeholders = _phone_scan_text(text, base_spans)
+    placeholder_index = 0
+    for match in PHONE_RE.finditer(scan_text):
+        start, end = match.start(), match.end()
+        while placeholder_index < len(placeholders) and placeholders[placeholder_index] < start:
+            placeholder_index += 1
+        crosses_contact = (
+            placeholder_index < len(placeholders) and placeholders[placeholder_index] < end
+        )
+        digits = _digit_count(match.group(0))
+        prefix = scan_text[max(0, start - 80) : start]
+        has_context = PHONE_CONTEXT_RE.search(prefix) is not None
+        original_start = starts[start]
+        original_end = ends[end - 1]
+        if crosses_contact:
+            if has_context:
+                spans.append((original_start, original_end, True))
+        elif digits >= 10:
+            spans.append((original_start, original_end, False))
+        elif digits >= SHORT_PHONE_FLOOR and has_context:
+            spans.append((original_start, original_end, True))
     merged: list[tuple[int, int, bool]] = []
     for start, end, needs_context in sorted(spans, key=lambda item: (item[0], item[1])):
         if merged and start < merged[-1][1]:
