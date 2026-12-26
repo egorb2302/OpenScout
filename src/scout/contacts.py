@@ -4,13 +4,17 @@ CONTACT_OMITTED = "[contact omitted]"
 EMAIL_RE = re.compile(r"(?<![\w.%+-])[\w.%+-]+@[\w-]+(?:\.[\w-]+)*")
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
 SCHEMELESS_URL_RE = re.compile(
-    r"(?<![\w.-])(?:[A-Za-z0-9_-]+\.)+[A-Za-z0-9-]{2,}(?::\d{1,5})?[/?][^\s]+",
+    r"(?<![\w.-])(?:[A-Za-z0-9_-]+\.)+"
+    r"(?!(?:js|py|ts|tsx|jsx|rs|go|rb|java|cs|cpp|json|yml|yaml|md|txt|xml|html?|css|net)"
+    r"(?:[/?]|$))"
+    r"[A-Za-z]{2,}(?::\d{1,5})?[/?][^\s]+",
     re.IGNORECASE,
 )
 CONTACT_URL_RE = re.compile(
     r"(?i)(?<![\w.-])(?:https?://)?(?:[A-Za-z0-9_-]+\.)*(?:t\.me|telegram\.me)"
     r"(?::\d{1,5})?(?:[/?][^\s<>()\[\]\"']*)?|"
     r"tg://[^\s<>()\[\]\"']+|"
+    r"mailto:[^\s<>()\[\]\"']+|"
     r"(?<![\w.-])(?:https?://)?(?:[A-Za-z0-9_-]+\.)*(?:wa\.me|wa\.link|"
     r"whatsapp\.com|signal\.me|m\.me|vk\.com|instagram\.com|facebook\.com|fb\.com|"
     r"x\.com|twitter\.com|teams\.microsoft\.com|teams\.live\.com|"
@@ -116,22 +120,14 @@ def trim_quote_contacts(
 
 
 def redact_contacts(value: str) -> str:
-    phone_source = ""
-
-    def phone_replacement(match: re.Match[str]) -> str:
-        digits = _digit_count(match.group(0))
-        if digits >= 10:
-            return CONTACT_OMITTED
-        if digits >= SHORT_PHONE_FLOOR:
-            prefix = phone_source[max(0, match.start() - 60) : match.start()]
-            if PHONE_CONTEXT_RE.search(prefix):
-                return CONTACT_OMITTED
-        return match.group(0)
-
-    result = URL_RE.sub(CONTACT_OMITTED, value)
-    result = SCHEMELESS_URL_RE.sub(CONTACT_OMITTED, result)
-    result = CONTACT_URL_RE.sub(CONTACT_OMITTED, result)
-    result = EMAIL_RE.sub(CONTACT_OMITTED, result)
-    phone_source = result
-    result = PHONE_RE.sub(phone_replacement, phone_source)
-    return HANDLE_RE.sub(CONTACT_OMITTED, result)
+    spans = contact_spans(value)
+    if not spans:
+        return value
+    parts: list[str] = []
+    last = 0
+    for start, end, _ in spans:
+        parts.append(value[last:start])
+        parts.append(CONTACT_OMITTED)
+        last = end
+    parts.append(value[last:])
+    return "".join(parts)

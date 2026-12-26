@@ -449,6 +449,22 @@ def test_local_priority_overrides_apply_per_segment_and_reject_strictly() -> Non
     assert all(item.review_required for item in by_skill["go"][1:])
 
 
+def test_tech_slash_names_are_not_contacts_or_missing_mentions() -> None:
+    outcome = extract_vacancy(
+        "Tech Co is hiring a Platform Engineer for services.\n\n"
+        "Requirements (required):\n"
+        "- Node.js/Python and React.js/TypeScript.\n",
+        title="Platform Engineer — Tech Co",
+        metadata={},
+    )
+    assert {item.skill_id for item in outcome.extraction.requirements} == {
+        "nodejs",
+        "python",
+        "react",
+        "typescript",
+    }
+
+
 def test_role_article_does_not_truncate_android_title() -> None:
     outcome = extract_vacancy(
         "Acme is hiring Android Developer for mobile apps.\n\n"

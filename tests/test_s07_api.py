@@ -4,7 +4,7 @@ import re
 from typing import Any
 from uuid import UUID
 
-from scout.career import get_career_report
+from scout.career import escape_export_text, get_career_report
 from scout.corpus.generator import load_corpus
 from tests.s02_support import OWNER_A, OWNER_B, create_workspace, import_source
 from tests.s07_support import create_report, get_report, patch_requirement, s07_app
@@ -218,6 +218,7 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
                 "https://meet.jit.si/PrivateInterviewRoom "
                 "meet.jit.si/PrivateInterviewSchemeless "
                 "meet.jit.si/(PrivateInterviewParen) "
+                "mailto:first.last@example.com?subject=Hello "
                 "https://t.me?domain=PrivateInterviewQuery "
                 "tg://resolve?text=alice@example.com&domain=zzdomain2; "
                 "<img src=x onerror=alert(1)> ![img](https://evil.example/x.png) "
@@ -261,6 +262,8 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
             "PrivateInterviewSchemeless",
             "PrivateInterviewParen",
             "PrivateInterviewQuery",
+            "first.last",
+            "mailto:",
             "linkedin.com",
             "instagram.com",
             "t.me",
@@ -280,6 +283,13 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
         assert "Report date (UTC)" in text
         assert "not the whole labor market" in text
     await app.state.engine.dispose()
+
+
+def test_export_text_keeps_tech_slash_names() -> None:
+    tech = "Node.js/Python and React.js/TypeScript and ASP.NET/Docker"
+    escaped = escape_export_text(tech)
+    assert "[contact omitted]" not in escaped
+    assert html.unescape(re.sub(r"\\(.)", r"\1", escaped)) == tech
 
 
 async def test_export_removes_short_phone_when_quote_clips_its_context(
