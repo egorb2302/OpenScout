@@ -85,7 +85,13 @@ $$;
 
 def upgrade() -> None:
     op.execute("LOCK TABLE career_report_requirements IN ACCESS EXCLUSIVE MODE")
+    op.execute(
+        "ALTER TABLE career_report_requirements DISABLE TRIGGER career_report_requirements_guard"
+    )
     op.execute(REPAIR_LEGACY_SQL)
+    op.execute(
+        "ALTER TABLE career_report_requirements ENABLE TRIGGER career_report_requirements_guard"
+    )
     op.execute(VALIDATE_LEGACY_SQL)
     _replace_constraint(NEW_CONSTRAINT_SQL)
 

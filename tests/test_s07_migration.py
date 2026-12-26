@@ -562,3 +562,72 @@ async def test_migration_0012_repairs_legacy_null_override_and_enforces_shape(
         run_alembic(test_url, "upgrade", "head")
     if app is not None:
         await app.state.engine.dispose()
+
+
+async def test_migration_0012_repairs_lost_legacy_override_row(
+    test_url: str, main_url: str, tmp_path
+) -> None:
+    run_alembic(test_url, "downgrade", "base")
+    app = None
+    try:
+        run_alembic(test_url, "upgrade", "0011_s07_rep_consistency")
+        app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
+        async with asgi_client(app) as client:
+            space = await create_workspace(client, "S07 0012 lost override shape")
+            source = await import_source(
+                client,
+                space["id"],
+                kind="vacancy",
+                title="Lost shape vacancy",
+                content=(
+                    "Lost Co is hiring a Backend Engineer for services.\n\n"
+                    "Requirements (required):\n- Python engineering experience.\n"
+                ),
+                metadata={"language": "en"},
+            )
+            report = await create_report(client, space["id"], "lost-shape-0012")
+        requirement_id = fetch_test_scalar(
+            test_url,
+            main_url,
+            "SELECT r.id::text FROM career_report_requirements r JOIN career_reports cr "
+            f"ON cr.id = r.report_id WHERE cr.id = '{report['report_id']}' LIMIT 1",
+        )
+        execute_test_sql(
+            test_url,
+            main_url,
+            "UPDATE career_report_requirements SET reviewer_value = 'preferred', "
+            "effective_priority = NULL, expected_version = 2, "
+            "applied_override_version = NULL, updated_at = clock_timestamp() "
+            f"WHERE id = '{requirement_id}'",
+        )
+        async with asgi_client(app) as client:
+            deleted = await client.delete(f"/api/v1/sources/{source['id']}")
+            assert deleted.status_code == 200, deleted.text
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT evidence_lost FROM career_report_requirements "
+                f"WHERE id = '{requirement_id}'",
+            )
+            is True
+        )
+        run_alembic(test_url, "upgrade", HEAD)
+        assert (
+            fetch_test_scalar(
+                test_url,
+                main_url,
+                "SELECT evidence_lost::text || ':' || reviewer_value || ':' || "
+                "effective_priority || ':' || expected_version || ':' || "
+                "applied_override_version "
+                f"FROM career_report_requirements WHERE id = '{requirement_id}'",
+            )
+            == "true:preferred:preferred:2:2"
+        )
+        assert (
+            fetch_test_scalar(test_url, main_url, "SELECT version_num FROM alembic_version") == HEAD
+        )
+    finally:
+        run_alembic(test_url, "upgrade", "head")
+    if app is not None:
+        await app.state.engine.dispose()

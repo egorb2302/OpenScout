@@ -3,6 +3,10 @@ import re
 CONTACT_OMITTED = "[contact omitted]"
 EMAIL_RE = re.compile(r"(?<![\w.%+-])[\w.%+-]+@[\w-]+(?:\.[\w-]+)*")
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
+SCHEMELESS_URL_RE = re.compile(
+    r"(?<![\w.-])(?:[A-Za-z0-9_-]+\.)+[A-Za-z0-9-]{2,}(?::\d{1,5})?[/?][^\s]+",
+    re.IGNORECASE,
+)
 CONTACT_URL_RE = re.compile(
     r"(?i)(?<![\w.-])(?:https?://)?(?:[A-Za-z0-9_-]+\.)*(?:t\.me|telegram\.me)"
     r"(?::\d{1,5})?(?:[/?][^\s<>()\[\]\"']*)?|"
@@ -35,7 +39,7 @@ def _digit_count(value: str) -> int:
 
 def contact_spans(text: str) -> list[tuple[int, int, bool]]:
     spans: list[tuple[int, int, bool]] = []
-    for pattern in (CONTACT_URL_RE, URL_RE, EMAIL_RE, HANDLE_RE):
+    for pattern in (CONTACT_URL_RE, URL_RE, SCHEMELESS_URL_RE, EMAIL_RE, HANDLE_RE):
         spans.extend((match.start(), match.end(), False) for match in pattern.finditer(text))
     for match in PHONE_RE.finditer(text):
         digits = _digit_count(match.group(0))
@@ -125,6 +129,7 @@ def redact_contacts(value: str) -> str:
         return match.group(0)
 
     result = URL_RE.sub(CONTACT_OMITTED, value)
+    result = SCHEMELESS_URL_RE.sub(CONTACT_OMITTED, result)
     result = CONTACT_URL_RE.sub(CONTACT_OMITTED, result)
     result = EMAIL_RE.sub(CONTACT_OMITTED, result)
     phone_source = result
