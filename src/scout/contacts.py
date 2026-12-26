@@ -140,27 +140,31 @@ def _merge_intervals(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
 
 def _schemeless_url_allowed(raw: str) -> bool:
     parsed = re.match(
-        r"(?i)((?:[A-Za-z0-9_-]+\.)+[A-Za-z]{2,})(?::\d{1,5})?[/?]([^\s]*)",
+        r"(?i)((?:[A-Za-z0-9_-]+\.)+[A-Za-z]{2,})(?::(\d{1,5}))?([/?])([^\s]*)",
         raw,
     )
     if parsed is None:
         return False
     host = parsed.group(1).lower()
-    path = parsed.group(2)
+    port = parsed.group(2)
+    separator = parsed.group(3)
+    path = parsed.group(4)
+    if port is not None or separator == "?":
+        return True
     if host.endswith(".js") or host in TECH_DOTTED_HOSTS:
-        if "?" in path:
-            return True
         cleaned = path.strip(".,;:!?()[]{}'\"")
+        if "?" in cleaned or "#" in cleaned:
+            return True
         parts = cleaned.split("/")
-        allowed = bool(parts) and all(
+        tech_chain = bool(parts) and all(
             re.fullmatch(r"[A-Za-z0-9+#.]+", part) and part.lower() in TECH_PATH_WORDS
             for part in parts
         )
-        return not allowed
+        return not tech_chain
     return True
 
 
-VERSION_OR_YEAR_RE = re.compile(r"(?<!\d)(?:\d{1,3}\.\d+(?:\.\d+)?|(?:19|20)\d{2})(?!\d)")
+VERSION_OR_YEAR_RE = re.compile(r"(?<!\d)(?:\d{1,2}\.\d+(?:\.\d+)?|(?:19|20)\d{2})(?!\d)")
 
 
 def _phone_scan_text(
@@ -227,7 +231,6 @@ def contact_spans(text: str) -> list[tuple[int, int, bool]]:
         prefix = scan_text[max(0, position - 80) : position]
         return PHONE_CONTEXT_RE.search(prefix) is not None
 
-    standalone_intervals: list[tuple[int, int]] = []
     for seg_start, seg_end in segments:
         for match in PHONE_RE.finditer(scan_text, seg_start, seg_end):
             start, end = match.start(), match.end()
@@ -236,10 +239,8 @@ def contact_spans(text: str) -> list[tuple[int, int, bool]]:
             original_end = ends[end - 1]
             if digits >= 10:
                 spans.append((original_start, original_end, False))
-                standalone_intervals.append((start, end))
             elif digits >= SHORT_PHONE_FLOOR and has_phone_context(start):
                 spans.append((original_start, original_end, True))
-                standalone_intervals.append((start, end))
     if placeholders:
         placeholder_index = 0
         for match in PHONE_RE.finditer(scan_text):
@@ -251,15 +252,10 @@ def contact_spans(text: str) -> list[tuple[int, int, bool]]:
             )
             if not crosses_contact:
                 continue
-            if any(
-                start < item_end and item_start < end
-                for item_start, item_end in standalone_intervals
-            ):
-                continue
             digits = _digit_count(match.group(0))
-            if digits < 10 or not has_phone_context(start):
+            if digits < SHORT_PHONE_FLOOR or not has_phone_context(start):
                 continue
-            if VERSION_OR_YEAR_RE.search(match.group(0)):
+            if digits < 10 and VERSION_OR_YEAR_RE.search(match.group(0)):
                 continue
             spans.append((starts[start], ends[end - 1], True))
     merged: list[tuple[int, int, bool]] = []

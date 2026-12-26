@@ -455,7 +455,8 @@ def test_tech_slash_names_are_not_contacts_or_missing_mentions() -> None:
         "Requirements (required):\n"
         "- Node.js/Python and React.js/TypeScript.\n"
         "- ML.NET/Python.\n"
-        "- Node.js/Python/SQL and ASP.NET/REST.\n",
+        "- Node.js/Python/SQL and ASP.NET/REST.\n"
+        "- Node.js/Python?\n",
         title="Platform Engineer — Tech Co",
         metadata={},
     )
@@ -467,7 +468,7 @@ def test_tech_slash_names_are_not_contacts_or_missing_mentions() -> None:
         "sql",
         "typescript",
     }
-    assert sum(1 for item in outcome.extraction.requirements if item.skill_id == "python") == 3
+    assert sum(1 for item in outcome.extraction.requirements if item.skill_id == "python") == 4
 
 
 def test_role_article_does_not_truncate_android_title() -> None:

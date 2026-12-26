@@ -302,11 +302,19 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
 def test_export_text_keeps_tech_slash_names() -> None:
     tech = (
         "Node.js/Python and React.js/TypeScript and ASP.NET/Docker and "
-        "ML.NET/Python and Node.js/NestJS and Node.js/Python/SQL and ASP.NET/REST"
+        "ML.NET/Python and Node.js/NestJS and Node.js/Python/SQL and ASP.NET/REST "
+        "and Node.js/Python?"
     )
     escaped = escape_export_text(tech)
     assert "[contact omitted]" not in escaped
     assert html.unescape(re.sub(r"\\(.)", r"\1", escaped)) == tech
+    for linked in (
+        "ml.net?python/sql",
+        "ml.net:8443/python/sql",
+    ):
+        rendered_linked = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(linked)))
+        assert "contact omitted" in rendered_linked
+        assert "ml.net" not in rendered_linked
     versions = "Python 3.11 https://example.org 2020-2024"
     rendered_versions = html.unescape(re.sub(r"\\(.)", r"\1", escape_export_text(versions)))
     assert "contact omitted" in rendered_versions
@@ -353,17 +361,46 @@ async def test_export_redacts_phones_after_links_and_keeps_control_text(
         for phone in ("202 555 0146", "6123 4572"):
             assert phone not in rendered
         assert "zzcontrol" in rendered
-    split_phone = html.unescape(
-        re.sub(
-            r"\\(.)",
-            r"\1",
-            escape_export_text("Contact: 202 555 https://example.com/room 0146 zzcontrol"),
-        )
-    )
-    assert "202 555" not in split_phone
-    assert "0146" not in split_phone
-    assert "example.com" not in split_phone
-    assert "zzcontrol" in split_phone
+    for split_phone in (
+        html.unescape(
+            re.sub(
+                r"\\(.)",
+                r"\1",
+                escape_export_text("Contact: 202 555 https://example.com/room 0146 zzcontrol"),
+            )
+        ),
+        html.unescape(
+            re.sub(
+                r"\\(.)",
+                r"\1",
+                escape_export_text("Contact: 202.555 https://example.org 0146 zzcontrol"),
+            )
+        ),
+        html.unescape(
+            re.sub(
+                r"\\(.)",
+                r"\1",
+                escape_export_text("Contact: 202 555 https://example.org 2024 zzcontrol"),
+            )
+        ),
+        html.unescape(
+            re.sub(
+                r"\\(.)",
+                r"\1",
+                escape_export_text("Contact: 6123 https://example.org 4572 zzcontrol"),
+            )
+        ),
+        html.unescape(
+            re.sub(
+                r"\\(.)",
+                r"\1",
+                escape_export_text("Contact: +1 202 555 https://example.org 0146 zzcontrol"),
+            )
+        ),
+    ):
+        for fragment in ("202", "555", "0146", "2024", "6123", "4572", "example.org"):
+            assert fragment not in split_phone
+        assert "zzcontrol" in split_phone
     app = s07_app(test_url, OWNER_A, storage_dir=tmp_path / "storage")
     async with asgi_client(app) as client:
         space = await create_workspace(client, "S07 export long links")
