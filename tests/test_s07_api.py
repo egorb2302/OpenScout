@@ -222,7 +222,8 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
                 "example.md/PrivateRoomMd "
                 "mailto:first.last@example.com?subject=Hello "
                 "mailto:alice@example.org?subject=Interview(PrivateRoomParen) "
-                "Contact: https://example.com/averylonginterviewlinkabcdef 6123 4571 "
+                "Contact: https://example.com/room42 202 555 0146 "
+                "Contact: https://example.com/" + "x" * 500 + " 6123 4572 "
                 "https://t.me?domain=PrivateInterviewQuery "
                 "tg://resolve?text=alice@example.com&domain=zzdomain2; "
                 "<img src=x onerror=alert(1)> ![img](https://evil.example/x.png) "
@@ -273,7 +274,9 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
             "mailto:",
             "alice@example.org",
             "averylonginterviewlinkabcdef",
-            "4571",
+            "room42",
+            "0146",
+            "4572",
             "linkedin.com",
             "instagram.com",
             "t.me",
@@ -296,7 +299,7 @@ async def test_export_redacts_contacts_and_escapes_markdown_html(test_url: str, 
 
 
 def test_export_text_keeps_tech_slash_names() -> None:
-    tech = "Node.js/Python and React.js/TypeScript and ASP.NET/Docker"
+    tech = "Node.js/Python and React.js/TypeScript and ASP.NET/Docker and ML.NET/Python"
     escaped = escape_export_text(tech)
     assert "[contact omitted]" not in escaped
     assert html.unescape(re.sub(r"\\(.)", r"\1", escaped)) == tech

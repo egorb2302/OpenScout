@@ -453,7 +453,8 @@ def test_tech_slash_names_are_not_contacts_or_missing_mentions() -> None:
     outcome = extract_vacancy(
         "Tech Co is hiring a Platform Engineer for services.\n\n"
         "Requirements (required):\n"
-        "- Node.js/Python and React.js/TypeScript.\n",
+        "- Node.js/Python and React.js/TypeScript.\n"
+        "- ML.NET/Python.\n",
         title="Platform Engineer — Tech Co",
         metadata={},
     )
@@ -463,6 +464,7 @@ def test_tech_slash_names_are_not_contacts_or_missing_mentions() -> None:
         "react",
         "typescript",
     }
+    assert sum(1 for item in outcome.extraction.requirements if item.skill_id == "python") == 2
 
 
 def test_role_article_does_not_truncate_android_title() -> None:

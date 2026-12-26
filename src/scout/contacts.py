@@ -13,6 +13,7 @@ TECH_DOTTED_HOSTS = frozenset(
         "vb.net",
         "ado.net",
         "dot.net",
+        "ml.net",
         "node.js",
         "react.js",
         "vue.js",
@@ -75,25 +76,14 @@ def _schemeless_url_allowed(raw: str) -> bool:
     return not host.endswith(".js") and host not in TECH_DOTTED_HOSTS
 
 
-def _masked_prefix(
-    text: str,
-    end: int,
-    spans: list[tuple[int, int]],
-) -> str:
-    prefix_start = max(0, end - 400)
+def _masked_text(text: str, spans: list[tuple[int, int]]) -> str:
     pieces: list[str] = []
-    cursor = prefix_start
-    for start, span_end in spans:
-        if span_end <= prefix_start:
-            continue
-        if start >= end:
-            break
-        if start > cursor:
-            pieces.append(text[cursor : min(start, end)])
-        pieces.append(" ")
-        cursor = max(cursor, min(span_end, end))
-    if cursor < end:
-        pieces.append(text[cursor:end])
+    cursor = 0
+    for start, end in spans:
+        pieces.append(text[cursor:start])
+        pieces.append("".join("\n" if char == "\n" else " " for char in text[start:end]))
+        cursor = end
+    pieces.append(text[cursor:])
     return "".join(pieces)
 
 
@@ -106,15 +96,15 @@ def contact_spans(text: str) -> list[tuple[int, int, bool]]:
             base_intervals.append((match.start(), match.end()))
     base_spans = _merge_intervals(base_intervals)
     spans: list[tuple[int, int, bool]] = [(start, end, False) for start, end in base_spans]
-    for match in PHONE_RE.finditer(text):
+    masked = _masked_text(text, base_spans)
+    for match in PHONE_RE.finditer(masked):
         start, end = match.start(), match.end()
-        if any(start < base_end and base_start < end for base_start, base_end in base_spans):
-            continue
         digits = _digit_count(match.group(0))
         if digits >= 10:
             spans.append((start, end, False))
         elif digits >= SHORT_PHONE_FLOOR:
-            prefix = _masked_prefix(text, start, base_spans)
+            line_start = masked.rfind("\n", 0, start) + 1
+            prefix = re.sub(r"\s+", " ", masked[line_start:start])
             if PHONE_CONTEXT_RE.search(prefix):
                 spans.append((start, end, True))
     merged: list[tuple[int, int, bool]] = []
