@@ -1,3 +1,13 @@
+FROM node:24-bookworm-slim AS web-build
+
+WORKDIR /web
+
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+COPY web/ ./
+RUN npm run build
+
 FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -16,6 +26,8 @@ COPY alembic.ini ./
 COPY alembic ./alembic
 
 RUN uv sync --frozen --no-dev
+
+COPY --from=web-build /web/dist /app/web/dist
 
 RUN useradd --create-home --uid 10001 scout && mkdir -p /data/scout && chown -R scout:scout /data/scout
 

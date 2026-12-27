@@ -1,0 +1,23 @@
+profile: image
+session: 01a2a7f8-7fa4-79d3-b993-986600be0efd
+mode: comp
+images:
+- D:\projwcts\OpenScout\.local\refs-s09\anchor-a.jpg
+
+A screenshot of the first screen of an award-winning website (Awwwards Site of the Day level), one landscape image of 1536x1024 that is exactly one 1536x1024 desktop browser viewport. No browser chrome, no device mockup, no perspective. Editorial, forensic, quiet, pixel-tidy, real readable English text, not a template.
+
+Product: Scout, a personal research workspace over a bounded archive of vacancies, a resume, projects and notes. A person asks a question, reads an answer, and opens the exact line in the original source; then compares requirements across vacancies and saves a dated report. This screen is the workspace home, an actual product entry, not a marketing landing.
+
+Main reference (first attached image, Pro Art Films): take its whole composition and its signature. A warm near-black field, two enormous cream serif headline fragments straddling one large focal window in the center-right, a slim header along the top, and a stable control strip along the bottom. Rework the focal window into one real source excerpt: an off-white paper sheet with a small mono header "VACANCY / NORTHWIND / V3 / PAGE 2", a serif subhead "Applied AI Engineer", and body lines of real requirements; the exact phrase "Python engineering" is underlined with a signal-orange annotation bar in the margin. Keep one single focal window, no photo. Do not reproduce the film still, viewfinder corners, handwritten note, recording dot, or Pro Art Films copy.
+
+Text on the screen:
+- Header 64 px high: small wordmark "Scout" at left in cream serif 24 px beside a compact signal-orange line mark; right side links "Spaces", "Demo", "Runs" in Geist 14 px, and a quiet mono label "LOCAL WORKSPACE".
+- Headline fragments in Newsreader serif about 108 px, cream, tight leading: "Every answer" sits upper-left above the excerpt window, "has a line" sits lower-right below it, so the source sheet is framed between the two fragments.
+- Focal excerpt sheet in the center-right, about 560 px wide and 470 px tall, cream paper with a 1 px dark rule and a signal-orange left margin rail.
+- Bottom control strip 72 px: left mono caption "CAREER SEARCH / 30 SOURCES / 45 VERSIONS"; right two 42 px buttons, solid signal orange "New space" and outlined cream "Open demo".
+
+Scale: real 1536 px wide desktop page. Navigation 14 px, body 15 to 17 px, buttons 42 px tall, the headline is the dominant type and the excerpt sheet owns the center-right. Generous warm-black negative space at left and lower left.
+
+Palette: warm black #11100e background; cream #f4efe4 text and paper; signal orange #e05a2b for the margin bar, highlight and primary button; muted stone #8c877d for secondary labels.
+
+No extra objects, no cursor, no hand, no film elements, no dashboard cards, no emoji, no gradients. Copy rules: no trailing periods in headings, labels or buttons, no em dash or en dash, no emoji.

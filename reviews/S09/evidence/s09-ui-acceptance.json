@@ -1,0 +1,124 @@
+{
+  "asset_cache_control": "public, max-age=31536000, immutable",
+  "asset_path": "/assets/index-Dpa8cBlb.js",
+  "asset_status": 200,
+  "command": {
+    "command": [
+      "D:\\Program Files\\dev\\node.EXE",
+      "scripts/s09_ui_trial.mjs",
+      "--base-url",
+      "http://127.0.0.1:60969",
+      "--evidence-dir",
+      "D:\\projwcts\\OpenScout\\reviews\\S09\\evidence"
+    ],
+    "elapsed_ms": 16907.372,
+    "returncode": 0,
+    "stderr": "",
+    "stdout": "{\"passed\":true,\"report\":\"D:\\\\projwcts\\\\OpenScout\\\\reviews\\\\S09\\\\evidence\\\\s09-ui-trial.json\",\"checks\":{\"empty_root_ready\":true,\"created_workspace\":true,\"three_starters\":true,\"three_starters_ready\":true,\"research_ready\":true,\"exact_citation_highlight\":true,\"run_id\":true,\"report_created\":true,\"small_sample_warning\":true,\"override_saved\":true,\"export_filename\":true,\"export_content\":true,\"runs_history\":true,\"run_detail\":true,\"demo_labelled\":true,\"demo_answer\":true,\"demo_exact_citation\":true,\"empty_browser_storage\":true,\"no_horizontal_overflow\":true,\"no_console_errors\":true},\"console_errors\":[]}"
+  },
+  "index_cache_control": "no-store",
+  "index_status": 200,
+  "spa_route_status": 200,
+  "trial": {
+    "base_url": "http://127.0.0.1:60969",
+    "checks": {
+      "created_workspace": true,
+      "demo_answer": true,
+      "demo_exact_citation": true,
+      "demo_labelled": true,
+      "empty_browser_storage": true,
+      "empty_root_ready": true,
+      "exact_citation_highlight": true,
+      "export_content": true,
+      "export_filename": true,
+      "no_console_errors": true,
+      "no_horizontal_overflow": true,
+      "override_saved": true,
+      "report_created": true,
+      "research_ready": true,
+      "run_detail": true,
+      "run_id": true,
+      "runs_history": true,
+      "small_sample_warning": true,
+      "three_starters": true,
+      "three_starters_ready": true
+    },
+    "citation_highlight_excerpt": "Requirements (required):\n- Python: production experience building backend services.",
+    "console_errors": [],
+    "export_excerpt": "# Scout career report\n\n- Report ID: `219f961b-2973-4f46-90cd-aa9bbc51652a`\n- Report date (UTC): 2026-12-27T17:32:31.321598Z\n- Workspace ID: `1cff9ca2-2b47-46c6-87ae-3782228808cb`\n- Dictionary revision: scout\\-skills\\-v1\n- Extractor revision: vacancy\\-rules\\-v1\n- Schema revision: career\\-extraction\\-v1\n\n## Filters\n\ndirection: RAG; languages: any; work_modes: any; posted_from: any; posted_to: any\n\n#",
+    "export_filename": "scout-report-219f961b-2973-4f46-90cd-aa9bbc51652a-2026-12-27.md",
+    "overflow": [
+      {
+        "body": 0,
+        "doc": 0,
+        "route": "/",
+        "width": 320
+      },
+      {
+        "body": 0,
+        "doc": 0,
+        "route": "/",
+        "width": 375
+      },
+      {
+        "body": 0,
+        "doc": 0,
+        "route": "/",
+        "width": 1440
+      },
+      {
+        "body": 0,
+        "doc": 0,
+        "route": "/spaces/1cff9ca2-2b47-46c6-87ae-3782228808cb/materials",
+        "width": 320
+      },
+      {
+        "body": 0,
+        "doc": 0,
+        "route": "/spaces/1cff9ca2-2b47-46c6-87ae-3782228808cb/materials",
+        "width": 375
+      },
+      {
+        "body": 0,
+        "doc": 0,
+        "route": "/spaces/1cff9ca2-2b47-46c6-87ae-3782228808cb/materials",
+        "width": 1440
+      },
+      {
+        "body": 0,
+        "doc": 0,
+        "route": "/spaces/1cff9ca2-2b47-46c6-87ae-3782228808cb/research",
+        "width": 375
+      },
+      {
+        "body": 0,
+        "doc": 0,
+        "route": "/spaces/1cff9ca2-2b47-46c6-87ae-3782228808cb/compare?report=219f961b-2973-4f46-90cd-aa9bbc51652a",
+        "width": 375
+      },
+      {
+        "body": 0,
+        "doc": 0,
+        "route": "/spaces/1cff9ca2-2b47-46c6-87ae-3782228808cb/runs",
+        "width": 375
+      },
+      {
+        "body": 0,
+        "doc": 0,
+        "route": "/demo",
+        "width": 375
+      }
+    ],
+    "passed": true,
+    "report_id": "219f961b-2973-4f46-90cd-aa9bbc51652a",
+    "run_id": "d09ff1f6-acb3-4d7e-b943-3729fcbdeb2b",
+    "screenshots": [
+      "ui-trial/01-research-citation.png",
+      "ui-trial/02-compare-override.png",
+      "ui-trial/03-runs-detail.png"
+    ],
+    "workspace_id": "1cff9ca2-2b47-46c6-87ae-3782228808cb"
+  },
+  "unknown_api_code": "not_found",
+  "unknown_api_status": 404
+}

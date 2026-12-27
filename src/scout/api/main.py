@@ -6,8 +6,10 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
+from starlette.convertors import Convertor, register_url_convertor
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.staticfiles import StaticFiles
 
 from scout import SPEC_REVISION
 from scout.api.career_routes import router as career_router
@@ -65,6 +67,55 @@ def _validation_details(exc: RequestValidationError) -> list[dict[str, str]]:
         if len(details) >= MAX_VALIDATION_DETAILS:
             break
     return details
+
+
+class ImmutableStaticFiles(StaticFiles):
+    async def get_response(self, path: str, scope: Any) -> Response:
+        response = await super().get_response(path, scope)
+        if response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
+class SpaPathConvertor(Convertor[str]):
+    regex = r"(?!api(?:/|$)|assets(?:/|$)).*"
+
+    def convert(self, value: str) -> str:
+        return value
+
+    def to_string(self, value: str) -> str:
+        return value
+
+
+register_url_convertor("spapath", SpaPathConvertor())
+
+
+def _configure_spa(application: FastAPI, dist_dir: Path) -> None:
+    index_path = dist_dir / "index.html"
+    if not index_path.is_file():
+        return
+    assets_dir = dist_dir / "assets"
+    if assets_dir.is_dir():
+        application.mount(
+            "/assets",
+            ImmutableStaticFiles(directory=assets_dir),
+            name="web-assets",
+        )
+
+    async def spa_fallback(full_path: str) -> Response:
+        if full_path == "api" or full_path.startswith("api/"):
+            raise StarletteHTTPException(status_code=404)
+        parts = Path(full_path).parts
+        if ".." in parts or "\\" in full_path or "\x00" in full_path:
+            raise StarletteHTTPException(status_code=404)
+        return FileResponse(index_path, headers={"Cache-Control": "no-store"})
+
+    application.add_api_route(
+        "/{full_path:spapath}",
+        spa_fallback,
+        methods=["GET"],
+        include_in_schema=False,
+    )
 
 
 def configure_logging(level_name: str) -> None:
@@ -170,6 +221,7 @@ def create_app(
     application.include_router(index_router)
     application.include_router(search_router)
     application.include_router(career_router)
+    _configure_spa(application, resolved_settings.web_dist_dir)
     return application
 
 

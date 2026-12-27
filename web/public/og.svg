@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <rect width="1200" height="630" fill="#161616"/>
+  <rect x="64" y="54" width="1072" height="522" rx="6" fill="#1d1d1d" stroke="#343434"/>
+  <rect x="64" y="54" width="246" height="522" fill="#161616"/>
+  <path d="M0 0h0" fill="none"/>
+  <g transform="translate(92 84) scale(1.15)">
+    <path d="M12 1.5 20.5 12 12 22.5 3.5 12Z" fill="#8b7cf6"/>
+    <path d="M12 1.5 12 22.5 3.5 12Z" fill="#b6a8ff"/>
+    <path d="M12 6.5 16.2 12 12 17.5 7.8 12Z" fill="#161616"/>
+  </g>
+  <text x="148" y="112" fill="#ededed" font-family="Arial, sans-serif" font-size="26" font-weight="700">OpenScout</text>
+  <line x1="310" y1="54" x2="310" y2="576" stroke="#343434"/>
+  <text x="356" y="106" fill="#ededed" font-family="Arial, sans-serif" font-size="25" font-weight="700">Vacancies</text>
+  <text x="356" y="148" fill="#aaa" font-family="Arial, sans-serif" font-size="14">10 items</text>
+  <rect x="346" y="168" width="284" height="58" rx="5" fill="#323232"/>
+  <text x="420" y="192" fill="#ededed" font-family="Arial, sans-serif" font-size="15" font-weight="600">RAG Engineer</text>
+  <text x="420" y="212" fill="#aaa" font-family="Arial, sans-serif" font-size="12">Vector Grove Labs</text>
+  <line x1="666" y1="54" x2="666" y2="576" stroke="#343434"/>
+  <text x="730" y="112" fill="#ededed" font-family="Arial, sans-serif" font-size="27" font-weight="700">RAG Engineer</text>
+  <text x="730" y="138" fill="#aaa" font-family="Arial, sans-serif" font-size="14">Vector Grove Labs · Remote · Nov 5</text>
+  <text x="730" y="196" fill="#87bfff" font-family="Arial, sans-serif" font-size="15" font-weight="600">Evidence</text>
+  <line x1="730" y1="206" x2="804" y2="206" stroke="#87bfff" stroke-width="2"/>
+  <text x="730" y="256" fill="#ededed" font-family="Arial, sans-serif" font-size="18" font-weight="700">Requirements</text>
+  <text x="756" y="306" fill="#ededed" font-family="Arial, sans-serif" font-size="16" font-weight="600">RAG</text>
+  <line x1="782" y1="322" x2="782" y2="438" stroke="#4a4a54" stroke-width="2"/>
+  <text x="802" y="340" fill="#d4d4d4" font-family="Arial, sans-serif" font-size="15">Hands-on experience evaluating retrieval-augmented</text>
+  <text x="802" y="363" fill="#d4d4d4" font-family="Arial, sans-serif" font-size="15">generation pipelines, including retrieval metrics and</text>
+  <text x="802" y="386" fill="#d4d4d4" font-family="Arial, sans-serif" font-size="15">answer grounding.</text>
+  <text x="802" y="420" fill="#87bfff" font-family="Arial, sans-serif" font-size="14">Resume · v1</text>
+  <text x="802" y="464" fill="#c4c4c4" font-family="Arial, sans-serif" font-size="14">No commercial experience claimed</text>
+  <circle cx="744" cy="504" r="6" fill="none" stroke="#efb843" stroke-width="2"/>
+  <text x="760" y="509" fill="#c4c4c4" font-family="Arial, sans-serif" font-size="14">Course only</text>
+  <text x="1080" y="509" fill="#87bfff" font-family="Arial, sans-serif" font-size="14">Review</text>
+  <line x1="730" y1="562" x2="1124" y2="562" stroke="#343434"/>
+</svg>

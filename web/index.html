@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" class="is-loading">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenScout | Source-grounded career research</title>
+    <meta name="description" content="OpenScout is a local research workspace over a bounded set of vacancies, a resume and project notes with exact source citations" />
+    <meta property="og:title" content="OpenScout | Source-grounded career research" />
+    <meta property="og:description" content="Compare vacancy requirements and personal evidence in a quiet local workspace" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/og.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="OpenScout | Source-grounded career research" />
+    <meta name="twitter:description" content="Compare vacancy requirements and personal evidence in a quiet local workspace" />
+    <meta name="twitter:image" content="/og.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <style>
+      html.is-loading, html.is-loading body { overflow: hidden; }
+      html.is-loading #root { visibility: hidden; }
+      #boot-cover { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #161616; color: #ededed; transition: opacity 220ms ease; }
+      #boot-cover.is-leaving { opacity: 0; }
+      .boot-mark { display: flex; flex-direction: column; align-items: center; gap: 14px; font-family: Inter, system-ui, sans-serif; }
+      .boot-logo { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+      .boot-logo svg { width: 24px; height: 24px; }
+      .boot-needle { transform-origin: 12px 12px; animation: boot-fold 900ms cubic-bezier(0.22, 1, 0.36, 1) infinite alternate; }
+      .boot-rule { width: 172px; height: 2px; background: #2a2a2a; overflow: hidden; }
+      .boot-rule span { display: block; height: 100%; width: 44%; background: #87bfff; animation: boot-slide 1.1s cubic-bezier(0.22, 1, 0.36, 1) infinite alternate; }
+      @keyframes boot-fold { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
+      @keyframes boot-slide { from { transform: translateX(-90%); } to { transform: translateX(230%); } }
+      @media (prefers-reduced-motion: reduce) { .boot-needle, .boot-rule span { animation: none; } .boot-rule span { width: 100%; } }
+    </style>
+  </head>
+  <body>
+    <div id="boot-cover" aria-hidden="true">
+      <div class="boot-mark">
+        <div class="boot-logo">
+          <svg viewBox="0 0 24 24" fill="none"><g class="boot-needle"><path d="M12 1.5 20.5 12 12 22.5 3.5 12Z" fill="#8b7cf6"/><path d="M12 1.5 12 22.5 3.5 12Z" fill="#b6a8ff"/><path d="M12 6.5 16.2 12 12 17.5 7.8 12Z" fill="#161616"/></g></svg>
+          <span>OpenScout</span>
+        </div>
+        <div class="boot-rule"><span></span></div>
+      </div>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

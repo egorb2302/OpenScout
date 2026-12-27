@@ -1,4 +1,4 @@
-# Scout — Review Guide (S07 and S08)
+# Scout — Review Guide (S07, S08 and S09)
 
 ## 2026-12-27 follow-up
 
@@ -29,6 +29,47 @@ Closeout review log (2026-12-26):
 - Container acceptance: **14/14** checks in isolated `scout_s08_acceptance_<suffix>` project with `container_s08_evaluation` and `container_s07_career_matrix`; generated-password secret check clean (`reviews/S07/evidence/container-acceptance.json`, `reviews/S08/evidence/container-acceptance.json`).
 - S08 evaluation evidence (local): dataset 40/25/15/10/10, snapshot `sha256:d80581666b0553e51b7f84ad1e838db7ca2ac92dd7fbd19cc75d67f21901a77a`, vector R@5 0.9/MRR 0.947778, lexical 0.95/0.902778, hybrid 0.933333/0.941667, refusals 10/10 met, 77/77 citations valid, fabricated-final 0, live model `not_run`/`live_model_not_requested` with no `passed` key, 162 redacted trace events, Langfuse disabled. Container snapshot `sha256:df4b2c5472ddfffcbff87b6586092d13ba431cbc5b7eb788f13f9d74cd7bff3f` (vector 0.9/0.947778, lexical 0.933333/0.927778 and hybrid 0.933333/0.941667 due chunk UUID tie order).
 - S07/S08 engineering marked verified; learning stays `pending` until Egor completes walkthroughs/practice. Final integrated Codex review is run on the exact candidate HEAD and recorded in `.local/opencode/review-<sha12>.md` by the review script.
+
+## S09 — Interface and personal trial
+
+### Module and Scope (S09)
+
+- Project: Scout, local-first research workspace over a bounded source corpus.
+- Specification: `Scout-Spec-v0.1.md` revision 0.1, SHA-256 `B4D7CDE709A45BDE9EC466CF3B1A62070FAB692F3B3FACBAE866775406C868DD` (S09 lines 160–166 and interface/front rules).
+- Module under review: S09 — interface and personal trial. Base `7909e69` on `main`; the candidate under review is the local S09 commit on top of that base (kept local, not pushed).
+- Binding design contract: `reviews/S09/plan.md` D-135–D-141; approved Compact Inbox comp `.impeccable/mocks/s09-v3/decision/a-inbox-compact.png`; direction contract and plan under `.impeccable/`.
+- S09 adds: React 19 + strict TypeScript + Vite 8 + React Router 8 application under `web/` (plain CSS tokens, self-hosted Inter Variable and JetBrains Mono Variable, no state library or browser persistence of private content); same-origin FastAPI serving of `web/dist` via `SCOUT_WEB_DIST_DIR` (immutable `/assets`, `no-store` index, JSON 404/405 preserved for unknown API and unsupported methods, path traversal rejected; Docker Node 24 build stage); read-only paginated `GET /api/v1/spaces/{space_id}/runs` with owner/workspace scope, repeatable-read snapshot, strict item allowlist and batched verification counts; full screens Spaces, Materials, Research, Compare, Runs and read-only labelled Demo; three synthetic starter sources sent through normal async import; paste/TXT/MD/PDF import with job status/retry, OCR-needed and invalid-PDF handling, versions/exclude/archive/typed-confirm delete tombstone; filtered research with parallel `/search` excerpts, unavailable-model fallback, retry and exact-offset source panel; dated reports, sortable matrix with denominators/small-sample warning, skill detail, conflict-safe optimistic overrides, alternative/conflict panels and dated Markdown export; paginated run history/detail with simulated label, latency, coverage, calls, cost/tariff state and verification; Playwright e2e with real temp database and worker loop plus manual ten-vacancy fixture; local acceptance 21→22 (`s09_ui_trial`) and container acceptance 14→15 (`container_s09_ui_trial`). No S09 migration, no live/paid model call, no deploy.
+- Review history: front pre gate PASS via real Codex CLI (`codex-review.mjs --target front-pre`); independent `impeccable-finish-reviewer` round-one findings fixed; front gate recaptured; independent finish verdict pass and real Codex post gate recorded in `.impeccable/review/`.
+
+### Spec Acceptance Checks (S09)
+
+- Implementation path: Spaces → empty Materials with exactly three training source suggestions → import/retry/ready → filtered Research question → exact citation highlight in source panel → saved Compare report → manual override with stale-version conflict handling → dated Markdown export → Runs history/detail; error/retry, unavailable-model fallback with retrieved excerpts, mobile/burger, reduced motion, console clean and browser storage empty are covered by `web/tests/e2e/s09.spec.ts` and `scripts/s09_ui_trial.mjs`.
+- Acceptance: manual ten-vacancy synthetic fixture with independent tally in `reviews/S09/evidence/manual-10-vacancies.md` and machine expectations in `manual-10-vacancies.expected.json`; Playwright asserts visible matrix counts/shares, absence of small-sample warning at N=10, Python conflict, Java/Kotlin alternative group, RAG `not_confirmed` with two course-only rows and Markdown export rows; also validates exact stored citation quote/version/page on the main path.
+- Practice: React-to-SQL walkthrough and stale-response exercise remain pending for Egor; `learning/S09/index.md` and `review.md` are in Russian; learning status stays `pending`.
+
+### Verification Commands (S09)
+
+```powershell
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run pytest
+npm --prefix web ci
+npm --prefix web run build
+npm --prefix web test
+npm --prefix web run test:e2e
+uv run python scripts/acceptance_local.py --evidence-dir reviews/S09/evidence
+uv run python scripts/acceptance_container.py --evidence-dir reviews/S09/evidence
+```
+
+S09 evidence lives under `reviews/S09/evidence/` (gate manifest/rules copies, selected captures, hero reproduction and comparison sheets, Playwright report/screenshots, manual ten-vacancy fixture/table/expectations, pytest and quality-gate outputs, local/container acceptance summaries, secret scan). Front gate matrix and production captures are under `.impeccable/review/` (ignored by git).
+
+### Known Limits and Out-of-Scope (S09)
+
+- Single local owner model with no public authentication; loopback-bound server and owner id from server configuration. Deployment, backups, S10 case and external integrations are out of scope.
+- Demo mode uses synthetic data and pre-recorded answers; no live model, paid call, external telemetry or deploy is used in tests/acceptance. Personal multi-workspace isolation is enforced server-side.
+- S07 extraction/profile classification are conservative deterministic logic; `semantic_entailment` remains `not_evaluated`. Cost `null` is shown as a dash with "Tariff not configured"; zero simulated reference cost is `$0.00` with simulated marker.
+- Learning status stays `pending` until Egor completes the React-to-SQL walkthrough and stale-response exercise.
 
 ## S07 — Career Matrix
 

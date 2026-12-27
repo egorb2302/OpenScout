@@ -2478,7 +2478,14 @@ def _run_s06_acceptance(
                     collect_indexes(value)
 
         collect_indexes(sanitized)
-        index_used = bool(set(index_names) & {"ix_chunks_fts_simple", "ix_chunks_workspace_slice"})
+        index_used = bool(
+            set(index_names)
+            & {
+                "ix_chunks_fts_simple",
+                "ix_chunks_workspace_slice",
+                "uq_chunks_ws_source_version_slice_id",
+            }
+        )
         explain_ok = (
             isinstance(explain_rows, list)
             and len(explain_rows) == 1
@@ -2985,6 +2992,143 @@ def _run_s08_acceptance(
     )
 
 
+def _run_s09_acceptance(
+    main_url: str,
+    test_url: str,
+    env_vars: dict[str, str],
+    storage_root: Path,
+    evidence_dir: Path,
+    checks: dict[str, Any],
+) -> None:
+    web_dir = PROJECT_ROOT / "web"
+    dist_dir = web_dir / "dist"
+    npm_cmd = shutil.which("npm.cmd") or shutil.which("npm")
+    node_cmd = shutil.which("node") or shutil.which("node.exe") or "node"
+    build_result: dict[str, Any] = {"returncode": 1, "stdout": "", "stderr": "npm not found"}
+    if npm_cmd:
+        build_env = _clean_base_env()
+        build_env["PATH"] = os.environ.get("PATH", "")
+        started = time.perf_counter()
+        completed = subprocess.run(
+            [npm_cmd, "--prefix", "web", "run", "build"],
+            cwd=str(PROJECT_ROOT),
+            env=build_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=300,
+            check=False,
+        )
+        build_result = {
+            "command": [npm_cmd, "--prefix", "web", "run", "build"],
+            "returncode": completed.returncode,
+            "stdout": completed.stdout.strip()[-4000:],
+            "stderr": completed.stderr.strip()[-4000:],
+            "elapsed_ms": round((time.perf_counter() - started) * 1000, 3),
+        }
+    _write_json(evidence_dir / "s09-web-build.json", build_result)
+    port = _pick_port(0)
+    api_log = evidence_dir / "s09-ui-uvicorn.log"
+    worker_log = evidence_dir / "s09-ui-worker.log"
+    api_process: subprocess.Popen[bytes] | None = None
+    api_handle: Any = None
+    worker_process: subprocess.Popen[bytes] | None = None
+    worker_handle: Any = None
+    trial_result: dict[str, Any] = {}
+    try:
+        api_process, api_handle = _start_uvicorn(
+            port=port,
+            mode="demo",
+            delay_ms=0,
+            main_url=main_url,
+            test_url=test_url,
+            log_path=api_log,
+            storage_dir=storage_root,
+            extra_env={"SCOUT_WEB_DIST_DIR": str(dist_dir)},
+        )
+        worker_env = dict(env_vars)
+        worker_env["SCOUT_WORKER_POLL_SECONDS"] = "0.2"
+        worker_env["SCOUT_WEB_DIST_DIR"] = str(dist_dir)
+        worker_handle = worker_log.open("wb")
+        worker_process = subprocess.Popen(
+            [sys.executable, "-m", "scout.worker"],
+            cwd=str(PROJECT_ROOT),
+            env=worker_env,
+            stdout=worker_handle,
+            stderr=worker_handle,
+        )
+        base_url = f"http://127.0.0.1:{port}"
+        _wait_ready(base_url)
+        with httpx.Client(base_url=base_url, timeout=5.0) as client:
+            index_response = client.get("/")
+            asset_paths = [
+                item
+                for item in (
+                    index_response.text.split('src="') + index_response.text.split('href="')
+                )
+                if "/assets/" in item
+            ]
+            asset_path = asset_paths[0].split('"', 1)[0] if asset_paths else ""
+            asset_response = client.get(asset_path) if asset_path else None
+            unknown_api = client.get("/api/v1/s09-unknown")
+            spa_route = client.get("/spaces/example/materials")
+        if build_result.get("returncode") == 0 and dist_dir.is_dir():
+            trial = _run(
+                [
+                    node_cmd,
+                    "scripts/s09_ui_trial.mjs",
+                    "--base-url",
+                    base_url,
+                    "--evidence-dir",
+                    str(evidence_dir),
+                ],
+                _clean_base_env(),
+                timeout=300.0,
+            )
+            trial_result["command"] = trial
+        else:
+            trial_result["command"] = {"returncode": 1, "stdout": "", "stderr": "web build failed"}
+        trial_path = evidence_dir / "s09-ui-trial.json"
+        trial_payload: dict[str, Any] = {}
+        if trial_path.is_file():
+            trial_payload = json.loads(trial_path.read_text(encoding="utf-8"))
+        trial_result["index_status"] = index_response.status_code
+        trial_result["index_cache_control"] = index_response.headers.get("cache-control")
+        trial_result["asset_path"] = asset_path
+        trial_result["asset_status"] = (
+            asset_response.status_code if asset_response is not None else None
+        )
+        trial_result["asset_cache_control"] = (
+            asset_response.headers.get("cache-control") if asset_response is not None else None
+        )
+        trial_result["unknown_api_status"] = unknown_api.status_code
+        trial_result["unknown_api_code"] = unknown_api.json().get("code")
+        trial_result["spa_route_status"] = spa_route.status_code
+        trial_result["trial"] = trial_payload
+        _write_json(evidence_dir / "s09-ui-acceptance.json", trial_result)
+        passed = (
+            build_result.get("returncode") == 0
+            and index_response.status_code == 200
+            and index_response.headers.get("cache-control") == "no-store"
+            and asset_response is not None
+            and asset_response.status_code == 200
+            and "immutable" in (asset_response.headers.get("cache-control") or "")
+            and unknown_api.status_code == 404
+            and unknown_api.json().get("code") == "not_found"
+            and spa_route.status_code == 200
+            and trial_payload.get("passed") is True
+            and trial_payload.get("console_errors") == []
+        )
+        _check(checks, "s09_ui_trial", passed, trial_result)
+    finally:
+        _stop_all_processes(
+            [
+                ("s09-ui-worker", worker_process, worker_handle),
+                ("s09-ui-api", api_process, api_handle),
+            ]
+        )
+
+
 def _check(checks: dict[str, Any], name: str, condition: bool, detail: Any = None) -> None:
     checks[name] = {"passed": bool(condition), "detail": detail}
     if not condition:
@@ -3380,6 +3524,7 @@ def run_acceptance(args: argparse.Namespace) -> int:
         _run_s06_acceptance(demo_url, env_vars, evidence_dir, checks)
         _run_s07_acceptance(demo_url, env_vars, evidence_dir, checks)
         _run_s08_acceptance(env_vars, evidence_dir, checks)
+        _run_s09_acceptance(main_url, test_url, env_vars, storage_root, evidence_dir, checks)
 
         delay_log = evidence_dir / "delay-uvicorn.log"
         delay_process, delay_handle = _start_uvicorn(

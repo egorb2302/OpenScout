@@ -1,0 +1,17 @@
+A screenshot of the first screen of an award-winning website (Awwwards Site of the Day level), one landscape image of 1536x1024 that is exactly one 1536x1024 desktop browser viewport. No browser chrome, no device mockup, no perspective. Calm, precise, investigative, pixel-tidy, real readable English text, not a template.
+
+Product: Scout, a personal research workspace over a bounded archive of vacancies, a resume, projects and notes. A person asks a question, reads an answer, and opens the exact line in the original source; then compares requirements across vacancies and saves a dated report. This screen is the workspace home, an actual product entry, not a marketing landing.
+
+Main reference (first attached image, Connected Earth): take its whole composition and its signature. A quiet linen-grey field, split-corner header, one circular composition centered on the screen, and a floating control strip below it. Rework the ring of country tiles into an arc of real source excerpt cards orbiting a central question card: each source card is a small warm paper sheet with kind label, one real excerpt line and a mono locator like "VACANCY / V3 / P2". The central object is a question composer card, not a globe and not a player. Do not reproduce the three.js globe, country names, radio player, gradient wordmark, tiny HUD captions, or Connected Earth copy.
+
+Text on the screen:
+- Header at the edges: top-left "Scout" wordmark in Newsreader serif 24 px with a small signal-orange line mark, followed by the line "Research with a receipt" in Geist 14 px; top-right links "Spaces", "Demo", "Runs" in Geist 14 px.
+- Circular composition: twelve source cards arranged in a wide arc around the center, each about 168 by 116 px, warm paper with a hairline rule, some rotated slightly, with the bottom arc open toward the control strip.
+- Central question card about 560 px wide and 250 px tall, warm paper, soft 1 px border, containing a small mono label "ASK THE ARCHIVE", a Newsreader serif question at 44 px "Where is RAG experience required?", a one-line Geist note "Answers open the exact line in the source", and a 42 px signal-orange button "Ask".
+- Floating control strip below the ring, about 720 px wide and 76 px tall, warm paper with a soft shadow: left mono "CAREER SEARCH / 30 SOURCES", middle "Course notes / 8 sources", right outlined button "Open demo".
+
+Scale: real 1536 px wide desktop page. Body 15 to 17 px, mono labels 11 to 12 px, buttons 40 to 42 px tall; the central question card and its ring are the single focal composition; empty linen space at the corners.
+
+Palette: linen #eeeeee background; warm paper #f8f4ec cards; ink #1c1917; stone #767676 secondary; mist #c8c3bc hairline borders; signal orange #c85a2a for the mark, highlighted source lines and primary button.
+
+No extra objects, no cursor, no hand, no globe, no maps, no stars, no gradients, no HUD brackets, no emoji. Copy rules: no trailing periods in headings, labels or buttons, no em dash or en dash, no emoji.

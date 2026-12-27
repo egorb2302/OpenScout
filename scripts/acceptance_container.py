@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -1912,6 +1913,61 @@ def main(argv: list[str] | None = None) -> int:
                 shutil.rmtree(container_s08_tmp, ignore_errors=True)
         results["steps"]["s08_evaluation"] = container_s08_details
         check("container_s08_evaluation", container_s08_ok, container_s08_details)
+
+        s09_details: dict[str, Any] = {}
+        s09_ok = False
+        try:
+            with urllib.request.urlopen(base_url + "/", timeout=15) as response:
+                index_status = response.status
+                index_headers = {key.lower(): value for key, value in response.headers.items()}
+                index_text = response.read().decode("utf-8", errors="replace")
+            asset_match = re.search(r"/assets/[A-Za-z0-9._-]+\.(?:js|css)", index_text)
+            asset_path = asset_match.group(0) if asset_match else ""
+            asset_status = None
+            asset_headers: dict[str, str] = {}
+            asset_bytes = 0
+            if asset_path:
+                with urllib.request.urlopen(base_url + asset_path, timeout=15) as response:
+                    asset_status = response.status
+                    asset_headers = {key.lower(): value for key, value in response.headers.items()}
+                    asset_bytes = len(response.read())
+            with urllib.request.urlopen(
+                base_url + "/spaces/example/materials", timeout=15
+            ) as response:
+                spa_status = response.status
+                spa_text = response.read().decode("utf-8", errors="replace")
+            unknown_api = _http(base_url, "GET", "/api/v1/s09-unknown")
+            s09_details = {
+                "index_status": index_status,
+                "index_content_type": index_headers.get("content-type"),
+                "index_cache_control": index_headers.get("cache-control"),
+                "asset_path": asset_path,
+                "asset_status": asset_status,
+                "asset_cache_control": asset_headers.get("cache-control"),
+                "asset_bytes": asset_bytes,
+                "spa_status": spa_status,
+                "spa_has_root": 'id="root"' in spa_text,
+                "unknown_api_status": unknown_api["status"],
+                "unknown_api_code": (unknown_api.get("body") or {}).get("code"),
+            }
+            s09_ok = (
+                index_status == 200
+                and "text/html" in (index_headers.get("content-type") or "")
+                and index_headers.get("cache-control") == "no-store"
+                and "OpenScout" in index_text
+                and bool(asset_path)
+                and asset_status == 200
+                and "immutable" in (asset_headers.get("cache-control") or "")
+                and asset_bytes > 0
+                and spa_status == 200
+                and 'id="root"' in spa_text
+                and unknown_api["status"] == 404
+                and (unknown_api.get("body") or {}).get("code") == "not_found"
+            )
+        except Exception as exc:
+            s09_details = {"error": f"{type(exc).__name__}: {exc}"}
+        results["steps"]["s09_ui_trial"] = s09_details
+        check("container_s09_ui_trial", s09_ok, s09_details)
 
         delay_env = dict(env)
         delay_env["SCOUT_DEMO_SOURCE_DELAY_MS"] = "2000"

@@ -1,0 +1,23 @@
+profile: image
+session: 01a2a7f8-7fa4-72b0-ae81-930da4f494b0
+mode: comp
+images:
+- D:\projwcts\OpenScout\.local\refs-s09\anchor-b.jpg
+
+A screenshot of the first screen of an award-winning website (Awwwards Site of the Day level), one landscape image of 1536x1024 that is exactly one 1536x1024 desktop browser viewport. No browser chrome, no device mockup, no perspective. Light, archival, exacting, pixel-tidy, real readable English text, not a template.
+
+Product: Scout, a personal research workspace over a bounded archive of vacancies, a resume, projects and notes. A person asks a question, reads an answer, and opens the exact line in the original source; then compares requirements across vacancies and saves a dated report. This screen is the workspace home, an actual product entry, not a marketing landing.
+
+Main reference (first attached image, lesCogumelos): take its whole composition and its signature. A white wall hung as a salon in a 4, 5, 4 diamond of framed pieces, a serif wordmark top-left and tiny mono metadata top-right. Rework every framed piece into a real document card from the archive: each has a thin frame, a warm paper mat, a kind label, a short real excerpt, a highlighted exact phrase and a mono footer with source, version and page. One piece is an empty frame with a fine dashed outline and the action "New space". One piece is the demo corpus, marked with a small orange corner tab. The wall itself is the hero; do not reproduce the art photos, gold frames, drag hint, Instagram link or layout switcher.
+
+Text on the screen:
+- Header: "Scout" wordmark top-left in Newsreader serif 42 px, ink #161514; top-right mono 12 px metadata "CAREER SEARCH / 30 SOURCES / 45 VERSIONS" and an underlined "Open demo" link.
+- Wall: 13 framed document cards in rows of 4, 5 and 4, centered with generous white space; each frame about 230 by 190 px on the first and third rows, 220 by 180 px on the middle row. Cards show real archive text: "Applied AI Engineer", "Strong Python engineering experience", "RAG evaluation", "TypeScript platform", "Resume", "Project TaskFlow", "Course notes". Highlight one phrase per card with a narrow signal-orange underline or margin mark.
+- The empty frame in the middle row reads "New space" plus a small plus sign, framed by a thin signal-orange rule.
+- Bottom line centered: "Open a source to see what it proves" in Newsreader serif 26 px, ink; under it two 40 px actions, solid ink "Create a space" and outlined "Open demo".
+
+Scale: real 1536 px wide desktop page. Serif wordmark 42 px, card excerpt 14 to 16 px, labels 11 to 12 px mono, buttons 40 px tall. The white wall and the framed source cards own the screen, with calm margins.
+
+Palette: wall #ffffff; paper mats #f7f5f0; ink #161514; soft grey #77736d; signal orange #c85a2a for the annotation marks, demo tab and empty-frame rule.
+
+No extra objects, no cursor, no hand, no gallery artworks, no decorative pictures, no gradients, no emoji. Copy rules: no trailing periods in headings, labels or buttons, no em dash or en dash, no emoji.

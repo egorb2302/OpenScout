@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     owner_id: UUID = LOCAL_OWNER_ID
     storage_dir: Path = Path(".local/scout-storage")
+    web_dist_dir: Path = Path("web/dist")
     job_lease_seconds: int = Field(default=30, ge=1, le=3600)
     job_max_attempts: int = Field(default=3, ge=1, le=10)
     parse_timeout_seconds: float = Field(default=20.0, gt=0, le=120, allow_inf_nan=False)

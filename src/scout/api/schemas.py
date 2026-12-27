@@ -741,6 +741,39 @@ class VerificationOut(BaseModel):
     semantic_entailment: Literal["not_evaluated"] = "not_evaluated"
 
 
+class QuestionRunListItemOut(BaseModel):
+    run_id: UUID
+    workspace_id: UUID
+    status: str
+    outcome: str | None
+    evidence_lost: bool
+    error_code: str | None
+    reason: str | None
+    retryable: bool
+    provider: str
+    simulated: bool
+    model_id: str
+    question: str
+    filters: dict[str, Any]
+    top_k: int
+    strategy: SearchStrategy
+    reranker: RerankerName
+    corpus_revision: str | None
+    usage: UsageOut | None
+    coverage: CoverageOut
+    model_call_count: int
+    validation_attempts: int
+    verification: VerificationOut
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
+    completed_at: UtcDateTime | None
+
+
+class QuestionRunListOut(BaseModel):
+    items: list[QuestionRunListItemOut]
+    pagination: PaginationOut
+
+
 class QuestionRunOut(BaseModel):
     run_id: UUID
     workspace_id: UUID
@@ -1096,6 +1129,8 @@ __all__ = [
     "SearchOut",
     "SearchCandidateOut",
     "QuestionRunOut",
+    "QuestionRunListOut",
+    "QuestionRunListItemOut",
     "PassageOut",
     "UsageOut",
     "ClaimOut",

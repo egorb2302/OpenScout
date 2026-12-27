@@ -10,7 +10,7 @@ from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 import httpx
-from sqlalchemy import exists, or_, select, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from scout.chunking import TOKEN_RE
@@ -1545,6 +1545,117 @@ async def create_question_run(
         session.add(run)
         await session.flush()
         return await question_run_out(session, run)
+
+
+async def list_question_runs(
+    session: AsyncSession,
+    workspace_id: UUID,
+    owner_id: UUID,
+    limit: int,
+    offset: int,
+) -> dict[str, Any]:
+    from scout.workspaces_service import _require_personal_workspace
+
+    await _require_personal_workspace(session, workspace_id, owner_id)
+    filters = (
+        QuestionRun.workspace_id == workspace_id,
+        QuestionRun.owner_id == owner_id,
+    )
+    total = int(
+        (await session.execute(select(func.count(QuestionRun.id)).where(*filters))).scalar_one()
+    )
+    runs = list(
+        (
+            await session.execute(
+                select(QuestionRun)
+                .where(*filters)
+                .order_by(QuestionRun.created_at.desc(), QuestionRun.id.desc())
+                .limit(limit)
+                .offset(offset)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    citation_counts: dict[UUID, tuple[int, int]] = {}
+    if runs:
+        rows = (
+            await session.execute(
+                select(
+                    RunCitation.run_id,
+                    RunCitation.evidence_lost,
+                    func.count(RunCitation.id),
+                )
+                .where(RunCitation.run_id.in_([run.id for run in runs]))
+                .group_by(RunCitation.run_id, RunCitation.evidence_lost)
+            )
+        ).all()
+        for run_id, is_lost, count in rows:
+            live, lost = citation_counts.get(run_id, (0, 0))
+            if is_lost:
+                lost += int(count)
+            else:
+                live += int(count)
+            citation_counts[run_id] = (live, lost)
+    items: list[dict[str, Any]] = []
+    for run in runs:
+        live, lost = citation_counts.get(run.id, (0, 0))
+        if run.status in ("queued", "retrieving", "answering", "failed"):
+            verification_status = "not_available"
+        elif run.evidence_lost:
+            verification_status = "partially_lost" if live > 0 else "lost"
+        elif live > 0:
+            verification_status = "verified"
+        else:
+            verification_status = "no_citations"
+        coverage_payload = run.coverage or {
+            "matched_sources": 0,
+            "allowed_sources": 0,
+            "searchable_sources": 0,
+            "candidate_count": 0,
+            "selected_passages": 0,
+            "context_tokens": 0,
+            "skipped": {},
+            "corpus_revision": "",
+        }
+        items.append(
+            {
+                "run_id": run.id,
+                "workspace_id": run.workspace_id,
+                "status": run.status,
+                "outcome": run.outcome,
+                "evidence_lost": run.evidence_lost,
+                "error_code": run.error_code,
+                "reason": RUN_ERROR_REASONS.get(run.error_code) if run.error_code else None,
+                "retryable": bool(run.error_code and run.error_code in RUN_RETRYABLE_CODES),
+                "provider": run.provider,
+                "simulated": run.provider == REFERENCE_PROVIDER,
+                "model_id": run.model_id,
+                "question": run.question,
+                "filters": run.filters or {},
+                "top_k": run.top_k,
+                "strategy": run.retrieval_strategy,
+                "reranker": run.reranker,
+                "corpus_revision": run.corpus_revision,
+                "usage": run.usage,
+                "coverage": coverage_payload,
+                "model_call_count": run.model_call_count,
+                "validation_attempts": run.validation_attempts,
+                "verification": {
+                    "status": verification_status,
+                    "citations_live": live,
+                    "citations_lost": lost,
+                    "semantic_entailment": "not_evaluated",
+                },
+                "created_at": run.created_at,
+                "updated_at": run.updated_at,
+                "completed_at": run.completed_at,
+            }
+        )
+    return {
+        "items": items,
+        "pagination": {"limit": limit, "offset": offset, "total": total},
+    }
 
 
 async def get_question_run(

@@ -6,7 +6,13 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .env
+.env.local
 .local/
+node_modules/
+.front-check/
+.impeccable/review/
+web/test-results/
+web/playwright-report/
 *.egg-info/
 dist/
 build/

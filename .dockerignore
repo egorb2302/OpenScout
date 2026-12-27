@@ -1,6 +1,13 @@
 .git
 .venv
 .env
+web/node_modules
+web/dist
+web/playwright-report
+web/test-results
+.impeccable
+.local
+.front-check
 __pycache__
 *.pyc
 .pytest_cache

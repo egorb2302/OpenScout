@@ -1,0 +1,98 @@
+{
+  "fixture_revision": "s09-manual-10-v1",
+  "title": "Manual ten vacancy trial",
+  "description": "Ten synthetic vacancies plus one resume, one course and one note for the independent S09 manual tally",
+  "documents": [
+    {
+      "key": "v1",
+      "kind": "vacancy",
+      "title": "RAG Engineer - Vector Grove Labs",
+      "metadata": {"role": "RAG Engineer", "employer": "Vector Grove Labs", "work_mode": "remote", "language": "en", "posted_at": "2026-11-05"},
+      "content": "Vector Grove Labs is looking for a RAG Engineer to own its knowledge assistant.\n\nWork mode: remote. Posted: 2026-11-05.\n\nRequirements (required):\n- Python: production experience building backend services.\n- RAG: hands-on experience evaluating retrieval-augmented generation pipelines, including retrieval metrics and answer grounding.\n\nPreferred:\n- Experience with PostgreSQL.\n"
+    },
+    {
+      "key": "v2",
+      "kind": "vacancy",
+      "title": "Applied AI Engineer - Northwind Analytics",
+      "metadata": {"role": "Applied AI Engineer", "employer": "Northwind Analytics", "work_mode": "hybrid", "language": "en", "posted_at": "2026-11-03"},
+      "content": "Northwind Analytics is hiring an Applied AI Engineer for its document intelligence team.\n\nWork mode: hybrid. Posted: 2026-11-03.\n\nRequirements (required):\n- Strong Python engineering experience in commercial projects.\n\nNice to have (preferred):\n- Experience evaluating RAG pipelines (retrieval-augmented generation) and their answer quality.\n"
+    },
+    {
+      "key": "v3",
+      "kind": "vacancy",
+      "title": "ML Engineer - Quiet Current AI",
+      "metadata": {"role": "ML Engineer", "employer": "Quiet Current AI", "work_mode": "remote", "language": "en", "posted_at": "2026-11-04"},
+      "content": "Quiet Current AI is hiring an ML Engineer for its evaluation team.\n\nWork mode: remote. Posted: 2026-11-04.\n\nRequirements (required):\n- Python engineering experience.\n\nNice to have (preferred):\n- Experience with SQL.\n"
+    },
+    {
+      "key": "v4",
+      "kind": "vacancy",
+      "title": "Retrieval Engineer - Summit Meridian Search",
+      "metadata": {"role": "Retrieval Engineer", "employer": "Summit Meridian Search", "work_mode": "remote", "language": "en", "posted_at": "2026-11-03"},
+      "content": "Summit Meridian Search is hiring a Retrieval Engineer for its search platform.\n\nWork mode: remote. Posted: 2026-11-03.\n\nRequirements (required):\n- Python engineering experience.\n- SQL query design.\n\nNice to have (preferred):\n- Experience evaluating RAG pipelines.\n"
+    },
+    {
+      "key": "v5",
+      "kind": "vacancy",
+      "title": "Senior Data Engineer - Cedar Peak Retail",
+      "metadata": {"role": "Senior Data Engineer", "employer": "Cedar Peak Retail", "work_mode": "hybrid", "language": "en", "posted_at": "2026-11-03"},
+      "content": "Cedar Peak Retail is hiring a Senior Data Engineer for its analytics platform.\n\nWork mode: hybrid. Posted: 2026-11-03.\n\nRequirements (required):\n- Python engineering experience.\n- PostgreSQL schema design.\n- Docker container operations.\n\nNice to have (preferred):\n- Experience with SQL.\n"
+    },
+    {
+      "key": "v6",
+      "kind": "vacancy",
+      "title": "Product Analyst - Harborlight Fintech",
+      "metadata": {"role": "Product Analyst", "employer": "Harborlight Fintech", "work_mode": "remote", "language": "en", "posted_at": "2026-11-02"},
+      "content": "Harborlight Fintech is hiring a Product Analyst for its reporting team.\n\nWork mode: remote. Posted: 2026-11-02.\n\nRequirements (required):\n- SQL analytics experience.\n- Python reporting experience.\n\nNice to have (preferred):\n- React interface experience.\n"
+    },
+    {
+      "key": "v7",
+      "kind": "vacancy",
+      "title": "Frontend Platform Engineer - Juniper Grid",
+      "metadata": {"role": "Frontend Platform Engineer", "employer": "Juniper Grid", "work_mode": "remote", "language": "en", "posted_at": "2026-11-02"},
+      "content": "Juniper Grid is hiring a Frontend Platform Engineer for its design-system team.\n\nWork mode: remote. Posted: 2026-11-02.\n\nRequirements (required):\n- TypeScript commercial experience building web applications.\n- React component development.\n\nNice to have (preferred):\n- Experience with Docker.\n"
+    },
+    {
+      "key": "v8",
+      "kind": "vacancy",
+      "title": "Alternative Java - Alt Co",
+      "metadata": {"role": "Platform Engineer", "employer": "Alt Co", "work_mode": "remote", "language": "en", "posted_at": "2026-11-02"},
+      "content": "Alt Co is hiring a Platform Engineer for services.\n\nWork mode: remote. Posted: 2026-11-02.\n\nRequirements (required):\n- Java or Kotlin for backend services.\n\nNice to have (preferred):\n- Java application tuning.\n"
+    },
+    {
+      "key": "v9",
+      "kind": "vacancy",
+      "title": "Backend Engineer - Duplicate Python Co",
+      "metadata": {"role": "Backend Engineer", "employer": "Duplicate Python Co", "work_mode": "remote", "language": "en", "posted_at": "2026-11-01"},
+      "content": "Duplicate Python Co is hiring a Backend Engineer for services.\n\nWork mode: remote. Posted: 2026-11-01.\n\nRequirements (required):\n- Python engineering experience.\n- Python service development.\n\nNice to have (preferred):\n- Python scripting.\n"
+    },
+    {
+      "key": "v10",
+      "kind": "vacancy",
+      "title": "Platform Engineer - Scope Co",
+      "metadata": {"role": "Platform Engineer", "employer": "Scope Co", "work_mode": "remote", "language": "en", "posted_at": "2026-11-01"},
+      "content": "Scope Co is hiring a Platform Engineer for services.\n\nWork mode: remote. Posted: 2026-11-01.\n\nRequirements (required):\n- Python engineering experience.\n- Docker deployment experience.\n\nNice to have (preferred):\n- SQL reporting experience.\n"
+    },
+    {
+      "key": "resume",
+      "kind": "resume",
+      "title": "Resume - Synthetic Candidate",
+      "metadata": {"language": "en", "evidence_type": "resume"},
+      "content": "Synthetic Candidate - Backend Engineer\n\nSummary\nBackend engineer with two years of commercial experience.\n\nExperience\n- Built Python services for production reporting.\n- Developed SQL reports and PostgreSQL schemas for monthly operations.\n- Created React panels and TypeScript tooling for reporting.\n\nSkills\n- Python, SQL, PostgreSQL, Docker, TypeScript, React.\n- RAG: no commercial experience claimed. Completed an introductory course only.\n"
+    },
+    {
+      "key": "course",
+      "kind": "course",
+      "title": "Course - Introduction to RAG",
+      "metadata": {"language": "en", "evidence_type": "coursework"},
+      "content": "Introduction to Retrieval-Augmented Generation (RAG).\n\nCoursework\n- Completed an introductory course on retrieval-augmented generation (RAG).\n- Covered retrieval metrics and answer grounding at a basic level.\n"
+    },
+    {
+      "key": "note",
+      "kind": "note",
+      "title": "Note - Relocation checklist",
+      "metadata": {"language": "en"},
+      "content": "Personal note about relocation and scheduling.\n\nThis note mentions Python and RAG only as planning notes.\n"
+    }
+  ]
+}

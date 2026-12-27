@@ -1,16 +1,17 @@
 import json
 import logging
 import time
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 
 from scout.api.jobs_routes import _read_json_body, _validate_model
 from scout.api.routes import SessionDep, SettingsDep
 from scout.api.schemas import (
     PassageOut,
     QuestionRequest,
+    QuestionRunListOut,
     QuestionRunOut,
     SearchCompareOut,
     SearchCompareRequest,
@@ -20,7 +21,8 @@ from scout.api.schemas import (
 from scout.db import consistent_read_transaction
 from scout.errors import ApiError
 from scout.ingestion import validate_idempotency_key
-from scout.rag import create_question_run, get_question_run
+from scout.limits import MAX_QUERY_OFFSET
+from scout.rag import create_question_run, get_question_run, list_question_runs
 from scout.search import (
     QueryEmbeddingError,
     compare_search_corpus,
@@ -238,6 +240,18 @@ async def create_question_route(
         provided_fields=provided_fields,
         question_raw=payload.question,
     )
+
+
+@router.get("/spaces/{space_id}/runs", response_model=QuestionRunListOut)
+async def list_runs_route(
+    space_id: UUID,
+    settings: SettingsDep,
+    session: SessionDep,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0, le=MAX_QUERY_OFFSET)] = 0,
+) -> dict[str, Any]:
+    async with consistent_read_transaction(session):
+        return await list_question_runs(session, space_id, settings.owner_id, limit, offset)
 
 
 @router.get("/runs/{run_id}", response_model=QuestionRunOut)

@@ -185,6 +185,7 @@ def make_settings(
     database_url: str | None = None,
     owner_id: Any = None,
     storage_dir: Any = None,
+    web_dist_dir: Any = None,
     job_lease_seconds: int | None = None,
     job_max_attempts: int | None = None,
     parse_timeout_seconds: float | None = None,
@@ -222,6 +223,8 @@ def make_settings(
         kwargs["owner_id"] = owner_id
     if storage_dir is not None:
         kwargs["storage_dir"] = storage_dir
+    if web_dist_dir is not None:
+        kwargs["web_dist_dir"] = web_dist_dir
     if job_lease_seconds is not None:
         kwargs["job_lease_seconds"] = job_lease_seconds
     if job_max_attempts is not None:

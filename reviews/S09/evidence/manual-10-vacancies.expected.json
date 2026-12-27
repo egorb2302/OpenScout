@@ -1,0 +1,46 @@
+{
+  "sample_n": 10,
+  "matched_sources": 10,
+  "matched_unique_documents": 10,
+  "duplicates_removed": 0,
+  "unrecognized_unique_documents": 0,
+  "conflict_count": 1,
+  "conflicts": [
+    {
+      "skill_id": "python",
+      "skill_label": "Python",
+      "conflict_priorities": ["required", "preferred"],
+      "effective_priority": "required",
+      "source_key": "v9"
+    }
+  ],
+  "alternative_groups": [
+    {
+      "skills": ["Java", "Kotlin"],
+      "priority": "required",
+      "quote": "Java or Kotlin for backend services.",
+      "source_key": "v8"
+    }
+  ],
+  "skills": [
+    {"skill_id": "python", "skill_label": "Python", "required_count": 8, "preferred_count": 0, "ambiguous_count": 0, "alternative_count": 0, "conflict_count": 1, "review_required_mentions": 0, "required_share": 0.8, "preferred_share": 0.0, "ambiguous_share": 0.0, "profile_status": "confirmed", "learning_only_count": 0},
+    {"skill_id": "sql", "skill_label": "SQL", "required_count": 2, "preferred_count": 3, "ambiguous_count": 0, "alternative_count": 0, "conflict_count": 0, "review_required_mentions": 0, "required_share": 0.2, "preferred_share": 0.3, "ambiguous_share": 0.0, "profile_status": "confirmed", "learning_only_count": 0},
+    {"skill_id": "docker", "skill_label": "Docker", "required_count": 2, "preferred_count": 1, "ambiguous_count": 0, "alternative_count": 0, "conflict_count": 0, "review_required_mentions": 0, "required_share": 0.2, "preferred_share": 0.1, "ambiguous_share": 0.0, "profile_status": "not_confirmed", "learning_only_count": 0},
+    {"skill_id": "rag", "skill_label": "RAG", "required_count": 1, "preferred_count": 2, "ambiguous_count": 0, "alternative_count": 0, "conflict_count": 0, "review_required_mentions": 0, "required_share": 0.1, "preferred_share": 0.2, "ambiguous_share": 0.0, "profile_status": "not_confirmed", "learning_only_count": 2},
+    {"skill_id": "postgresql", "skill_label": "PostgreSQL", "required_count": 1, "preferred_count": 1, "ambiguous_count": 0, "alternative_count": 0, "conflict_count": 0, "review_required_mentions": 0, "required_share": 0.1, "preferred_share": 0.1, "ambiguous_share": 0.0, "profile_status": "not_confirmed", "learning_only_count": 0},
+    {"skill_id": "react", "skill_label": "React", "required_count": 1, "preferred_count": 1, "ambiguous_count": 0, "alternative_count": 0, "conflict_count": 0, "review_required_mentions": 0, "required_share": 0.1, "preferred_share": 0.1, "ambiguous_share": 0.0, "profile_status": "confirmed", "learning_only_count": 0},
+    {"skill_id": "typescript", "skill_label": "TypeScript", "required_count": 1, "preferred_count": 0, "ambiguous_count": 0, "alternative_count": 0, "conflict_count": 0, "review_required_mentions": 0, "required_share": 0.1, "preferred_share": 0.0, "ambiguous_share": 0.0, "profile_status": "not_confirmed", "learning_only_count": 0},
+    {"skill_id": "java", "skill_label": "Java", "required_count": 0, "preferred_count": 1, "ambiguous_count": 0, "alternative_count": 0, "conflict_count": 0, "review_required_mentions": 0, "required_share": 0.0, "preferred_share": 0.1, "ambiguous_share": 0.0, "profile_status": "not_confirmed", "learning_only_count": 0},
+    {"skill_id": "kotlin", "skill_label": "Kotlin", "required_count": 0, "preferred_count": 0, "ambiguous_count": 0, "alternative_count": 1, "conflict_count": 0, "review_required_mentions": 0, "required_share": 0.0, "preferred_share": 0.0, "ambiguous_share": 0.0, "profile_status": "not_confirmed", "learning_only_count": 0}
+  ],
+  "profile_classifications": {
+    "rag": "not_confirmed",
+    "rag_learning_only_evidence": 2,
+    "python": "confirmed",
+    "sql": "confirmed",
+    "react": "confirmed",
+    "docker": "not_confirmed",
+    "postgresql": "not_confirmed",
+    "typescript": "not_confirmed"
+  }
+}

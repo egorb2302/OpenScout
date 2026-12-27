@@ -1,0 +1,317 @@
+[
+  {
+    "view": "320",
+    "route": "home",
+    "height": 924,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "320",
+    "route": "materials",
+    "height": 915,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "320",
+    "route": "materials-empty",
+    "height": 669,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "320",
+    "route": "research",
+    "height": 1030,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "320",
+    "route": "research-run",
+    "height": 2466,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "320",
+    "route": "compare",
+    "height": 2691,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "320",
+    "route": "runs",
+    "height": 2802,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "320",
+    "route": "runs-empty",
+    "height": 640,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "320",
+    "route": "demo",
+    "height": 2051,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "375",
+    "route": "home",
+    "height": 887,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "375",
+    "route": "materials",
+    "height": 871,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "375",
+    "route": "materials-empty",
+    "height": 812,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "375",
+    "route": "research",
+    "height": 1008,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "375",
+    "route": "research-run",
+    "height": 2108,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "375",
+    "route": "compare",
+    "height": 2241,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "375",
+    "route": "runs",
+    "height": 2520,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "375",
+    "route": "runs-empty",
+    "height": 812,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "375",
+    "route": "demo",
+    "height": 1965,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1280",
+    "route": "home",
+    "height": 800,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1280",
+    "route": "materials",
+    "height": 800,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1280",
+    "route": "materials-empty",
+    "height": 800,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1280",
+    "route": "research",
+    "height": 800,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1280",
+    "route": "research-run",
+    "height": 800,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1280",
+    "route": "compare",
+    "height": 800,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1280",
+    "route": "runs",
+    "height": 800,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1280",
+    "route": "runs-empty",
+    "height": 800,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1280",
+    "route": "demo",
+    "height": 800,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1440",
+    "route": "home",
+    "height": 900,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1440",
+    "route": "materials",
+    "height": 900,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1440",
+    "route": "materials-empty",
+    "height": 900,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1440",
+    "route": "research",
+    "height": 900,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1440",
+    "route": "research-run",
+    "height": 900,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1440",
+    "route": "compare",
+    "height": 900,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1440",
+    "route": "runs",
+    "height": 900,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1440",
+    "route": "runs-empty",
+    "height": 900,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1440",
+    "route": "demo",
+    "height": 900,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1920",
+    "route": "home",
+    "height": 1080,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1920",
+    "route": "materials",
+    "height": 1080,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1920",
+    "route": "materials-empty",
+    "height": 1080,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1920",
+    "route": "research",
+    "height": 1080,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1920",
+    "route": "research-run",
+    "height": 1080,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1920",
+    "route": "compare",
+    "height": 1080,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1920",
+    "route": "runs",
+    "height": 1080,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1920",
+    "route": "runs-empty",
+    "height": 1080,
+    "scrollX": 0,
+    "bad": []
+  },
+  {
+    "view": "1920",
+    "route": "demo",
+    "height": 1080,
+    "scrollX": 0,
+    "bad": []
+  }
+]
