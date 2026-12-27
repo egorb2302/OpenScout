@@ -243,6 +243,11 @@ async def test_cancelled_reservation_and_expired_fence_leave_decision_to_expiry(
             assert cancelled["calls"][0]["status"] == "cancelled"
             assert cancelled["calls"][0]["outcome"] == "not_dispatched"
             assert cancelled["calls"][0]["cost_estimate"] is None
+            assert cancelled["usage"]["outcome"] == "not_dispatched"
+            assert cancelled["usage"]["cost_estimate"] is None
+            assert cancelled["usage"]["input_tokens"] is None
+            assert cancelled["usage"]["output_tokens"] is None
+            assert cancelled["usage"]["latency_ms"] == 0.0
             assert await expire_due_question_runs(app.state.sessionmaker, app.state.settings) == 0
             still = (await client.get(f"/api/v1/runs/{run_id}")).json()
             assert still["error_code"] == "run_timeout"
@@ -289,6 +294,68 @@ async def test_cancelled_reservation_and_expired_fence_leave_decision_to_expiry(
     await app.state.engine.dispose()
 
 
+async def test_cancelled_repair_reservation_keeps_dispatched_usage(test_url: str, tmp_path) -> None:
+    with _StubLive() as stub:
+        kwargs = live_settings(
+            test_url,
+            stub.base_url,
+            job_lease_seconds=30,
+            live_model_input_cost_per_mtok=1.0,
+            live_model_output_cost_per_mtok=2.0,
+        )
+        app = s05_app(test_url, OWNER_A, storage_dir=tmp_path / "storage", **kwargs)
+        async with asgi_client(app) as client:
+            space = await create_workspace(client, "S05 cancel repair")
+            await indexed_source(client, space["id"], kind="vacancy", title="A", content=CONTENT_A)
+            created = await ask_question(
+                client, space["id"], "Where is commercial RAG evaluation required?", "cancel-repair"
+            )
+            assert created.status_code == 202
+            run_id = UUID(created.json()["run_id"])
+            deadline_at = await _seed_repair_reserved_answering_run(app, run_id)
+            from scout.rag_worker import ClaimedRun
+
+            claimed = ClaimedRun(
+                run_id=run_id,
+                workspace_id=UUID(space["id"]),
+                owner_id=OWNER_A,
+                question="q",
+                top_k=5,
+                provider="live",
+                model_id="stub-model-1",
+                live_config_hash="a" * 64,
+                filters={},
+                attempt=1,
+                max_attempts=3,
+                claim_epoch=1,
+                deadline_at=deadline_at,
+            )
+            await _cancel_or_leave_reservation(
+                app.state.sessionmaker, app.state.settings, claimed, 2, "run_timeout"
+            )
+            cancelled = (await client.get(f"/api/v1/runs/{run_id}")).json()
+            assert cancelled["status"] == "failed"
+            assert cancelled["error_code"] == "run_timeout"
+            assert cancelled["model_call_count"] == 2
+            assert cancelled["validation_attempts"] == 1
+            assert cancelled["calls"][0]["status"] == "completed"
+            assert cancelled["calls"][0]["outcome"] == "invalid_output"
+            assert cancelled["calls"][1]["kind"] == "repair"
+            assert cancelled["calls"][1]["status"] == "cancelled"
+            assert cancelled["calls"][1]["outcome"] == "not_dispatched"
+            assert cancelled["calls"][1]["cost_estimate"] is None
+            assert cancelled["usage"]["outcome"] == "run_timeout"
+            assert cancelled["usage"]["input_tokens"] == 15
+            assert cancelled["usage"]["output_tokens"] == 7
+            assert cancelled["usage"]["cost_estimate"] == pytest.approx(
+                (15 * 1.0 + 7 * 2.0) / 1_000_000.0
+            )
+            assert cancelled["usage"]["latency_ms"] == 250.0
+            listed = (await client.get(f"/api/v1/spaces/{space['id']}/runs")).json()
+            assert listed["items"][0]["usage"] == cancelled["usage"]
+    await app.state.engine.dispose()
+
+
 async def _seed_reserved_answering_run(
     app, run_id: UUID, *, claim_epoch: int, expired_lease: bool = False
 ):
@@ -324,6 +391,64 @@ async def _seed_reserved_answering_run(
                 output_tokens=None,
                 cost_estimate=None,
                 reserved_cost_usd=0.0,
+                latency_ms=None,
+                started_at=now,
+                completed_at=None,
+            )
+        )
+    return datetime.now(UTC) + __import__("datetime").timedelta(seconds=60)
+
+
+async def _seed_repair_reserved_answering_run(app, run_id: UUID) -> datetime:
+    async with app.state.sessionmaker() as session, session.begin():
+        now = await _now(session)
+        await session.execute(
+            text(
+                "UPDATE question_runs SET status='answering', attempt=1, claim_epoch=1, "
+                "lease_until=clock_timestamp() + interval '30 seconds', "
+                "lease_renewed_at=clock_timestamp(), "
+                "deadline_at=clock_timestamp() + interval '60 seconds', "
+                "error_code=NULL, completed_at=NULL, outcome=NULL, evidence_lost=false, "
+                "model_call_count=2, validation_attempts=1, usage=NULL, "
+                "updated_at=clock_timestamp() WHERE id=:id"
+            ),
+            {"id": run_id},
+        )
+        session.add(
+            QuestionRunCall(
+                id=__import__("uuid").uuid4(),
+                run_id=run_id,
+                call_index=1,
+                kind="initial",
+                claim_epoch=1,
+                status="completed",
+                outcome="invalid_output",
+                error_code=None,
+                validation_errors=["invalid_schema"],
+                input_tokens=15,
+                output_tokens=7,
+                cost_estimate=(15 * 1.0 + 7 * 2.0) / 1_000_000.0,
+                reserved_cost_usd=0.01,
+                latency_ms=250.0,
+                started_at=now,
+                completed_at=now,
+            )
+        )
+        session.add(
+            QuestionRunCall(
+                id=__import__("uuid").uuid4(),
+                run_id=run_id,
+                call_index=2,
+                kind="repair",
+                claim_epoch=1,
+                status="reserved",
+                outcome=None,
+                error_code=None,
+                validation_errors=[],
+                input_tokens=None,
+                output_tokens=None,
+                cost_estimate=None,
+                reserved_cost_usd=0.01,
                 latency_ms=None,
                 started_at=now,
                 completed_at=None,

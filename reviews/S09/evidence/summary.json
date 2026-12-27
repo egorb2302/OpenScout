@@ -7,7 +7,7 @@
           "body": {
             "code": "demo_corpus_unavailable",
             "message": "Demo corpus is unavailable or does not match the recorded answer.",
-            "request_id": "da1f5ff5ca1b0ae8e48bac5f5dae6256",
+            "request_id": "3fbf2453004d5d4dfc5d44d44d041674",
             "retryable": false
           },
           "status": 409
@@ -115,13 +115,13 @@
     },
     "delayed_source_keeps_api_responsive": {
       "detail": {
-        "active_meta_sample_count": 33,
-        "active_sample_count": 66,
-        "detection_offset_ms": 72.653,
-        "max_active_probe_duration_ms": 29.722,
-        "max_active_sample_end_ms": 2006.28,
-        "min_active_sample_start_ms": 47.995,
-        "pull_completed_offset_ms": 2040.265,
+        "active_meta_sample_count": 32,
+        "active_sample_count": 64,
+        "detection_offset_ms": 85.448,
+        "max_active_probe_duration_ms": 34.764,
+        "max_active_sample_end_ms": 2006.824,
+        "min_active_sample_start_ms": 52.809,
+        "pull_completed_offset_ms": 2040.155,
         "pull_start_offset_ms": 0.0
       },
       "passed": true
@@ -140,7 +140,7 @@
         "ask_known": {
           "code": "live_unavailable",
           "message": "Live model integration is not available in Scout S01.",
-          "request_id": "8914b1e6b2f9539904e9a8b3ad133539",
+          "request_id": "1cbb32ac898a65d8c9d813af2ade4889",
           "retryable": false
         },
         "demo_statuses": [
@@ -186,9 +186,9 @@
     },
     "logs_content_free": {
       "detail": {
-        "delay_log_bytes": 13499,
+        "delay_log_bytes": 13131,
         "delay_log_contains_document_content": false,
-        "demo_log_bytes": 43608,
+        "demo_log_bytes": 43616,
         "demo_log_contains_document_content": false,
         "demo_log_contains_sentinels": false,
         "demo_log_has_access_log": false,
@@ -203,7 +203,7 @@
           "upgrade",
           "head"
         ],
-        "elapsed_ms": 1949.275,
+        "elapsed_ms": 1592.112,
         "returncode": 0,
         "stderr": "",
         "stdout": ""
@@ -367,18 +367,18 @@
     "s09_ui_trial": {
       "detail": {
         "asset_cache_control": "public, max-age=31536000, immutable",
-        "asset_path": "/assets/index-B5uyJ6_-.js",
+        "asset_path": "/assets/index-CrgUxeQX.js",
         "asset_status": 200,
         "command": {
           "command": [
             "D:\\Program Files\\dev\\node.EXE",
             "scripts/s09_ui_trial.mjs",
             "--base-url",
-            "http://127.0.0.1:65181",
+            "http://127.0.0.1:54981",
             "--evidence-dir",
             "D:\\projwcts\\OpenScout\\reviews\\S09\\evidence"
           ],
-          "elapsed_ms": 17249.497,
+          "elapsed_ms": 17483.328,
           "returncode": 0,
           "stderr": "",
           "stdout": "{\"passed\":true,\"report\":\"D:\\\\projwcts\\\\OpenScout\\\\reviews\\\\S09\\\\evidence\\\\s09-ui-trial.json\",\"checks\":{\"empty_root_ready\":true,\"created_workspace\":true,\"three_starters\":true,\"three_starters_ready\":true,\"research_ready\":true,\"exact_citation_highlight\":true,\"run_id\":true,\"report_created\":true,\"small_sample_warning\":true,\"override_saved\":true,\"export_filename\":true,\"export_content\":true,\"runs_history\":true,\"run_detail\":true,\"demo_labelled\":true,\"demo_answer\":true,\"demo_exact_citation\":true,\"empty_browser_storage\":true,\"no_horizontal_overflow\":true,\"no_console_errors\":true},\"console_errors\":[]}"
@@ -387,7 +387,7 @@
         "index_status": 200,
         "spa_route_status": 200,
         "trial": {
-          "base_url": "http://127.0.0.1:65181",
+          "base_url": "http://127.0.0.1:54981",
           "checks": {
             "created_workspace": true,
             "demo_answer": true,
@@ -412,8 +412,8 @@
           },
           "citation_highlight_excerpt": "Requirements (required):\n- Python: production experience building backend services.",
           "console_errors": [],
-          "export_excerpt": "# Scout career report\n\n- Report ID: `6f3901b8-bfbf-4621-b9ba-4a2b81fe7484`\n- Report date (UTC): 2026-12-27T18:59:29.492862Z\n- Workspace ID: `e1cbec21-0541-4dd6-9b68-fdd43d55c753`\n- Dictionary revision: scout\\-skills\\-v1\n- Extractor revision: vacancy\\-rules\\-v1\n- Schema revision: career\\-extraction\\-v1\n\n## Filters\n\ndirection: RAG; languages: any; work_modes: any; posted_from: any; posted_to: any\n\n#",
-          "export_filename": "scout-report-6f3901b8-bfbf-4621-b9ba-4a2b81fe7484-2026-12-27.md",
+          "export_excerpt": "# Scout career report\n\n- Report ID: `8a475d9f-8a2e-4035-88bc-f590bf1219d4`\n- Report date (UTC): 2026-12-27T19:23:54.384996Z\n- Workspace ID: `4bf8f6d5-9f4e-42f7-9fa6-cadf0edde26d`\n- Dictionary revision: scout\\-skills\\-v1\n- Extractor revision: vacancy\\-rules\\-v1\n- Schema revision: career\\-extraction\\-v1\n\n## Filters\n\ndirection: RAG; languages: any; work_modes: any; posted_from: any; posted_to: any\n\n#",
+          "export_filename": "scout-report-8a475d9f-8a2e-4035-88bc-f590bf1219d4-2026-12-27.md",
           "overflow": [
             {
               "body": 0,
@@ -436,37 +436,37 @@
             {
               "body": 0,
               "doc": 0,
-              "route": "/spaces/e1cbec21-0541-4dd6-9b68-fdd43d55c753/materials",
+              "route": "/spaces/4bf8f6d5-9f4e-42f7-9fa6-cadf0edde26d/materials",
               "width": 320
             },
             {
               "body": 0,
               "doc": 0,
-              "route": "/spaces/e1cbec21-0541-4dd6-9b68-fdd43d55c753/materials",
+              "route": "/spaces/4bf8f6d5-9f4e-42f7-9fa6-cadf0edde26d/materials",
               "width": 375
             },
             {
               "body": 0,
               "doc": 0,
-              "route": "/spaces/e1cbec21-0541-4dd6-9b68-fdd43d55c753/materials",
+              "route": "/spaces/4bf8f6d5-9f4e-42f7-9fa6-cadf0edde26d/materials",
               "width": 1440
             },
             {
               "body": 0,
               "doc": 0,
-              "route": "/spaces/e1cbec21-0541-4dd6-9b68-fdd43d55c753/research",
+              "route": "/spaces/4bf8f6d5-9f4e-42f7-9fa6-cadf0edde26d/research",
               "width": 375
             },
             {
               "body": 0,
               "doc": 0,
-              "route": "/spaces/e1cbec21-0541-4dd6-9b68-fdd43d55c753/compare?report=6f3901b8-bfbf-4621-b9ba-4a2b81fe7484",
+              "route": "/spaces/4bf8f6d5-9f4e-42f7-9fa6-cadf0edde26d/compare?report=8a475d9f-8a2e-4035-88bc-f590bf1219d4",
               "width": 375
             },
             {
               "body": 0,
               "doc": 0,
-              "route": "/spaces/e1cbec21-0541-4dd6-9b68-fdd43d55c753/runs",
+              "route": "/spaces/4bf8f6d5-9f4e-42f7-9fa6-cadf0edde26d/runs",
               "width": 375
             },
             {
@@ -477,14 +477,14 @@
             }
           ],
           "passed": true,
-          "report_id": "6f3901b8-bfbf-4621-b9ba-4a2b81fe7484",
-          "run_id": "d57080d4-b87a-4245-afe7-eee493a8aa02",
+          "report_id": "8a475d9f-8a2e-4035-88bc-f590bf1219d4",
+          "run_id": "8884b331-cdd9-4d9a-91e2-37fafe012199",
           "screenshots": [
             "ui-trial/01-research-citation.png",
             "ui-trial/02-compare-override.png",
             "ui-trial/03-runs-detail.png"
           ],
-          "workspace_id": "e1cbec21-0541-4dd6-9b68-fdd43d55c753"
+          "workspace_id": "4bf8f6d5-9f4e-42f7-9fa6-cadf0edde26d"
         },
         "unknown_api_code": "not_found",
         "unknown_api_status": 404

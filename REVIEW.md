@@ -68,7 +68,7 @@ S09 evidence lives under `reviews/S09/evidence/` (gate manifest/rules copies, se
 
 - Single local owner model with no public authentication; loopback-bound server and owner id from server configuration. Deployment, backups, S10 case and external integrations are out of scope.
 - Demo mode uses synthetic data and pre-recorded answers; no live model, paid call, external telemetry or deploy is used in tests/acceptance. Personal multi-workspace isolation is enforced server-side.
-- S07 extraction/profile classification are conservative deterministic logic; `semantic_entailment` remains `not_evaluated`. Cost `null` is shown as a dash with "Tariff not configured"; zero simulated reference cost is `$0.00` with simulated marker.
+- S07 extraction/profile classification are conservative deterministic logic; `semantic_entailment` remains `not_evaluated`. Cost `null` is shown as a dash with the applicable reason (`Tariff not configured`, `Provider usage not reported`, `Ended without recorded usage` or `Not dispatched`); zero simulated reference cost is `$0.00` with simulated marker; positive costs below `$0.0001` render as `<$0.0001`.
 - Learning status stays `pending` until Egor completes the React-to-SQL walkthrough and stale-response exercise.
 
 ## S07 — Career Matrix

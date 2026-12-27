@@ -1179,6 +1179,18 @@ def build_usage_from_calls(
             else _zero_or_none_cost(settings, 0, 0),
             outcome="skipped_no_evidence",
         )
+    dispatched = [call for call in calls if call.outcome != "not_dispatched"]
+    if not dispatched:
+        return usage_dict(
+            provider=provider,
+            model_id=model_id,
+            latency_ms=0.0,
+            input_tokens=None,
+            output_tokens=None,
+            cost_estimate=None,
+            outcome="not_dispatched",
+        )
+    calls = dispatched
     latency = sum(float(call.latency_ms or 0.0) for call in calls)
     if calls and all(
         call.input_tokens is not None and call.output_tokens is not None for call in calls

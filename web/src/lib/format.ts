@@ -101,7 +101,8 @@ export function runCallCostLabel(call: {
     : "Tariff not configured";
 }
 
-function missingCostReason(usage: Usage): "usage" | "tariff" {
+function missingCostReason(usage: Usage): "usage" | "tariff" | "not_dispatched" {
+  if (usage.outcome === "not_dispatched") return "not_dispatched";
   if (usage.outcome === "model_cost_limit_unverifiable") return "tariff";
   if (
     usage.outcome === "model_cost_unknown" ||
@@ -124,9 +125,15 @@ export function costView(usage: Usage | null | undefined, status?: string): Cost
     };
   }
   if (usage.cost_estimate === null || usage.cost_estimate === undefined) {
+    const reason = missingCostReason(usage);
     return {
       text: "—",
-      note: missingCostReason(usage) === "usage" ? "Provider usage not reported" : "Tariff not configured",
+      note:
+        reason === "not_dispatched"
+          ? "Not dispatched"
+          : reason === "usage"
+            ? "Provider usage not reported"
+            : "Tariff not configured",
       simulatedZero: false,
       known: false,
     };
@@ -530,6 +537,12 @@ export function runCostSummary(
       item.usage?.cost_estimate === null &&
       missingCostReason(item.usage as Usage) === "tariff",
   ).length;
+  const notDispatchedCount = items.filter(
+    (item) =>
+      Boolean(item.usage) &&
+      item.usage?.cost_estimate === null &&
+      missingCostReason(item.usage as Usage) === "not_dispatched",
+  ).length;
   const simulatedZeroCount = items.filter(
     (item) =>
       (item.simulated || item.provider === "reference") &&
@@ -548,6 +561,13 @@ export function runCostSummary(
     }
     if (finalNoUsageCount > 0) {
       parts.push(`${finalNoUsageCount} ${pluralize(finalNoUsageCount, "run")} ended without recorded usage`);
+    }
+    if (notDispatchedCount > 0) {
+      parts.push(
+        notDispatchedCount === items.length
+          ? "Not dispatched"
+          : `${notDispatchedCount} ${pluralize(notDispatchedCount, "run")} not dispatched`,
+      );
     }
     if (unknownUsageCount > 0) {
       parts.push(
@@ -580,6 +600,9 @@ export function runCostSummary(
   }
   if (finalNoUsageCount > 0) {
     parts.push(`${finalNoUsageCount} ${pluralize(finalNoUsageCount, "run")} ended without recorded usage`);
+  }
+  if (notDispatchedCount > 0) {
+    parts.push(`${notDispatchedCount} ${pluralize(notDispatchedCount, "run")} not dispatched`);
   }
   if (unknownUsageCount > 0) {
     parts.push(`${unknownUsageCount} ${pluralize(unknownUsageCount, "run")} without provider usage`);

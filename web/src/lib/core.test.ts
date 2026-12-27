@@ -497,8 +497,52 @@ describe("run cost summary", () => {
     expect(
       costView(usage({ cost_estimate: null, input_tokens: null, output_tokens: null, outcome: "model_cost_unknown" })).note,
     ).toBe("Provider usage not reported");
+    expect(costView(usage({ cost_estimate: null, input_tokens: null, output_tokens: null, outcome: "not_dispatched" }))).toEqual(
+      {
+        text: "—",
+        note: "Not dispatched",
+        simulatedZero: false,
+        known: false,
+      },
+    );
     expect(costView(null, "failed").note).toBe("Ended without recorded usage");
     expect(costView(null, "queued").note).toBe("Not available yet");
+  });
+
+  it("labels runs cancelled before dispatch separately from missing usage", () => {
+    const notDispatched = usage({
+      cost_estimate: null,
+      input_tokens: null,
+      output_tokens: null,
+      outcome: "not_dispatched",
+    });
+    expect(runCostSummary([{ usage: notDispatched, simulated: false, provider: "live", status: "failed" }])).toEqual({
+      text: "—",
+      note: "Not dispatched",
+    });
+    expect(
+      runCostSummary([
+        { usage: notDispatched, simulated: false, provider: "live", status: "failed" },
+        {
+          usage: usage({ cost_estimate: null, input_tokens: null, output_tokens: null, outcome: "model_cost_unknown" }),
+          simulated: false,
+          provider: "live",
+          status: "failed",
+        },
+      ]),
+    ).toEqual({
+      text: "—",
+      note: "1 run not dispatched · 1 run without provider usage",
+    });
+    expect(
+      runCostSummary([
+        { usage: usage({ cost_estimate: 0.0123 }), simulated: false, provider: "live", status: "ready" },
+        { usage: notDispatched, simulated: false, provider: "live", status: "failed" },
+      ]),
+    ).toEqual({
+      text: "$0.0123",
+      note: "1 run not dispatched",
+    });
   });
 
   it("labels reserved calls before checking empty token usage", () => {
