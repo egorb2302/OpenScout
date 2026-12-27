@@ -1,0 +1,111 @@
+{
+  "date": "2026-12-27",
+  "base": "b1509a48376e91ef5ada9249e7860f6bdcad91f0",
+  "changed_file_sha256_lf": {
+    "src/scout/career.py": "def74c66d58730c96ca06bcabc008a845a0977ab60542c798a815e352d960155",
+    "src/scout/career_extract.py": "8b36edf9f0832e5131010aae38025af329e26d5316c155c1473cce32f5276c14",
+    "src/scout/contacts.py": "b649e1bba8b8655cbd4efdc7c96f736cd4038b7328bac507020b0f25ed0eaae2",
+    "src/scout/evaluation/dataset.py": "cbef3d0e11fc9db926991e8a9fecbabe515cf50b08c5e2cb187a5e6962c9e078",
+    "src/scout/evaluation/ids.py": "2fe0ba9744e8fffde33f13238190469f6d60e4af4b83c256af95e504ddd8fd89",
+    "src/scout/evaluation/manual.py": "35dd2055ef1d54dddefa59690a9d931ad4c1f90e0da63965f88ffbc4977c6cca",
+    "src/scout/evaluation/runner.py": "d508d29db57932ac7a0c60f5ff5f78152ce3e2467688ff86ab762abedd670064",
+    "src/scout/evaluation/traces.py": "4920f7fdc3b82edfb0aefda60198a5d9d7feb8dd832e5267e1874d882f2950b2",
+    "src/scout/evaluation/workspace.py": "b0e707d8862fc08450b0496b27d4f83308e8f12515925eb00dc003225b401871",
+    "src/scout/indexing.py": "39a6e3038748130e6e4a96f018af068b601f69ab44c5900a35f43062ddea550a",
+    "tests/test_s07_api.py": "6b9765829b223466ca565e43c4bebbde04f2819cd985d4b46c89d9329e012054",
+    "tests/test_s07_extraction.py": "9df7f4d7fa6589ecc601c1f776ecae66b2551890d62c13a6271d383a8c058c74",
+    "tests/test_s08_answers.py": "c6edc363cd9a33c5c074ad68de56c9d1a9d21a3435cb87141a52d230681d8138",
+    "tests/test_s08_dataset.py": "aa702de55fca0d90c817dbab703fcf2768c9cafe70a47bb3f6dff96e193741a1",
+    "tests/test_s08_runner.py": "429d74fc7272393a61f000271444c316bcb58512ce9db379a05de3e6928e7c47",
+    "tests/test_s08_workspace.py": "c28f08eb185771c3bcc995605b38822e01d3ec0b6d0b05433a2f017043236586"
+  },
+  "pytest": {
+    "tests": "514",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "time": "523.070"
+  },
+  "quality": [
+    "All checks passed!",
+    "319 files already formatted",
+    "Success: no issues found in 62 source files"
+  ],
+  "acceptance": {
+    "verified_local": {
+      "checks": 21,
+      "all_passed": true,
+      "secret_scan_passed": true
+    },
+    "verified_container": {
+      "checks": 14,
+      "all_passed": true,
+      "secret_scan_passed": true
+    },
+    "release_local": {
+      "checks": 21,
+      "all_passed": true,
+      "secret_scan_passed": true
+    },
+    "release_container": {
+      "checks": 14,
+      "all_passed": true,
+      "secret_scan_passed": true
+    }
+  },
+  "s07": {
+    "report1": {
+      "duplicates_removed": 1,
+      "matched_sources": 4,
+      "matched_unique_documents": 3,
+      "python_required": 2,
+      "rag_learning_only": 2,
+      "rag_preferred": 1,
+      "rag_profile_status": "not_confirmed",
+      "rag_required": 1,
+      "typescript_required": 1,
+      "valid_unique_vacancies": 3
+    },
+    "report2": {
+      "rag_preferred": 1,
+      "rag_required": 0,
+      "rag_required_share": 0.0,
+      "valid_unique_vacancies": 2
+    },
+    "report3": {
+      "rag_preferred": 0,
+      "rag_required": 1
+    }
+  },
+  "s08": {
+    "snapshot_digest": "sha256:009ec7b8e100b365f22159fbfd07519910f39709bf4397c91362c865e11b4dca",
+    "dataset_sha256": "a80fb8aec73e4c75f478304e784460cf00bb0cfe2c48f8135e0b878fa662ddf8",
+    "correct_refusals": 10,
+    "claims_count": 77,
+    "trace_events": 162,
+    "retrieval": {
+      "hybrid": {
+        "recall_at_5": 0.933333,
+        "mrr": 0.941667
+      },
+      "lexical": {
+        "recall_at_5": 0.933333,
+        "mrr": 0.902778
+      },
+      "vector": {
+        "recall_at_5": 0.9,
+        "mrr": 0.947778
+      }
+    }
+  },
+  "answers": {
+    "live_model": "not_run",
+    "claims_with_reference_overlap": 13,
+    "cited_claims": 77,
+    "citation_reference_overlap_rate": 0.168831,
+    "citations_accepted": 77,
+    "citations_attempted": 77,
+    "fabricated_citations_final": 0,
+    "unanswerable_questions": 10
+  }
+}

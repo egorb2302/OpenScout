@@ -1,5 +1,7 @@
 # S08 Closeout Review Summary
 
+For the subsequent review of `b1509a4` and the corrected local candidate see [S07 and S08 final review](../S08/final-s07-s08.md). The counts and prior review rounds below are historical.
+
 Independent reviewer: real Codex CLI `gpt-6.3-astra` reasoning medium via `D:/Vibecoding/opencode/scripts/codex-review.mjs` (read-only).
 
 ## Module review

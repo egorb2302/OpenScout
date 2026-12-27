@@ -4,7 +4,7 @@ import math
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid5
 
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -710,6 +710,7 @@ async def ensure_chunk_slice(
     config: IndexConfig,
     parser_rev: str,
     now: datetime,
+    stable_namespace: UUID | None = None,
 ) -> tuple[ChunkSlice, list[Chunk]]:
     validate_chunk_slice(
         text,
@@ -779,7 +780,7 @@ async def ensure_chunk_slice(
     await session.flush()
     rows = [
         Chunk(
-            id=uuid4(),
+            id=uuid5(stable_namespace, f"chunk:{draft.position}") if stable_namespace else uuid4(),
             workspace_id=workspace_id,
             source_id=source_id,
             source_version_id=source_version_id,
@@ -822,6 +823,7 @@ async def publish_generation_rows(
     max_attempts: int = 1,
     persist_sync_cache: bool = False,
     activate: bool = True,
+    stable_namespace: UUID | None = None,
 ) -> IndexGeneration:
     slice_row, chunk_rows = await ensure_chunk_slice(
         session,
@@ -834,9 +836,10 @@ async def publish_generation_rows(
         config=config,
         parser_rev=parser_rev,
         now=now,
+        stable_namespace=stable_namespace,
     )
     generation = IndexGeneration(
-        id=uuid4(),
+        id=uuid5(stable_namespace, "generation") if stable_namespace else uuid4(),
         workspace_id=workspace_id,
         owner_id=owner_id,
         source_id=source_id,

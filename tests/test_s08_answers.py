@@ -787,6 +787,11 @@ async def test_manual_review_opt_in_export_and_apply_validation(
     review_file = tmp_path / "review.jsonl"
     review_file.write_text(json.dumps(first) + "\n", encoding="utf-8")
     run_before = (output / "evaluation-run.json").read_bytes()
+    duplicate = tmp_path / "duplicate.jsonl"
+    duplicate.write_text('{"verdict":"unsupported",' + json.dumps(first)[1:], encoding="utf-8")
+    with pytest.raises(EvaluationError) as duplicate_error:
+        apply_manual_review(output / "evaluation-run.json", duplicate, tmp_path / "conflict.json")
+    assert duplicate_error.value.code == "manual_review_invalid"
     review_before = review_file.read_bytes()
     for conflict_output in (output / "evaluation-run.json", review_file):
         with pytest.raises(EvaluationError) as conflict_error:

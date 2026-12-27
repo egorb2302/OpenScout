@@ -79,7 +79,7 @@ RETRIEVAL_STRATEGIES = ("vector", "lexical", "hybrid")
 SPLITS = ("full", "dev", "held_out")
 ANSWER_MODELS = ("demo", "live", "none")
 RERANKERS = ("none", "local-coverage-v1")
-REFUSAL_TARGET_MINIMUM = 8
+REFUSAL_TARGET_PERCENT = 80
 
 
 @dataclass
@@ -219,10 +219,14 @@ def _retrieval_row(
     strategy: str,
     limit: int,
     latency_ms: float,
+    *,
+    reranker: str = "none",
 ) -> dict[str, Any]:
+    if result.reranker != reranker or result.strategy != strategy:
+        raise EvaluationError("evaluation_snapshot_mismatch")
     expected_config = _expected_retrieval_config(
         strategy,
-        result.reranker,
+        reranker,
         limit,
         snapshot.index_profile,
     )
@@ -315,7 +319,9 @@ async def _run_retrieval(
                 include_query_terms=False,
             )
             latency_ms = (time.perf_counter() - started) * 1000.0
-            row = _retrieval_row(question, result, snapshot, strategy, limit, latency_ms)
+            row = _retrieval_row(
+                question, result, snapshot, strategy, limit, latency_ms, reranker=reranker
+            )
             if row["workspace_mix_violations"] > 0:
                 recorder.record(
                     "retrieval_completed",
@@ -900,14 +906,16 @@ def _answer_split_payloads(rows: list[dict[str, Any]], *, completed: bool = True
         filtered = rows if split == "full" else [row for row in rows if row["split"] == split]
         summary = summarize_answer_rows(filtered)
         if split == "full":
-            if completed:
-                target_status = (
-                    "met" if summary["correct_refusals"] >= REFUSAL_TARGET_MINIMUM else "not_met"
-                )
-            else:
+            count = summary["unanswerable_questions"]
+            minimum = (count * REFUSAL_TARGET_PERCENT + 99) // 100
+            if not completed:
                 target_status = "incomplete"
+            elif not count:
+                target_status = "not_applicable"
+            else:
+                target_status = "met" if summary["correct_refusals"] >= minimum else "not_met"
             summary["refusal_target"] = {
-                "minimum_correct_refusals": REFUSAL_TARGET_MINIMUM,
+                "minimum_correct_refusals": minimum,
                 "target_status": target_status,
             }
         else:

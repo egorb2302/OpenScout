@@ -26,6 +26,21 @@ def _skills(text: str) -> list[str]:
     return [item.skill_id for item in match_skills(text)]
 
 
+def test_sentence_boundaries_isolate_alternatives() -> None:
+    for tail in ("SQL is mandatory.", "SQL or Kotlin."):
+        text = "Required:\n- Python or Java. " + tail
+        outcome = extract_vacancy(text, title="Engineer", metadata={})
+        items = {item.skill_id: item for item in outcome.extraction.requirements}
+        assert items["python"].group_id == items["java"].group_id is not None
+        sql = items["sql"]
+        assert sql.group_id != items["java"].group_id
+        assert text[sql.evidence.match_char_start : sql.evidence.match_char_end] == "SQL"
+        if "kotlin" in items:
+            assert sql.group_id == items["kotlin"].group_id is not None
+        else:
+            assert sql.group_id is None and not sql.review_required
+
+
 def test_dictionary_boundaries_and_versioned_revision() -> None:
     assert skill_by_id("rag") is not None
     assert _skills("Java and JavaScript are different") == ["java", "javascript"]
@@ -676,6 +691,11 @@ def test_profile_classification_clause_action_and_guards() -> None:
     assert cls("Design of RAG systems.", "resume") == "unclassified"
     assert cls("Design patterns for RAG.", "resume") == "unclassified"
     assert cls("I read a design document about RAG.", "resume") == "unclassified"
+    assert cls("I read design documents about RAG.", "resume") == "unclassified"
+    assert cls("I like design patterns for RAG.", "resume") == "unclassified"
+    assert cls("I often design RAG systems.", "resume") == "resume_experience"
+    assert cls("I apply design patterns for RAG.", "resume") == "unclassified"
+    assert cls("We regularly design RAG systems.", "resume") == "resume_experience"
     assert cls("I design RAG systems.", "resume") == "resume_experience"
     assert cls("I built dashboards and the vacancy requires RAG.", "resume") == "unclassified"
     assert cls("I built dashboards and RAG is required.", "resume") == "unclassified"

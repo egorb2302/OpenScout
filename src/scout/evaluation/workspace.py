@@ -4,7 +4,7 @@ import math
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from sqlalchemy import and_, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -493,6 +493,7 @@ async def _insert_workspace(
             vectors=item.vectors,
             model_input_count=item.model_input_count,
             now=now,
+            stable_namespace=uuid5(version_id, config.config_id),
             persist_sync_cache=False,
             activate=True,
         )

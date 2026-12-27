@@ -9,6 +9,7 @@ from scout.evaluation.errors import EvaluationError
 from scout.evaluation.ids import EVALUATION_WORKSPACE_ID
 from scout.evaluation.langfuse import build_otlp_payload
 from scout.evaluation.runner import (
+    _answer_split_payloads,
     _retrieval_row,
     _stable_retrieval_config,
     _validate_candidates,
@@ -28,6 +29,27 @@ from tests.s08_support import (
 )
 
 RUN_ID = UUID("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee")
+
+
+def test_refusal_target_scales_with_custom_dataset() -> None:
+    rows = [
+        {
+            "answerable": False,
+            "correct_refusal": i < 8,
+            "outcome_matches_expected": True,
+            "split": "dev",
+            "status": "ok",
+        }
+        for i in range(20)
+    ]
+    target = _answer_split_payloads(rows)["full"]["summary"]["refusal_target"]
+    assert target == {"minimum_correct_refusals": 16, "target_status": "not_met"}
+    assert (
+        _answer_split_payloads([])["full"]["summary"]["refusal_target"]["target_status"]
+        == "not_applicable"
+    )
+
+
 TOP_LEVEL_KEYS = {
     "schema_revision",
     "run_id",
@@ -312,6 +334,11 @@ def test_runner_config_helpers_and_validation() -> None:
         strategy="hybrid",
         reranker="none",
     )
+    with pytest.raises(EvaluationError) as error:
+        _retrieval_row(
+            question, full_result, snapshot, "hybrid", 10, 1.0, reranker="local-coverage-v1"
+        )
+    assert error.value.code == "evaluation_snapshot_mismatch"
     with pytest.raises(EvaluationError) as error:
         _retrieval_row(
             question,

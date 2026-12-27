@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid5
 
 import pytest
 from sqlalchemy import delete, func, select, text, update
@@ -133,6 +133,15 @@ async def test_prepare_creates_hidden_preindexed_workspace_idempotently(
                 .scalars()
                 .all()
             )
+            for generation in generations:
+                namespace = uuid5(generation.source_version_id, generation.index_config_id)
+                assert generation.id == uuid5(namespace, "generation")
+            chunks = await session.scalars(
+                select(Chunk).where(Chunk.workspace_id == EVALUATION_WORKSPACE_ID)
+            )
+            for chunk in chunks:
+                namespace = uuid5(chunk.source_version_id, profile["index_config_id"])
+                assert chunk.id == uuid5(namespace, f"chunk:{chunk.position}")
             assert {item.stage for item in generations} == {"ready"}
             assert {item.index_config_id for item in generations} == {profile["index_config_id"]}
             assert {item.embedding_model for item in generations} == {"local-hash-v1"}

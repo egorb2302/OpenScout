@@ -1,6 +1,12 @@
 # Scout — Review Guide (S07 and S08)
 
-Independent reviews use the real Codex CLI (`gpt-6.3-astra`, reasoning medium) through the OpenCode flow script. This file gives the reviewer the module boundaries, binding contracts, verification evidence and known limits for both modules in the S07/S08 closeout.
+## 2026-12-27 follow-up
+
+The published baseline `b1509a4` has no completed OpenCode CLI approval. The previous runner stopped at its usage limit. This follow-up uses independent Codex review and recheck of each module against that baseline. It does not create an OpenCode push marker. See [the final review](reviews/S08/final-s07-s08.md) for scope, reproduction cases and verification.
+
+## 2026-12-26 historical review
+
+Independent reviews used the real Codex CLI (`gpt-6.3-astra`, reasoning medium) through the OpenCode flow script. This file gives the reviewer the module boundaries, binding contracts, verification evidence and known limits for both modules in the S07/S08 closeout.
 
 Review ranges for this closeout:
 

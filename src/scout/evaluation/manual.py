@@ -55,6 +55,15 @@ def canonical_claim_sha256(
     return hashlib.sha256(raw).hexdigest()
 
 
+def _unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise _invalid()
+        result[key] = value
+    return result
+
+
 def _read_json_object(path: Path, *, max_bytes: int | None = None) -> dict[str, Any]:
     try:
         if max_bytes is not None and path.stat().st_size > max_bytes:
@@ -62,7 +71,7 @@ def _read_json_object(path: Path, *, max_bytes: int | None = None) -> dict[str, 
         raw = path.read_bytes()
         if max_bytes is not None and len(raw) > max_bytes:
             raise _invalid()
-        decoded = json.loads(raw.decode("utf-8"))
+        decoded = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_fields)
     except EvaluationError:
         raise
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError):
@@ -151,7 +160,7 @@ def _load_review_verdicts(
         if not line.strip():
             continue
         try:
-            record = json.loads(line)
+            record = json.loads(line, object_pairs_hook=_unique_fields)
         except (json.JSONDecodeError, ValueError, RecursionError):
             raise _invalid() from None
         if not isinstance(record, dict):

@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 from scout.limits import MAX_EVALUATION_TRACE_EVENTS
 
 from .errors import EvaluationError
+from .ids import QUESTION_ID_RE, SPAN_ID_RE
 
 TRACE_SCHEMA_REVISION = "s08-trace-v1"
 ALLOWED_EVENTS = frozenset(
@@ -53,7 +54,7 @@ ALLOWED_ID_KEYS = frozenset(
     }
 )
 ALLOWED_STRINGS = {
-    "question_id": re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$"),
+    "question_id": QUESTION_ID_RE,
     "strategy": re.compile(r"^(vector|lexical|hybrid)$"),
     "reranker": re.compile(r"^(none|local-coverage-v1)$"),
     "split": re.compile(r"^[a-z0-9_]{1,32}$"),
@@ -65,7 +66,6 @@ ALLOWED_STRINGS = {
 ID_VALUE_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
-SPAN_ID_VALUE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 ERROR_CODE_RE = re.compile(r"^[a-z0-9_]{1,64}$")
 
 
@@ -147,7 +147,7 @@ def _safe_ids(values: dict[str, Any] | None) -> dict[str, list[str]]:
         if key not in ALLOWED_ID_KEYS or not isinstance(items, list):
             continue
         cleaned: list[str] = []
-        pattern = SPAN_ID_VALUE_RE if key == "span_ids" else ID_VALUE_RE
+        pattern = SPAN_ID_RE if key == "span_ids" else ID_VALUE_RE
         for item in items[:100]:
             if isinstance(item, str) and pattern.fullmatch(item):
                 cleaned.append(item)

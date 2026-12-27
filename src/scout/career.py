@@ -1253,14 +1253,10 @@ def _association_practice(
         action_start, action_end = action.start(), action.end()
         if action.group(0).lower() == "design":
             before_action = sentence[clause_start:action_start]
-            if (
-                FIRST_PERSON_RE.search(before_action) is None
-                or re.search(
-                    r"(?i)(?<![\w])(?:a|an|the|this|that|these|those|my|our|your|"
-                    r"their|his|her|its|some|any|no)\s+$",
-                    before_action,
-                )
-                is not None
+            if not re.search(
+                r"(?i)(?<!\w)(?:i|we)\s+(?:(?:also|often|always|sometimes|usually|"
+                r"regularly|frequently|personally|currently|still|actively|routinely)\s+)*$",
+                before_action,
             ):
                 continue
         if _has_foreign_prefix_subject(sentence[clause_start:action_start]):

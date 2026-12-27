@@ -697,6 +697,7 @@ class _Node:
 
 def _tokenize_expression(line: str, atoms: list[_Atom]) -> list[_Token]:
     tokens: list[_Token] = []
+    boundaries = {end for _, end in _priority_segments(line)}
     occupied = [(atom.start, atom.end) for atom in atoms]
     open_implicit = 0
     atom_index = 0
@@ -729,7 +730,7 @@ def _tokenize_expression(line: str, atoms: list[_Atom]) -> list[_Token]:
             tokens.append(_Token(kind="RPAREN", start=pos, end=pos + 1))
             pos += 1
             continue
-        if char == ";":
+        if char == ";" or pos in boundaries:
             for _ in range(open_implicit):
                 tokens.append(_Token(kind="RPAREN", start=pos, end=pos))
             open_implicit = 0

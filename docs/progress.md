@@ -17,6 +17,12 @@ Engineering status and Egor's learning status are tracked separately. Only Egor 
 | S09 · UI and personal trial | planned | pending | — |
 | S10 · Delivery and case | planned | pending | — |
 
+## S07 and S08 follow-up — 2026-12-27
+
+The previous integrated CLI run ended at the usage limit on `b1509a4`. Its preceding review on `1135cb3` required a fix. The 470-test record below predates the published tip. See [final review](../reviews/S08/final-s07-s08.md) for the later independent checks and the exact local candidate. Learning remains pending for both modules.
+
+Both independent rechecks passed. The local candidate passed 514 tests with zero skips, Ruff lint and formatting, mypy, 21/21 local and 14/14 isolated container checks. Two fresh local and container pairs agreed on the snapshot digest and all retrieval metrics. The demo model produced 77 exact citations, with labeled span overlap for 13 of 77 claims. Live model and external telemetry were not run. The follow-up commit includes the reviewed fixes, tests and verification record.
+
 ## S08 journal
 
 - 2026-12-26: S08 closeout — comprehensive independent Codex review of `b7ad592` (base `f2cbe78`) returned ship 0C/0H/5M/2L (`reviews/S08/closeout-review.md`): acceptance env now forces Langfuse disabled/blank/5.0 timeout over any dotenv; Langfuse header uses ASCII `SCOUT_LANGFUSE_PROJECT_ID`; `--manual-review-out` rejects artifact/dir/ancestor path conflicts before run; unanswerable term check rejects truncated 32-term queries; per-question costs stay unrounded until summary totals; non-string manual verdicts map to `manual_review_invalid`; atomic writes use unique temp names with Windows replace retry. Fix commits `1abc04d`, `960a69a`, `4f503c7`; final Codex recheck returned **ship 0 critical/0 high/0 medium/0 low**.

@@ -23,13 +23,11 @@ from scout.limits import (
 from scout.rag import reference_draft
 
 from .errors import EvaluationError
-from .ids import evaluation_source_id, evaluation_version_id
+from .ids import QUESTION_ID_RE, SPAN_ID_RE, evaluation_source_id, evaluation_version_id
 
 DATASET_FILE = "eval_dataset.v1.json"
 SCHEMA_REVISION = "scout-eval-dataset-v1"
 DATASET_REVISION = "s08-eval-v1"
-ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
-SPAN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 
 
@@ -92,7 +90,7 @@ class EvaluationQuestionModel(BaseModel):
     @field_validator("id")
     @classmethod
     def validate_id(cls, value: str) -> str:
-        if not ID_RE.fullmatch(value):
+        if not QUESTION_ID_RE.fullmatch(value):
             raise ValueError("Invalid question id")
         return value
 
@@ -366,10 +364,13 @@ def load_dataset(path: Path | None = None) -> LoadedDataset:
         raise
     except (ValueError, KeyError, TypeError):
         raise _invalid() from None
-    basename = path.name if path is not None else DATASET_FILE
+    basename = DATASET_FILE if path is None or path.name == DATASET_FILE else "custom-dataset.json"
+    revision = model.dataset_revision
+    if not re.fullmatch(r"s08-eval-v[0-9]{1,6}", revision):
+        revision = "custom"
     return LoadedDataset(
         schema_revision=model.schema_revision,
-        dataset_revision=model.dataset_revision,
+        dataset_revision=revision,
         corpus_revision=model.corpus_revision,
         corpus_digest=model.corpus_digest,
         basename=basename,

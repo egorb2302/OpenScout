@@ -10,7 +10,9 @@ IPV4_FULL_RE = re.compile(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}")
 IPV4_SUFFIX_RE = re.compile(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}\.?$")
 RAW_IPV6_HOST_RE = re.compile(r"(?:[0-9A-Fa-f]{1,4}:){2,}[0-9A-Fa-f]{0,4}")
 PROTOCOL_ENTITIES = ("&quot;", "&#34;", "&apos;", "&#39;")
-HTML_ENTITY_RE = re.compile(r"&(?:[A-Za-z][A-Za-z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9A-Fa-f]{1,6});")
+HTML_ENTITY_RE = re.compile(
+    r"&(?:[A-Za-z][A-Za-z0-9]{1,31}|#0*([0-9]{1,7})|#[xX]0*([0-9A-Fa-f]{1,6}));"
+)
 TECH_DOTTED_HOSTS = frozenset(
     {
         "asp.net",
@@ -492,7 +494,13 @@ def _normalize_structural_with_map(token: str) -> tuple[str, list[int]]:
     while index < len(token):
         entity = HTML_ENTITY_RE.match(token, index)
         if entity is not None:
-            decoded = html.unescape(entity.group(0))
+            decimal, hexadecimal = entity.groups()
+            reference = entity.group(0)
+            if decimal:
+                reference = f"&#{decimal};"
+            elif hexadecimal:
+                reference = f"&#x{hexadecimal};"
+            decoded = html.unescape(reference)
             for decoded_char in decoded:
                 for normalized_char in _normalize_char(decoded_char):
                     chars.append(normalized_char)
@@ -544,13 +552,11 @@ def _valid_protocol_authority(authority: str) -> bool:
     wrapper_chars = ".,;:!?)}»'\"\u201d\u2019*_~`|]"
     seen: set[str] = set()
     queue = [authority]
-    candidates: list[str] = []
     while queue and len(seen) < 32:
         value = queue.pop(0)
         if not value or value in seen:
             continue
         seen.add(value)
-        candidates.append(value)
         if _parse_protocol_authority(value):
             return True
         group = _strip_trailing_group(value)
@@ -593,20 +599,7 @@ def _protocol_relative_spans(
             in_single = not in_single
         elif char == '"':
             in_double = not in_double
-    length = len(structured)
-    next_hard = [length] * (length + 1)
-    nearest_hard = length
-    for index in range(length - 1, -1, -1):
-        if structured[index] in "/?#<>":
-            nearest_hard = index
-        next_hard[index] = nearest_hard
-    last_at_before = [-1] * (length + 1)
-    last_at = -1
-    for index, char in enumerate(structured):
-        last_at_before[index] = last_at
-        if char == "@":
-            last_at = index
-    last_at_before[length] = last_at
+    last_at = structured.rfind("@")
     search_from = 0
     while True:
         found = structured.find("//", search_from)
@@ -617,51 +610,11 @@ def _protocol_relative_spans(
             if previous.isalnum():
                 search_from = found + 1
                 continue
-        if "@" in structured[found + 2 :]:
+        if last_at >= found + 2:
             start_original = mapping[found] if found < len(mapping) else 0
             return [(token_start + start_original, token_end)]
         prefix_bracket_depth = bracket_depths[found]
         prefix_paren_depth = paren_depths[found]
-        region_start = found + 2
-        region_end = next_hard[region_start] if region_start < length else length
-        at_index = last_at_before[region_end]
-        if at_index >= region_start:
-            hostport_end = at_index + 1
-            current_bracket_depth = prefix_bracket_depth
-            current_paren_depth = prefix_paren_depth
-            while hostport_end < length:
-                char = structured[hostport_end]
-                if char in "/?#<>\"'":
-                    break
-                if char == "&" and any(
-                    structured.startswith(entity, hostport_end) for entity in PROTOCOL_ENTITIES
-                ):
-                    break
-                if (
-                    prefix_bracket_depth > 0
-                    and char == "]"
-                    and current_bracket_depth == prefix_bracket_depth
-                ):
-                    break
-                if (
-                    prefix_paren_depth > 0
-                    and char == ")"
-                    and current_paren_depth == prefix_paren_depth
-                ):
-                    break
-                if char == "[":
-                    current_bracket_depth += 1
-                elif char == "]" and current_bracket_depth > 0:
-                    current_bracket_depth -= 1
-                if char == "(":
-                    current_paren_depth += 1
-                elif char == ")" and current_paren_depth > 0:
-                    current_paren_depth -= 1
-                hostport_end += 1
-            candidate = structured[found + 2 : hostport_end]
-            if candidate and _parse_protocol_authority(candidate):
-                start_original = mapping[found] if found < len(mapping) else 0
-                return [(token_start + start_original, token_end)]
         current_bracket_depth = prefix_bracket_depth
         current_paren_depth = prefix_paren_depth
         authority_end = found + 2
@@ -674,15 +627,7 @@ def _protocol_relative_spans(
             ):
                 break
             if prefix_paren_depth > 0 and char == ")" and current_paren_depth == prefix_paren_depth:
-                in_userinfo = False
-                for upcoming in structured[authority_end + 1 :]:
-                    if upcoming == "@":
-                        in_userinfo = True
-                        break
-                    if upcoming in "/?#":
-                        break
-                if not in_userinfo:
-                    break
+                break
             if char in "/?#<>":
                 break
             if char in "\"'" and (

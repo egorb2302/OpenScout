@@ -46,6 +46,23 @@ def _multi_source(payload: dict[str, Any]) -> dict[str, Any]:
     return next(item for item in payload["questions"] if item["multi_source"])
 
 
+def test_custom_metadata_cannot_publish_contacts(tmp_path: Path) -> None:
+    raw = _raw_dataset()
+    raw["dataset_revision"] = "owner@example.org"
+    path = tmp_path / "owner@example.org.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    dataset = load_dataset(path)
+    assert dataset.basename == "custom-dataset.json"
+    assert dataset.dataset_revision == "custom"
+    for field in ("id", "span_id"):
+        payload = copy.deepcopy(raw)
+        question = _answerable(payload)
+        target = question if field == "id" else question["reference_spans"][0]
+        target[field] = "15550101234"
+        with pytest.raises(EvaluationError):
+            load_dataset(_write_dataset(tmp_path, payload))
+
+
 def test_bundled_dataset_v1_structure_counts_and_references() -> None:
     loaded = load_dataset()
     assert loaded.schema_revision == SCHEMA_REVISION
