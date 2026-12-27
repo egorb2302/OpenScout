@@ -369,6 +369,7 @@ test("personal workspace: empty, starter sources, retry, versions, research cita
   await expect(page.getByRole("button", { name: "Next", exact: true }).last()).toBeDisabled();
   await expect(page.locator(".summary-strip")).toContainText("Runs on this page");
   await expect(page.locator(".summary-strip")).toContainText("$0.00");
+  await expect(page.locator(".summary-strip")).toContainText("Simulated reference model");
   await runRows.filter({ hasText: "RAG experience" }).first().click();
   const runDetail = page.locator(".run-detail");
   await expect(runDetail).toBeVisible();
@@ -579,6 +580,43 @@ test("responsive layouts, burger, reduced motion, console and demo isolation", a
   await expect(page.locator(".page-shell")).not.toContainText("S09 Personal Trial");
   await expect(page.locator(".page-shell")).not.toContainText("RAG Platform Engineer");
   await screenshot(page, "11-demo-citation-highlight.png");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
+test("state captures: open mobile menu and loading skeleton", async ({ page }) => {
+  const errors = watchConsole(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/spaces/${workspaceId}/materials?kind=vacancy`);
+  await page.waitForLoadState("networkidle");
+  const burger = page.getByRole("button", { name: "Open navigation" });
+  await burger.click();
+  await expect(page.locator("#app-sidebar")).toHaveClass(/sidebar-open/);
+  await screenshot(page, "12-mobile-menu-open-375.png");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#app-sidebar")).not.toHaveClass(/sidebar-open/);
+
+  let release: (() => void) | null = null;
+  let intercepted = false;
+  await page.route("**/api/v1/spaces/*/sources*", async (route) => {
+    if (!intercepted && route.request().method() === "GET") {
+      intercepted = true;
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await route.continue();
+      return;
+    }
+    await route.continue();
+  });
+  const navigation = page.goto(`/spaces/${workspaceId}/materials?kind=vacancy`, { waitUntil: "commit" });
+  await expect(page.locator(".skeleton-list").first()).toBeVisible();
+  await expect.poll(() => Boolean(release)).toBe(true);
+  await screenshot(page, "13-materials-loading-skeleton.png");
+  release!();
+  await navigation;
+  await expect(page.locator(".skeleton-list")).toHaveCount(0);
+  await expect(page.locator(".detail-head h1")).toBeVisible();
+  await page.unroute("**/api/v1/spaces/*/sources*");
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

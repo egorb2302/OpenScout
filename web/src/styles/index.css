@@ -212,7 +212,6 @@ ol {
   line-height: 1;
 }
 
-/* Shell */
 
 .app-shell {
   display: grid;
@@ -414,7 +413,6 @@ ol {
   color: var(--text);
 }
 
-/* Sidebar */
 
 .sidebar {
   grid-column: 1;
@@ -604,7 +602,6 @@ ol {
   display: none;
 }
 
-/* Panes */
 
 .pane-list {
   grid-column: 2;
@@ -639,7 +636,6 @@ ol {
   min-height: 100%;
 }
 
-/* Lists */
 
 .list-count-line {
   display: flex;
@@ -789,7 +785,6 @@ ol {
   color: var(--danger);
 }
 
-/* Pane header tools / filter panel */
 
 .filter-panel {
   display: flex;
@@ -805,7 +800,6 @@ ol {
   margin: 0;
 }
 
-/* Buttons and form fields */
 
 .btn {
   display: inline-flex;
@@ -1087,7 +1081,6 @@ ol {
   flex-direction: column;
 }
 
-/* State blocks */
 
 .state-block {
   display: flex;
@@ -1211,7 +1204,6 @@ ol {
   }
 }
 
-/* Badges, alerts */
 
 .badge {
   display: inline-flex;
@@ -1303,7 +1295,6 @@ ol {
   font-size: 12.5px;
 }
 
-/* Pages */
 
 .page-shell {
   width: 100%;
@@ -1403,7 +1394,6 @@ ol {
   font-variant-numeric: tabular-nums;
 }
 
-/* Spaces */
 
 .create-panel {
   display: flex;
@@ -1506,7 +1496,6 @@ ol {
   max-width: 560px;
 }
 
-/* Materials detail */
 
 .detail-notice {
   display: flex;
@@ -2099,7 +2088,6 @@ ol {
   flex-shrink: 0;
 }
 
-/* Dialog */
 
 .dialog {
   width: min(560px, calc(100vw - 32px));
@@ -2208,7 +2196,6 @@ ol {
   line-height: 21px;
 }
 
-/* Research */
 
 .research-layout {
   display: grid;
@@ -2735,7 +2722,6 @@ button.citation-chip:hover {
   overflow-wrap: anywhere;
 }
 
-/* Compare */
 
 .compare-form {
   display: flex;
@@ -3210,7 +3196,6 @@ button.citation-chip:hover {
   border-top: 1px solid var(--line-soft);
 }
 
-/* Runs */
 
 .summary-strip {
   display: grid;
@@ -3369,7 +3354,6 @@ button.citation-chip:hover {
   white-space: nowrap;
 }
 
-/* Demo */
 
 .demo-meta-strip {
   display: grid;
@@ -3523,7 +3507,6 @@ button.citation-chip:hover {
   margin-top: 12px;
 }
 
-/* Mobile */
 
 @media (max-width: 900px) {
   html,
@@ -3846,6 +3829,30 @@ button.citation-chip:hover {
 
   .topbar-center {
     padding: 0 4px;
+  }
+}
+
+@media (max-width: 900px) {
+  .chip-row .chip,
+  .demo-filter-row .chip {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .composer-controls .field-narrow {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 520px) {
+  .summary-strip,
+  .demo-meta-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summary-strip > :last-child:nth-child(odd),
+  .demo-meta-strip > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 

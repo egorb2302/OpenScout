@@ -290,6 +290,30 @@ export function RunsPage() {
     .filter((value): value is number => typeof value === "number");
   const unknownCostCount = items.filter((item) => !item.usage || item.usage.cost_estimate === null).length;
   const knownCost = knownCosts.reduce((totalCost, value) => totalCost + value, 0);
+  const simulatedCostCount = items.filter(
+    (item) =>
+      (item.simulated || item.provider === "reference") &&
+      typeof item.usage?.cost_estimate === "number" &&
+      item.usage.cost_estimate === 0,
+  ).length;
+  const allSimulatedZero = items.length > 0 && simulatedCostCount === items.length;
+  const costNote =
+    knownCosts.length === 0
+      ? unknownCostCount > 0
+        ? "Tariff not configured"
+        : "No completed runs"
+      : allSimulatedZero
+        ? `Simulated reference model · ${simulatedCostCount} ${pluralize(simulatedCostCount, "run")} at $0.00`
+        : [
+            simulatedCostCount > 0
+              ? `${simulatedCostCount} simulated ${pluralize(simulatedCostCount, "run")} at $0.00`
+              : null,
+            unknownCostCount > 0
+              ? `${unknownCostCount} ${pluralize(unknownCostCount, "run")} with unknown cost`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || "All runs on this page have a configured tariff";
   const pageStart = total === 0 ? 0 : offset + 1;
   const pageEnd = Math.min(offset + PAGE_SIZE, total);
 
@@ -358,15 +382,7 @@ export function RunsPage() {
                   <span className="summary-value">
                     {knownCosts.length === 0 ? "—" : knownCost === 0 ? "$0.00" : `$${knownCost.toFixed(4)}`}
                   </span>
-                  <span className="meta-note">
-                    {knownCosts.length === 0
-                      ? unknownCostCount > 0
-                        ? "Tariff not configured"
-                        : "No completed runs"
-                      : unknownCostCount > 0
-                        ? `${unknownCostCount} ${pluralize(unknownCostCount, "run")} with unknown cost`
-                        : "All runs on this page have a tariff"}
-                  </span>
+                  <span className="meta-note">{costNote}</span>
                 </div>
               </section>
               <p className="summary-note">

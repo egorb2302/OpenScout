@@ -22,7 +22,7 @@ dist/assets/jetbrains-mono-latin-wght-normal-xHmpkLLx.woff2        39.54 kB
 dist/assets/inter-latin-wght-normal-CYcOjjCb.woff2                 49.08 kB
 dist/assets/inter-latin-ext-wght-normal-DZcvxkTI.woff2             81.76 kB
 dist/assets/inter-extra-wght-normal-DV7v7bcN.woff2                105.64 kB
-dist/assets/index-DdxENqP0.css                                     57.83 kB тФВ gzip:  13.79 kB
-dist/assets/index-Dpa8cBlb.js                                     404.60 kB тФВ gzip: 118.63 kB
+dist/assets/index-CpcXu5m3.css                                     58.17 kB тФВ gzip:  13.86 kB
+dist/assets/index-CYrTIdLL.js                                     404.92 kB тФВ gzip: 118.71 kB
 
-тЬУ built in 224ms
+тЬУ built in 264ms

@@ -138,12 +138,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 17343,
+                  "duration": 15815,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-27T17:24:13.971Z",
+                  "startTime": "2026-12-27T17:48:57.737Z",
                   "annotations": [
                     {
                       "type": "serial",
@@ -190,12 +190,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 7543,
+                  "duration": 7474,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-27T17:24:31.697Z",
+                  "startTime": "2026-12-27T17:49:13.824Z",
                   "annotations": [
                     {
                       "type": "serial",
@@ -214,7 +214,7 @@
           ],
           "id": "adc0904c9bb4da292ed3-e0420ae014d5cb5c2392",
           "file": "s09.spec.ts",
-          "line": 391,
+          "line": 392,
           "column": 1
         },
         {
@@ -242,12 +242,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 13958,
+                  "duration": 13745,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-27T17:24:39.247Z",
+                  "startTime": "2026-12-27T17:49:21.306Z",
                   "annotations": [
                     {
                       "type": "serial",
@@ -266,7 +266,59 @@
           ],
           "id": "adc0904c9bb4da292ed3-8db218ffa751fdce0a3f",
           "file": "s09.spec.ts",
-          "line": 506,
+          "line": 507,
+          "column": 1
+        },
+        {
+          "title": "state captures: open mobile menu and loading skeleton",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 180000,
+              "annotations": [
+                {
+                  "type": "serial",
+                  "location": {
+                    "file": "D:\\projwcts\\OpenScout\\web\\tests\\e2e\\s09.spec.ts",
+                    "line": 0,
+                    "column": 0
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2234,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-27T17:49:35.057Z",
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "D:\\projwcts\\OpenScout\\web\\tests\\e2e\\s09.spec.ts",
+                        "line": 0,
+                        "column": 0
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "adc0904c9bb4da292ed3-4d087c974ac6fa77d567",
+          "file": "s09.spec.ts",
+          "line": 586,
           "column": 1
         }
       ]
@@ -274,9 +326,9 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-27T17:24:07.409Z",
-    "duration": 46313.600999999995,
-    "expected": 3,
+    "startTime": "2026-12-27T17:48:51.194Z",
+    "duration": 46538.523,
+    "expected": 4,
     "skipped": 0,
     "unexpected": 0,
     "flaky": 0
