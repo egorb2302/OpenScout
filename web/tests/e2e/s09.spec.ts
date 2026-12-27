@@ -501,6 +501,17 @@ test("manual ten-vacancy fixture matches independently tallied matrix and export
   expect(markdown).toContain("priorities required, preferred");
   expect(markdown).toContain("Java, Kotlin");
 
+  await page.goto(`/spaces/${manualSpaceId}/materials?kind=vacancy`);
+  await page.locator(".source-row").filter({ hasText: "Vector Grove" }).first().click();
+  await page.getByRole("tab", { name: "Evidence" }).click();
+  const rag = page.locator(".req-accordion").filter({ hasText: "Course only" }).first();
+  await expect(rag.locator(".req-row")).toHaveAttribute("aria-expanded", "true");
+  await expect(rag.locator(".profile-hit-block:visible")).toHaveCount(1);
+  await rag.locator("summary").click();
+  await expect(rag.locator(".profile-hit-block:visible")).toHaveCount(2);
+  await rag.locator(".req-row").click();
+  await expect(rag.locator(".req-panel")).toHaveAttribute("inert", "");
+
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

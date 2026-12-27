@@ -1,5 +1,11 @@
 # Reference state comparison, 1586 x 992 DPR 1
 
+## Final lead pass after 624469d
+
+Current capture: [final-compact.png](final-compact.png). Measured in Edge against the served Vite build at DPR 1. Sidebar and list are 219 and 342 wide, toolbar 53 high, selected row (229,99) 323 × 60, role title (665,82), requirements x619 width 684. The actual RAG quote spans two lines. Additional quotes expand on demand. Resume classification remains visible. Copy view link, refresh and X are working controls. Dates show actual update times. Open the first required skill with unconfirmed learning evidence regardless of employer. Historical comparisons below describe the preceding worker version.
+
+## Worker baseline
+
 Approved comp: `.impeccable/mocks/s09-v3/decision/a-inbox-compact.png` (1586 x 992).
 Final capture: `.impeccable/review/hero-repro.png` and `reviews/S09/evidence/after-reference-materials-1586.png`, captured from the production `web/dist` served by the final FastAPI build against a clean seeded workspace (`Job search`, ten corpus vacancies, English profile/course/note documents and a saved report; Vector Grove Labs RAG Engineer selected on Evidence with RAG expanded).
 Before capture: `reviews/S09/evidence/before-reference-materials-1586.png` (earlier populated state before final density, type and alignment corrections).

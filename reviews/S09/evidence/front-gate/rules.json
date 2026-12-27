@@ -494,7 +494,7 @@
     "width": 320,
     "id": "C7",
     "status": "PASS",
-    "detail": "20 focused elements, all with a ring"
+    "detail": "19 focused elements, all with a ring"
   },
   {
     "route": "materials",
@@ -550,7 +550,7 @@
     "width": 320,
     "id": "C15",
     "status": "PASS",
-    "detail": "18 text lines, none within 8 px of the viewport edge"
+    "detail": "19 text lines, none within 8 px of the viewport edge"
   },
   {
     "route": "materials",
@@ -2950,8 +2950,8 @@
     "route": "materials",
     "width": 375,
     "id": "F1",
-    "status": "PASS",
-    "detail": "header.topbar is hidden on scroll"
+    "status": "SKIP",
+    "detail": "page does not scroll"
   },
   {
     "route": "materials",
@@ -3041,8 +3041,8 @@
     "route": "materials",
     "width": 375,
     "id": "F14",
-    "status": "SKIP",
-    "detail": "header header.topbar is 53 px tall or off screen"
+    "status": "PASS",
+    "detail": "2 header items (logo, X) share a center within 0 px"
   },
   {
     "route": "materials",
@@ -3140,7 +3140,7 @@
     "width": 375,
     "id": "C7",
     "status": "PASS",
-    "detail": "20 focused elements, all with a ring"
+    "detail": "19 focused elements, all with a ring"
   },
   {
     "route": "materials",
@@ -5660,14 +5660,14 @@
     "width": 1280,
     "id": "F10",
     "status": "SKIP",
-    "detail": "runs once per route"
+    "detail": "page does not scroll"
   },
   {
     "route": "materials",
     "width": 1280,
     "id": "F11",
-    "status": "SKIP",
-    "detail": "runs once per route"
+    "status": "PASS",
+    "detail": ""
   },
   {
     "route": "materials",
@@ -5793,7 +5793,7 @@
     "width": 1280,
     "id": "C8",
     "status": "PASS",
-    "detail": "slowest 160 ms over 41 controls"
+    "detail": "slowest 160 ms over 42 controls"
   },
   {
     "route": "materials",
@@ -5842,7 +5842,7 @@
     "width": 1280,
     "id": "C15",
     "status": "PASS",
-    "detail": "no overlapping text or controls among 85 elements"
+    "detail": "no overlapping text or controls among 87 elements"
   },
   {
     "route": "materials",
@@ -5954,14 +5954,14 @@
     "width": 1280,
     "id": "F10",
     "status": "SKIP",
-    "detail": "runs once per route"
+    "detail": "page does not scroll"
   },
   {
     "route": "materials-empty",
     "width": 1280,
     "id": "F11",
-    "status": "SKIP",
-    "detail": "runs once per route"
+    "status": "PASS",
+    "detail": ""
   },
   {
     "route": "materials-empty",
@@ -6248,14 +6248,14 @@
     "width": 1280,
     "id": "F10",
     "status": "SKIP",
-    "detail": "runs once per route"
+    "detail": "page does not scroll"
   },
   {
     "route": "research",
     "width": 1280,
     "id": "F11",
-    "status": "SKIP",
-    "detail": "runs once per route"
+    "status": "PASS",
+    "detail": ""
   },
   {
     "route": "research",
@@ -6542,14 +6542,14 @@
     "width": 1280,
     "id": "F10",
     "status": "SKIP",
-    "detail": "runs once per route"
+    "detail": "page does not scroll"
   },
   {
     "route": "research-run",
     "width": 1280,
     "id": "F11",
-    "status": "SKIP",
-    "detail": "runs once per route"
+    "status": "PASS",
+    "detail": ""
   },
   {
     "route": "research-run",
@@ -6836,14 +6836,14 @@
     "width": 1280,
     "id": "F10",
     "status": "SKIP",
-    "detail": "runs once per route"
+    "detail": "page does not scroll"
   },
   {
     "route": "compare",
     "width": 1280,
     "id": "F11",
-    "status": "SKIP",
-    "detail": "runs once per route"
+    "status": "PASS",
+    "detail": ""
   },
   {
     "route": "compare",
@@ -7130,14 +7130,14 @@
     "width": 1280,
     "id": "F10",
     "status": "SKIP",
-    "detail": "runs once per route"
+    "detail": "page does not scroll"
   },
   {
     "route": "runs",
     "width": 1280,
     "id": "F11",
-    "status": "SKIP",
-    "detail": "runs once per route"
+    "status": "PASS",
+    "detail": ""
   },
   {
     "route": "runs",
@@ -7424,14 +7424,14 @@
     "width": 1280,
     "id": "F10",
     "status": "SKIP",
-    "detail": "runs once per route"
+    "detail": "page does not scroll"
   },
   {
     "route": "runs-empty",
     "width": 1280,
     "id": "F11",
-    "status": "SKIP",
-    "detail": "runs once per route"
+    "status": "PASS",
+    "detail": ""
   },
   {
     "route": "runs-empty",
@@ -7718,14 +7718,14 @@
     "width": 1280,
     "id": "F10",
     "status": "SKIP",
-    "detail": "runs once per route"
+    "detail": "page does not scroll"
   },
   {
     "route": "demo",
     "width": 1280,
     "id": "F11",
-    "status": "SKIP",
-    "detail": "runs once per route"
+    "status": "PASS",
+    "detail": ""
   },
   {
     "route": "demo",
@@ -8061,7 +8061,7 @@
     "width": 1440,
     "id": "F17",
     "status": "PASS",
-    "detail": "preloader div#boot-cover gone at 0.7 s after the first byte on a cold load, within the 4.0 s target (0.8 s from navigation, first byte 0.0 s; local server, warmed by one load, then throttled to 20 Mbps and 40 ms)"
+    "detail": "preloader div#boot-cover gone at 0.9 s after the first byte on a cold load, within the 4.0 s target (0.9 s from navigation, first byte 0.0 s; local server, warmed by one load, then throttled to 20 Mbps and 40 ms)"
   },
   {
     "route": "home",
@@ -8166,7 +8166,7 @@
     "width": 1440,
     "id": "C11",
     "status": "PASS",
-    "detail": "LCP 0.54 s from navigation, 0.08 s after the ready hand-off at 0.46 s, CLS 0.000 (indicative on a local server)"
+    "detail": "LCP 0.54 s from navigation, 0.10 s after the ready hand-off at 0.44 s, CLS 0.000 (indicative on a local server)"
   },
   {
     "route": "home",
@@ -8439,7 +8439,7 @@
     "width": 1440,
     "id": "C8",
     "status": "PASS",
-    "detail": "slowest 160 ms over 41 controls"
+    "detail": "slowest 160 ms over 42 controls"
   },
   {
     "route": "materials",
@@ -8488,14 +8488,14 @@
     "width": 1440,
     "id": "C15",
     "status": "PASS",
-    "detail": "no overlapping text or controls among 85 elements"
+    "detail": "no overlapping text or controls among 87 elements"
   },
   {
     "route": "materials",
     "width": 1440,
     "id": "C16",
     "status": "PASS",
-    "detail": "1 disclosure(s) animate open and shut"
+    "detail": "2 disclosure(s) animate open and shut"
   },
   {
     "route": "materials",
@@ -10952,14 +10952,14 @@
     "width": 1920,
     "id": "F10",
     "status": "SKIP",
-    "detail": "page does not scroll"
+    "detail": "runs once per route"
   },
   {
     "route": "materials",
     "width": 1920,
     "id": "F11",
-    "status": "PASS",
-    "detail": ""
+    "status": "SKIP",
+    "detail": "runs once per route"
   },
   {
     "route": "materials",
@@ -11085,7 +11085,7 @@
     "width": 1920,
     "id": "C8",
     "status": "PASS",
-    "detail": "slowest 160 ms over 41 controls"
+    "detail": "slowest 160 ms over 42 controls"
   },
   {
     "route": "materials",
@@ -11246,14 +11246,14 @@
     "width": 1920,
     "id": "F10",
     "status": "SKIP",
-    "detail": "page does not scroll"
+    "detail": "runs once per route"
   },
   {
     "route": "materials-empty",
     "width": 1920,
     "id": "F11",
-    "status": "PASS",
-    "detail": ""
+    "status": "SKIP",
+    "detail": "runs once per route"
   },
   {
     "route": "materials-empty",
@@ -11540,14 +11540,14 @@
     "width": 1920,
     "id": "F10",
     "status": "SKIP",
-    "detail": "page does not scroll"
+    "detail": "runs once per route"
   },
   {
     "route": "research",
     "width": 1920,
     "id": "F11",
-    "status": "PASS",
-    "detail": ""
+    "status": "SKIP",
+    "detail": "runs once per route"
   },
   {
     "route": "research",
@@ -11834,14 +11834,14 @@
     "width": 1920,
     "id": "F10",
     "status": "SKIP",
-    "detail": "page does not scroll"
+    "detail": "runs once per route"
   },
   {
     "route": "research-run",
     "width": 1920,
     "id": "F11",
-    "status": "PASS",
-    "detail": ""
+    "status": "SKIP",
+    "detail": "runs once per route"
   },
   {
     "route": "research-run",
@@ -12128,14 +12128,14 @@
     "width": 1920,
     "id": "F10",
     "status": "SKIP",
-    "detail": "page does not scroll"
+    "detail": "runs once per route"
   },
   {
     "route": "compare",
     "width": 1920,
     "id": "F11",
-    "status": "PASS",
-    "detail": ""
+    "status": "SKIP",
+    "detail": "runs once per route"
   },
   {
     "route": "compare",
@@ -12422,14 +12422,14 @@
     "width": 1920,
     "id": "F10",
     "status": "SKIP",
-    "detail": "page does not scroll"
+    "detail": "runs once per route"
   },
   {
     "route": "runs",
     "width": 1920,
     "id": "F11",
-    "status": "PASS",
-    "detail": ""
+    "status": "SKIP",
+    "detail": "runs once per route"
   },
   {
     "route": "runs",
@@ -12716,14 +12716,14 @@
     "width": 1920,
     "id": "F10",
     "status": "SKIP",
-    "detail": "page does not scroll"
+    "detail": "runs once per route"
   },
   {
     "route": "runs-empty",
     "width": 1920,
     "id": "F11",
-    "status": "PASS",
-    "detail": ""
+    "status": "SKIP",
+    "detail": "runs once per route"
   },
   {
     "route": "runs-empty",
@@ -13010,14 +13010,14 @@
     "width": 1920,
     "id": "F10",
     "status": "SKIP",
-    "detail": "page does not scroll"
+    "detail": "runs once per route"
   },
   {
     "route": "demo",
     "width": 1920,
     "id": "F11",
-    "status": "PASS",
-    "detail": ""
+    "status": "SKIP",
+    "detail": "runs once per route"
   },
   {
     "route": "demo",

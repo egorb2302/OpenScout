@@ -1,5 +1,9 @@
 # S09 owner decisions, in order
 
+> Давай, братик, тогда сам проведи финальное ревью S09, допили визуал по тем моментам, что ты назвал, максимально приблизь к компу, прогони все тесты и актуализируй волт. Пока без пуша.
+
+Final pass: web/src/components/Icon.tsx, web/public/favicon.svg, web/src/styles/index.css and web/src/pages/MaterialsPage.tsx. Restored the folded needle, distinct larger navigation icons, restrained text spacing, aligned accordion rows, added a working Copy view link and grouped secondary quotes behind disclosure. Before: reviews/S09/evidence/after-reference-materials-1586.png. After: reviews/S09/evidence/final-compact.png. No push.
+
 > Давай, братик, возьмём первый за основу, как ты и предложил. Чуть меньше масштаб интерфейса и стилистика чуть больше в сторону сursor по тощине бордеров, цветам и тд
 
 > Вот это уже нравится, братик. Давай фиксируем этот вариант в волте и приступай и дай агенту ваоркеру бриф к реализации S09 по спеке. Постарайся максимально точно попасть в комп и составить бриф по которому агент сможет сбилдить именно этот фронт и соблюдай все правила фронта из волта.

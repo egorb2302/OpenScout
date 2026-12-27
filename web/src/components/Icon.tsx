@@ -49,21 +49,11 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M13 3.5v4.5h4.5" />
     </>
   ),
-  research: (
-    <>
-      <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 1 4 17.5Z" />
-      <path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 0 1.5-1.5Z" />
-    </>
-  ),
-  compare: (
-    <>
-      <path d="M4 6h7v12H4zM13 6h7v12h-7z" />
-      <path d="M10 12h3" />
-    </>
-  ),
+  research: <path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" />,
+  compare: <path d="M3 9v6M7.5 4v16M12 7v10M16.5 2v20M21 8v8" />,
   runs: (
     <>
-      <path d="M7 4.5 19 12 7 19.5Z" />
+      <path d="M5 3 21 12 5 21Z" />
     </>
   ),
   demo: (
@@ -166,7 +156,7 @@ const PATHS: Record<IconName, ReactNode> = {
 export function Icon({
   name,
   size = 16,
-  strokeWidth = 1.5,
+  strokeWidth = 1.7,
   ...rest
 }: { name: IconName; size?: number; strokeWidth?: number } & Omit<SVGProps<SVGSVGElement>, "name">) {
   return (
@@ -191,9 +181,10 @@ export function Icon({
 export function BrandMark({ size = 20 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false">
-      <path d="M12 1.5 20.5 12 12 22.5 3.5 12Z" fill="#8b7cf6" />
-      <path d="M12 1.5 12 22.5 3.5 12Z" fill="#b6a8ff" />
-      <path d="M12 1.5 12 22.5" stroke="#6f63c9" strokeWidth="1" fill="none" />
+      <path d="M2 23 7 9 22 1 17 15Z" fill="#9187e8" />
+      <path d="M7 9 22 1 12 12Z" fill="#f3f2ff" />
+      <path d="M12 12 22 1 17 15Z" fill="#c6c3fa" />
+      <path d="M2 23 12 12 17 15Z" fill="#635db5" />
     </svg>
   );
 }
@@ -203,7 +194,7 @@ export function SourceMark({ variant, color, size = 26 }: { variant: number; col
     <g key="peaks"><path d="M3 20 10 8l5 8 2.5-4L21 20Z" fill={color} /><path d="M10 8l2.5 4L10 16l-2.5-4Z" fill="#161616" opacity=".35" /></g>,
     <g key="bars"><rect x="4" y="5" width="5" height="15" rx="1" fill={color} /><rect x="11" y="8" width="5" height="12" rx="1" fill={color} opacity=".75" /><rect x="18" y="11" width="3" height="9" rx="1" fill={color} opacity=".55" /></g>,
     <g key="grid"><rect x="4" y="4" width="7" height="7" fill={color} /><rect x="14" y="4" width="6" height="7" fill={color} opacity=".6" /><rect x="4" y="14" width="7" height="6" fill={color} opacity=".6" /><rect x="14" y="14" width="6" height="6" fill={color} /></g>,
-    <g key="tri"><path d="M12 3 21 19H3Z" fill={color} /><path d="M12 10 16.5 19h-9Z" fill="#161616" opacity=".38" /></g>,
+    <g key="tri"><path d="M0 20 8 6l8 14Z" fill={color} /><path d="M8 20 16 6l8 14Z" fill={color} opacity=".78" /></g>,
     <g key="leaf"><path d="M4 19C4 9 11 5 20 5c0 9-4 15-13 15-1 0-2 0-3-1Z" fill={color} /><path d="M4 19 14 9" stroke="#161616" strokeWidth="1.4" opacity=".45" /></g>,
     <g key="wave"><path d="M3 8c3-4 6 4 9 0s6 4 9 0v4c-3 4-6-4-9 0s-6-4-9 0Z" fill={color} /><path d="M3 15c3-4 6 4 9 0s6 4 9 0v4c-3 0-6-4-9 0s-6 0-9 0Z" fill={color} opacity=".65" /></g>,
     <g key="dot"><circle cx="12" cy="12" r="8.5" fill={color} /><circle cx="12" cy="12" r="3.5" fill="#161616" /><circle cx="12" cy="12" r="6.6" fill="none" stroke="#161616" strokeWidth="1.2" opacity=".35" /></g>,

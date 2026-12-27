@@ -9,7 +9,7 @@
   {
     "view": "320",
     "route": "materials",
-    "height": 915,
+    "height": 860,
     "scrollX": 0,
     "bad": []
   },
@@ -44,7 +44,7 @@
   {
     "view": "320",
     "route": "runs",
-    "height": 2768,
+    "height": 2790,
     "scrollX": 0,
     "bad": []
   },
@@ -72,7 +72,7 @@
   {
     "view": "375",
     "route": "materials",
-    "height": 871,
+    "height": 812,
     "scrollX": 0,
     "bad": []
   },
@@ -100,14 +100,14 @@
   {
     "view": "375",
     "route": "compare",
-    "height": 2241,
+    "height": 2259,
     "scrollX": 0,
     "bad": []
   },
   {
     "view": "375",
     "route": "runs",
-    "height": 2486,
+    "height": 2505,
     "scrollX": 0,
     "bad": []
   },

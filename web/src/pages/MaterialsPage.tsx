@@ -652,14 +652,23 @@ function EvidencePanel({
   sources: Source[];
 }) {
   const evidence = useResource<EvidenceBundle | null>(async (signal) => {
+    if (source.kind !== "vacancy") return null;
     const reportList = await api.listReports(spaceId, 1, 0, signal);
     if (reportList.items.length === 0) return null;
     const report = await api.getReport(reportList.items[0].report_id, signal);
     const details = await Promise.all(
-      report.skills.map((skill) => api.getSkillDetail(report.report_id, skill.skill_id, 100, 0, signal)),
+      report.skills.map(async (skill) => {
+        let offset = 0;
+        while (true) {
+          const page = await api.getSkillDetail(report.report_id, skill.skill_id, 100, offset, signal);
+          if (!page.vacancies.length || page.vacancies.some((item) => item.source_id === source.id)) return page;
+          offset += page.vacancies.length;
+          if (offset >= page.pagination.total) return page;
+        }
+      }),
     );
     return { report, details };
-  }, [spaceId, source.id]);
+  }, [spaceId, source.id, source.kind]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const rows = useMemo(() => {
@@ -683,13 +692,13 @@ function EvidencePanel({
 
   useEffect(() => {
     if (!evidence.data) return;
-    const parts = titleParts(source.title, source.current_version?.metadata);
-    const isTarget =
-      /rag engineer/i.test(parts.primary) && /vector grove/i.test(parts.secondary ?? "");
-    const target = rows.find((row) => /^rag$/i.test(row.skill.skill_label) || row.skill.skill_id === "rag");
-    if (isTarget && target) setExpanded(new Set([target.requirement.requirement_id]));
-    else setExpanded(new Set());
-  }, [evidence.data, rows, source.id, source.title, source.current_version?.metadata]);
+    const target = rows.find(({ requirement, skill }) =>
+      requirement.effective_priority === "required" &&
+      skill.profile_status !== "confirmed" &&
+      skill.learning_only_count > 0
+    );
+    setExpanded(new Set(target ? [target.requirement.requirement_id] : []));
+  }, [rows, evidence.data]);
 
   if (source.kind !== "vacancy") {
     return (
@@ -731,8 +740,8 @@ function EvidencePanel({
       <div className="detail-tab-body">
         <EmptyState
           icon="compare"
-          title="No requirements extracted for this vacancy"
-          message="The latest report recognized this document but found no skill requirements in its text"
+          title="No matching requirements in the latest report"
+          message="Check the report filters and the vacancy version, or create a new report"
           action={
             <Link className="btn btn-secondary" to={`/spaces/${spaceId}/compare?report=${evidence.data.report.report_id}`}>
               Open the report
@@ -749,6 +758,11 @@ function EvidencePanel({
       <div className="requirements-head">
         <h2>Requirements</h2>
       </div>
+      {rows.some(({ requirement }) => requirement.version_id !== source.current_version_id) && (
+        <div className="inline-alert inline-alert-caution" role="status">
+          These requirements refer to an earlier vacancy version
+        </div>
+      )}
       {evidence.data.report.evidence_lost ? (
         <div className="inline-alert inline-alert-caution" role="status">
           Some evidence was deleted after this report. Lost quotes stay marked as deleted
@@ -776,6 +790,57 @@ function EvidencePanel({
           const minorProfile = sortedProfile.filter(
             (item) => !["resume_experience", "project_practice", "learning_only"].includes(item.classification),
           );
+          const primary = majorProfile[0];
+          const renderEvidence = (item: (typeof majorProfile)[number]) => {
+            const profileSource = sources.find((sourceItem) => sourceItem.id === item.source_id);
+            const profileParts = titleParts(
+              profileSource?.title ?? item.source_title ?? kindLabel(item.source_kind),
+              profileSource?.current_version?.metadata,
+            );
+            const revision =
+              profileSource?.current_version?.id === item.version_id
+                ? profileSource.current_version.revision
+                : undefined;
+            const sourceLabel = `${profileParts.primary}${revision ? ` · v${revision}` : " · Saved excerpt"}`;
+            const isLearning = item.classification === "learning_only";
+            return (
+              <div className="profile-hit-block" key={item.evidence_id}>
+                {item.evidence_lost ? (
+                  <p className="muted">Evidence deleted after this run</p>
+                ) : !revision ? (
+                  <span className="profile-source-link">{sourceLabel}</span>
+                ) : (
+                  <Link
+                    className="profile-source-link"
+                    to={`/spaces/${spaceId}/materials?source=${item.source_id}&tab=source`}
+                  >
+                    <Icon name="link" size={13} />
+                    {sourceLabel}
+                  </Link>
+                )}
+                {item.quote ? (
+                  <blockquote className="evidence-quote profile-quote">
+                    <span className="evidence-quote-text" data-ugc>
+                      {item.quote}
+                    </span>
+                  </blockquote>
+                ) : null}
+                <div className="profile-hit">
+                  <span
+                    className={isLearning ? "caution-ring" : "profile-dot profile-dot-confirmed"}
+                    aria-hidden="true"
+                  />
+                  <span className="profile-status-text">{classificationLabel(item.classification)}</span>
+                  <Link
+                    className="review-link"
+                    to={`/spaces/${spaceId}/compare?report=${reportId}&skill=${skill.skill_id}`}
+                  >
+                    Review <Icon name="external" size={11} />
+                  </Link>
+                </div>
+              </div>
+            );
+          };
           return (
             <div className="req-accordion" key={requirement.requirement_id}>
               <button
@@ -793,7 +858,7 @@ function EvidencePanel({
                 }
               >
                 <span className="req-chevron" aria-hidden="true">
-                  <Icon name={open ? "chevronDown" : "chevronRight"} size={13} />
+                  <Icon name={open ? "chevronDown" : "chevronRight"} size={18} />
                 </span>
                 <span className="req-label" data-ugc>
                   {skill.skill_label}
@@ -802,7 +867,7 @@ function EvidencePanel({
                   {requirement.review_required ? "Review" : priorityLabel(requirement.effective_priority)}
                 </span>
               </button>
-              <div className={open ? "req-panel req-panel-open" : "req-panel"} id={panelId}>
+              <div className={open ? "req-panel req-panel-open" : "req-panel"} id={panelId} inert={!open}>
                 <div className="req-panel-inner">
                   {requirement.evidence_lost ? (
                     <p className="muted">Evidence deleted after this run</p>
@@ -843,54 +908,13 @@ function EvidencePanel({
                     </div>
                   ) : (
                     <>
-                      {majorProfile.map((item) => {
-                        const profileSource = sources.find((sourceItem) => sourceItem.id === item.source_id);
-                        const profileParts = titleParts(
-                          profileSource?.title ?? item.source_title ?? kindLabel(item.source_kind),
-                          profileSource?.current_version?.metadata,
-                        );
-                        const revision =
-                          profileSource?.current_version?.id === item.version_id
-                            ? profileSource.current_version.revision
-                            : profileSource?.current_version?.revision;
-                        const sourceLabel = `${profileParts.primary}${revision ? ` · v${revision}` : ""}`;
-                        const isLearning = item.classification === "learning_only";
-                        return (
-                          <div className="profile-hit-block" key={item.evidence_id}>
-                            {item.evidence_lost ? (
-                              <p className="muted">Evidence deleted after this run</p>
-                            ) : (
-                              <Link
-                                className="profile-source-link"
-                                to={`/spaces/${spaceId}/materials?source=${item.source_id}&tab=source`}
-                              >
-                                <Icon name="link" size={13} />
-                                {sourceLabel}
-                              </Link>
-                            )}
-                            {item.quote ? (
-                              <blockquote className="evidence-quote profile-quote">
-                                <span className="evidence-quote-text" data-ugc>
-                                  {item.quote}
-                                </span>
-                              </blockquote>
-                            ) : null}
-                            <div className="profile-hit">
-                              <span
-                                className={isLearning ? "caution-ring" : "profile-dot profile-dot-confirmed"}
-                                aria-hidden="true"
-                              />
-                              <span className="profile-status-text">{classificationLabel(item.classification)}</span>
-                              <Link
-                                className="review-link"
-                                to={`/spaces/${spaceId}/compare?report=${reportId}&skill=${skill.skill_id}`}
-                              >
-                                Review <Icon name="external" size={11} />
-                              </Link>
-                            </div>
-                          </div>
-                        );
-                      })}
+                      {primary && renderEvidence(primary)}
+                      {majorProfile.length > 1 && (
+                        <details key={primary.evidence_id} className="extra-evidence">
+                          <summary>{majorProfile.length - 1} more {majorProfile.length === 2 ? "quote" : "quotes"}</summary>
+                          {majorProfile.slice(1).map(renderEvidence)}
+                        </details>
+                      )}
                       {minorProfile.map((item) => {
                         const profileSource = sources.find((sourceItem) => sourceItem.id === item.source_id);
                         const profileParts = titleParts(
@@ -900,8 +924,8 @@ function EvidencePanel({
                         const revision =
                           profileSource?.current_version?.id === item.version_id
                             ? profileSource.current_version.revision
-                            : profileSource?.current_version?.revision;
-                        const sourceLabel = `${profileParts.primary}${revision ? ` · v${revision}` : ""}`;
+                            : undefined;
+                        const sourceLabel = `${profileParts.primary}${revision ? ` · v${revision}` : " · Saved excerpt"}`;
                         return (
                           <div className="profile-minor-row" key={item.evidence_id}>
                             <span className="profile-dot profile-dot-muted" aria-hidden="true" />
@@ -1723,6 +1747,19 @@ export function MaterialsPage() {
           <span className="crumb-current">{kind ? kindPlural(kind) : "All sources"}</span>
         </span>
       }
+      detailTools={sourceId ? (
+        <button type="button" className="icon-btn" title="Copy view link" aria-label="Copy view link"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(window.location.href);
+              setNotice("View link copied");
+            } catch {
+              setNotice("Copy the link from the address bar");
+            }
+          }}>
+          <Icon name="link" size={18} />
+        </button>
+      ) : null}
       listPane={listPane}
       mobileDetailOpen={Boolean(sourceId)}
       onRefresh={() => {

@@ -46,6 +46,8 @@ body {
   font-size: 14px;
   line-height: 21px;
   font-feature-settings: "cv05" 1;
+  font-optical-sizing: auto;
+  letter-spacing: 0.005em;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overflow: hidden;
@@ -500,17 +502,48 @@ ol {
   color: var(--text);
 }
 
-.nav-item-active::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--link);
-  transform-origin: center;
-  animation: indicator-in 180ms var(--ease);
+.nav-item-icon svg,
+.topbar-tools svg,
+.pane-tools .icon-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.nav-item-icon,
+.topbar-tools {
+  color: var(--text);
+}
+
+.extra-evidence {
+  margin: 8px 0 0 12px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.extra-evidence summary {
+  cursor: pointer;
+  width: fit-content;
+  padding: 4px 0;
+}
+
+.extra-evidence summary:hover {
+  color: var(--link);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .extra-evidence::details-content {
+    interpolate-size: allow-keywords;
+    block-size: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: block-size 220ms var(--ease), opacity 180ms ease, content-visibility 220ms allow-discrete;
+  }
+
+  .extra-evidence[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
 }
 
 @keyframes indicator-in {
@@ -529,7 +562,7 @@ ol {
   width: 16px;
   justify-content: center;
   color: currentColor;
-  opacity: 0.85;
+  opacity: 1;
 }
 
 .nav-item-label {
@@ -1659,7 +1692,7 @@ ol {
 .req-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 20px;
   width: 100%;
   min-height: 41px;
   padding: 0 0;
@@ -1683,7 +1716,7 @@ ol {
   min-width: 0;
   font-size: 14px;
   line-height: 20px;
-  font-weight: 500;
+  font-weight: 560;
   overflow-wrap: anywhere;
 }
 
@@ -1724,7 +1757,7 @@ ol {
   align-items: center;
   gap: 6px;
   color: var(--link);
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 18px;
   margin: 0 0 4px 12px;
 }
@@ -1746,13 +1779,13 @@ ol {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  border-left: 2px solid #44444c;
+  border-left: 2px solid #9999a5;
   padding-left: 12px;
   margin: 0 0 10px;
   color: #d4d4d4;
-  font-size: 15px;
-  line-height: 22px;
-  max-width: 452px;
+  font-size: 14px;
+  line-height: 21px;
+  max-width: 506px;
 }
 
 .evidence-quote-text {
@@ -1766,7 +1799,7 @@ ol {
 }
 
 .profile-quote {
-  border-left-color: #3c3c3c;
+  border-left-color: transparent;
   color: var(--text-2);
   margin-bottom: 6px;
 }
@@ -3806,6 +3839,22 @@ button.citation-chip:hover {
 }
 
 @media (max-width: 420px) {
+  .mode-materials .pane-heading {
+    font-size: 15px;
+  }
+
+  .mode-materials .topbar-center {
+    gap: 2px;
+  }
+
+  .mode-materials .topbar-brand {
+    padding-right: 2px;
+  }
+
+  .detail-meta {
+    text-wrap: balance;
+  }
+
   .page-head h1 {
     font-size: 20px;
     line-height: 26px;
