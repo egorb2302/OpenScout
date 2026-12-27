@@ -175,6 +175,9 @@ export const api = {
       kind?: DocumentKind;
       include_archived?: boolean;
       include_deleted?: boolean;
+      updated_order?: "asc" | "desc";
+      archived_only?: boolean;
+      hide_excluded?: boolean;
       limit?: number;
       offset?: number;
     },

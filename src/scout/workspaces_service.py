@@ -593,6 +593,9 @@ async def _read_source_list(
     include_deleted: bool,
     limit: int,
     offset: int,
+    updated_order: str | None = None,
+    archived_only: bool = False,
+    hide_excluded: bool = False,
 ) -> SourceListOut:
     workspace = await _require_personal_workspace(session, workspace_id, owner_id)
     filters: list[Any] = [
@@ -601,19 +604,25 @@ async def _read_source_list(
     ]
     if kind is not None:
         filters.append(Source.kind == kind)
-    if not include_archived:
+    if hide_excluded:
+        filters.append(Source.excluded.is_(False))
+    if archived_only:
+        filters.append(Source.archived_at.is_not(None))
+    elif not include_archived:
         filters.append(Source.archived_at.is_(None))
     if not include_deleted:
         filters.append(Source.deleted_at.is_(None))
     total = int((await session.execute(select(func.count(Source.id)).where(*filters))).scalar_one())
+    updated = func.coalesce(Source.deleted_at, Source.updated_at)
+    ordering = (Source.created_at.desc(), Source.id.asc())
+    if updated_order == "asc":
+        ordering = (updated.asc(), Source.id.asc())
+    elif updated_order == "desc":
+        ordering = (updated.desc(), Source.id.desc())
     rows = (
         (
             await session.execute(
-                select(Source)
-                .where(*filters)
-                .order_by(Source.created_at.desc(), Source.id.asc())
-                .limit(limit)
-                .offset(offset)
+                select(Source).where(*filters).order_by(*ordering).limit(limit).offset(offset)
             )
         )
         .scalars()
@@ -1197,6 +1206,9 @@ async def list_sources(
     include_deleted: bool,
     limit: int,
     offset: int,
+    updated_order: str | None = None,
+    archived_only: bool = False,
+    hide_excluded: bool = False,
 ) -> SourceListOut:
     async with consistent_read_transaction(session):
         return await _read_source_list(
@@ -1208,6 +1220,9 @@ async def list_sources(
             include_deleted,
             limit,
             offset,
+            updated_order,
+            archived_only,
+            hide_excluded,
         )
 
 

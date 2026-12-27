@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api, ApiError, makeIdempotencyKey } from "../api/client";
 import type {
@@ -641,6 +642,7 @@ interface EvidenceBundle {
   report: CareerReport;
   details: SkillDetail[];
   extraSources: Map<string, Source>;
+  incomplete: boolean;
 }
 
 function EvidencePanel({
@@ -677,14 +679,16 @@ function EvidencePanel({
       }
     }
     const extraSources = new Map<string, Source>();
+    let incomplete = false;
     for (const id of needed) {
       try {
         extraSources.set(id, await api.getSource(spaceId, id, signal));
       } catch (error) {
-        if (!(error instanceof ApiError && error.status === 404)) throw error;
+        if (signal.aborted) throw error;
+        if (!(error instanceof ApiError && error.status === 404)) incomplete = true;
       }
     }
-    return { report, details, extraSources };
+    return { report, details, extraSources, incomplete };
   }, [spaceId, source.id, source.kind]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
@@ -775,6 +779,12 @@ function EvidencePanel({
       <div className="requirements-head">
         <h2>Requirements</h2>
       </div>
+      {evidence.data.incomplete && (
+        <div className="inline-alert inline-alert-caution" role="status">
+          Some source links are unavailable
+          <button type="button" className="link-button" onClick={evidence.reload}>Retry links</button>
+        </div>
+      )}
       {rows.some(({ requirement }) => requirement.version_id !== source.current_version_id) && (
         <div className="inline-alert inline-alert-caution" role="status">
           These requirements refer to an earlier vacancy version
@@ -1389,10 +1399,11 @@ export function MaterialsPage() {
     (signal) =>
       api.listSources(
         spaceId,
-        { kind, include_archived: includeArchived, include_deleted: true, limit: 50, offset },
+        { kind, archived_only: includeArchived, include_deleted: true, updated_order: sortDir,
+          hide_excluded: !showExcluded, limit: 50, offset },
         signal,
       ),
-    [spaceId, kind, includeArchived, offset],
+    [spaceId, kind, includeArchived, showExcluded, sortDir, offset],
   );
   const allSources = useResource<SourceList>(
     (signal) => api.listSources(spaceId, { limit: 50, offset: 0 }, signal),
@@ -1458,18 +1469,8 @@ export function MaterialsPage() {
         ? { ...source, deleted_at: deletedNow[source.id] }
         : source,
     );
-    const filtered = raw.filter((source) => {
-      if (includeArchived && !source.archived_at) return false;
-      if (!showExcluded && source.excluded) return false;
-      return true;
-    });
-    return [...filtered].sort((left, right) => {
-      const leftTime = new Date(left.deleted_at ?? left.updated_at).getTime();
-      const rightTime = new Date(right.deleted_at ?? right.updated_at).getTime();
-      if (leftTime !== rightTime) return sortDir === "desc" ? rightTime - leftTime : leftTime - rightTime;
-      return sortDir === "desc" ? right.id.localeCompare(left.id) : left.id.localeCompare(right.id);
-    });
-  }, [list.data, includeArchived, showExcluded, sortDir, deletedNow]);
+    return raw;
+  }, [list.data, deletedNow]);
 
   const selectableIds = useMemo(() => items.map((item) => item.id), [items]);
   const currentIndex = selectableIds.indexOf(sourceId);
@@ -1477,7 +1478,7 @@ export function MaterialsPage() {
   const nextId = currentIndex >= 0 && currentIndex < selectableIds.length - 1 ? selectableIds[currentIndex + 1] : null;
 
   useEffect(() => {
-    if (sourceId) return;
+    if (sourceId || window.matchMedia("(max-width: 900px)").matches) return;
     if (items.length === 0) return;
     const first = items[0];
     const next = new URLSearchParams(search);
@@ -1587,7 +1588,7 @@ export function MaterialsPage() {
             <span>Archived only</span>
           </label>
           <label className="checkbox-row">
-            <input type="checkbox" checked={showExcluded} onChange={(event) => updateQuery({ excluded: event.target.checked ? null : "hide" })} />
+            <input type="checkbox" checked={showExcluded} onChange={(event) => updateQuery({ excluded: event.target.checked ? null : "hide", offset: null })} />
             <span>Show excluded</span>
           </label>
           <button
@@ -1612,7 +1613,7 @@ export function MaterialsPage() {
         <button
           type="button"
           className="sort-toggle"
-          onClick={() => updateQuery({ sort: sortDir === "desc" ? "asc" : null })}
+          onClick={() => updateQuery({ sort: sortDir === "desc" ? "asc" : null, offset: null })}
           aria-label={`Sort by updated ${sortDir === "desc" ? "descending" : "ascending"}`}
         >
           Updated <Icon name="chevronDown" size={12} className={sortDir === "asc" ? "sort-arrow sort-arrow-asc" : "sort-arrow"} />
@@ -1650,7 +1651,7 @@ export function MaterialsPage() {
                   <button
                     type="button"
                     className="btn btn-secondary"
-                    onClick={() => updateQuery({ kind: null, view: null, source: null, tab: null, offset: null })}
+                    onClick={() => updateQuery({ kind: null, view: null, source: null, tab: null, offset: null, excluded: null, sort: null })}
                   >
                     Clear filters
                   </button>
@@ -1828,13 +1829,16 @@ export function MaterialsPage() {
           }
         />
       )}
-      <ImportDialog
-        open={importOpen}
-        onClose={() => setImportOpen(false)}
-        spaceId={spaceId}
-        defaultKind={kind ?? "vacancy"}
-        onImported={onImported}
-      />
+      {createPortal(
+        <ImportDialog
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+          spaceId={spaceId}
+          defaultKind={kind ?? "vacancy"}
+          onImported={onImported}
+        />,
+        document.body,
+      )}
     </AppFrame>
   );
 }

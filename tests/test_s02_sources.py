@@ -16,6 +16,28 @@ from tests.support import asgi_client, execute_test_sql_params, fetch_test_scala
 LONG_SENTINEL = "SENTINEL_SOURCE_SECRET_12345"
 
 
+async def test_updated_order_and_filtering_before_pagination(test_url: str) -> None:
+    async with asgi_client(app_for(test_url, OWNER_A)) as client:
+        space = await create_workspace(client, "Ordering")
+        url = f"/api/v1/spaces/{space['id']}/sources"
+        first = await import_source(client, space["id"], content=TEXT_A)
+        second = await import_source(client, space["id"], content=TEXT_B)
+        target = f"{url}/{first['id']}"
+        assert (await client.patch(target, json={"excluded": True})).status_code == 200
+        for order, expected in (("asc", [second, first]), ("desc", [first, second])):
+            for offset, source in enumerate(expected):
+                result = await client.get(
+                    url, params={"updated_order": order, "limit": 1, "offset": offset}
+                )
+                assert result.json()["items"][0]["id"] == source["id"]
+        visible = await client.get(url, params={"hide_excluded": True, "limit": 1})
+        assert visible.json()["pagination"]["total"] == 1
+        assert visible.json()["items"][0]["id"] == second["id"]
+        assert (await client.patch(target, json={"archived": True})).status_code == 200
+        archived = await client.get(url, params={"archived_only": True})
+        assert [item["id"] for item in archived.json()["items"]] == [first["id"]]
+
+
 async def test_import_detail_list_filters_and_provenance(test_url: str) -> None:
     app = app_for(test_url, OWNER_A)
     async with asgi_client(app) as client:

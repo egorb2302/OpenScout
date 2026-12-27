@@ -86,6 +86,9 @@ async def list_sources_route(
     kind: Annotated[DocumentKindQuery | None, Query()] = None,
     include_archived: Annotated[bool, Query()] = False,
     include_deleted: Annotated[bool, Query()] = False,
+    updated_order: Annotated[Literal["asc", "desc"] | None, Query()] = None,
+    archived_only: Annotated[bool, Query()] = False,
+    hide_excluded: Annotated[bool, Query()] = False,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0, le=MAX_QUERY_OFFSET)] = 0,
 ) -> SourceListOut:
@@ -98,6 +101,9 @@ async def list_sources_route(
         include_deleted,
         limit,
         offset,
+        updated_order,
+        archived_only,
+        hide_excluded,
     )
 
 

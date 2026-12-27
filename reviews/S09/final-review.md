@@ -12,8 +12,16 @@ Worker baseline 624469d on top of published 7909e69. No push. S09 personal learn
 
 ## Reproduction
 
+Follow-up after 14f28fa: suppress automatic selection through 900px, render Import outside the hidden reader, reset all query filters, and retain saved quotes on a failed profile lookup with Retry links. Source-list API accepts optional updated_order, archived_only and hide_excluded. SQL applies these before LIMIT/OFFSET and preserves the previous default ordering for existing callers. Covered with a database regression using single-row pages, a narrow-screen Back and reload test, and an intercepted HTTP 500 followed by a successful retry.
+
 Follow-up after 19c741a: exclude deleted evidence before choosing the primary quote and computing disclosure counts. Show only a deletion count for lost items. Resolve referenced sources missing from the first list page by ID in the active workspace and compare version IDs before linking. Keep sort direction and excluded-item visibility in search parameters. Browser coverage simulates deleted quotes and a partial source list, then reloads the URL.
 
 Compare [desktop](evidence/final-compact.png) and [mobile](evidence/final-mobile.png) against [the approved comp](../../.impeccable/mocks/s09-v3/decision/a-inbox-compact.png). The [measurement log](evidence/reference-comparison.md) distinguishes the worker baseline. Original worker overlay files are historical.
 
 The seeded job-search corpus and simulated answers are local test data. No provider payment, external delivery or live deployment was tested. The owner walkthrough should trace a question through React, FastAPI and SQL and inspect how a slow prior response is discarded.
+
+## Verification on December 28
+
+The full Python rerun passed all 522 tests without a threshold change. The preceding run missed the S07 long-string timing bound by 0.75 ms under concurrent load. The isolated test also passed. After the list API changes a focused S02/S09 rerun passed 17 including the new ordering regression. The large-history purge already covered by the full run was deselected in this follow-up. No single 523-test run is claimed.
+
+The final production bundle index-B4dTfMPT.js passed local acceptance 22/22 and isolated Compose 15/15. Local command output is under .local/final09/last-local and last-container. Ruff, formatting, mypy, strict frontend build and 23 Vitest tests passed. Earlier worker reports in evidence/ describe the original build unless superseded by this log.
