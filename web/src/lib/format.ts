@@ -441,6 +441,54 @@ export function sampleSummary(
   ];
 }
 
+export interface RunCostSummary {
+  text: string;
+  note: string;
+}
+
+export function runCostSummary(
+  items: Array<{ usage: Usage | null; simulated: boolean; provider: string }>,
+): RunCostSummary {
+  const knownCosts = items
+    .map((item) => item.usage?.cost_estimate)
+    .filter((value): value is number => typeof value === "number");
+  const knownCost = knownCosts.reduce((total, value) => total + value, 0);
+  const pendingUsageCount = items.filter((item) => !item.usage).length;
+  const unknownTariffCount = items.filter(
+    (item) => Boolean(item.usage) && item.usage?.cost_estimate === null,
+  ).length;
+  const simulatedZeroCount = items.filter(
+    (item) =>
+      (item.simulated || item.provider === "reference") &&
+      typeof item.usage?.cost_estimate === "number" &&
+      item.usage.cost_estimate === 0,
+  ).length;
+  const text = knownCosts.length === 0 ? "—" : knownCost === 0 ? "$0.00" : `$${knownCost.toFixed(4)}`;
+  if (knownCosts.length === 0) {
+    const parts: string[] = [];
+    if (pendingUsageCount > 0) parts.push("Not available yet");
+    if (unknownTariffCount > 0) parts.push("Tariff not configured");
+    return { text, note: parts.join(" · ") || "No completed runs" };
+  }
+  if (items.length > 0 && simulatedZeroCount === items.length) {
+    return {
+      text,
+      note: `Simulated reference model · ${simulatedZeroCount} ${pluralize(simulatedZeroCount, "run")} at $0.00`,
+    };
+  }
+  const parts: string[] = [];
+  if (simulatedZeroCount > 0) {
+    parts.push(`${simulatedZeroCount} simulated ${pluralize(simulatedZeroCount, "run")} at $0.00`);
+  }
+  if (pendingUsageCount > 0) {
+    parts.push(`${pendingUsageCount} ${pluralize(pendingUsageCount, "run")} awaiting usage`);
+  }
+  if (unknownTariffCount > 0) {
+    parts.push(`${unknownTariffCount} ${pluralize(unknownTariffCount, "run")} with tariff not configured`);
+  }
+  return { text, note: parts.join(" · ") || "All runs on this page have a configured tariff" };
+}
+
 export function reportFilterSummary(filters: Record<string, unknown>): string[] {
   const parts: string[] = [];
   if (typeof filters.direction === "string" && filters.direction.trim()) {

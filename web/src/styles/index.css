@@ -3839,6 +3839,16 @@ button.citation-chip:hover {
     justify-content: center;
   }
 
+  .compare-form .chip-field {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .compare-form .chip-row {
+    width: 100%;
+  }
+
   .composer-controls .field-narrow {
     flex: 1 1 100%;
   }

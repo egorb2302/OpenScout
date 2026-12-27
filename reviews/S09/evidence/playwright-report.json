@@ -138,12 +138,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 15815,
+                  "duration": 17084,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-27T17:48:57.737Z",
+                  "startTime": "2026-12-27T18:04:41.045Z",
                   "annotations": [
                     {
                       "type": "serial",
@@ -190,12 +190,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 7474,
+                  "duration": 7665,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-27T17:49:13.824Z",
+                  "startTime": "2026-12-27T18:04:58.403Z",
                   "annotations": [
                     {
                       "type": "serial",
@@ -242,12 +242,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 13745,
+                  "duration": 13798,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-27T17:49:21.306Z",
+                  "startTime": "2026-12-27T18:05:06.075Z",
                   "annotations": [
                     {
                       "type": "serial",
@@ -294,12 +294,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 2234,
+                  "duration": 2175,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-27T17:49:35.057Z",
+                  "startTime": "2026-12-27T18:05:19.878Z",
                   "annotations": [
                     {
                       "type": "serial",
@@ -326,8 +326,8 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-27T17:48:51.194Z",
-    "duration": 46538.523,
+    "startTime": "2026-12-27T18:04:34.480Z",
+    "duration": 48015.762,
     "expected": 4,
     "skipped": 0,
     "unexpected": 0,

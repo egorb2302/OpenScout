@@ -15,6 +15,7 @@ import {
   classificationLabel,
   verificationLabel,
   outcomeLabel,
+  runCostSummary,
   runStatusLabel,
   sampleSummary,
 } from "./format";
@@ -387,5 +388,44 @@ describe("polling", () => {
         sleep: async () => undefined,
       }),
     ).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
+
+describe("run cost summary", () => {
+  it("distinguishes pending usage from a missing tariff", () => {
+    expect(runCostSummary([{ usage: null, simulated: true, provider: "reference" }])).toEqual({
+      text: "—",
+      note: "Not available yet",
+    });
+    expect(
+      runCostSummary([{ usage: usage({ cost_estimate: null }), simulated: false, provider: "live" }]),
+    ).toEqual({
+      text: "—",
+      note: "Tariff not configured",
+    });
+    expect(
+      runCostSummary([
+        { usage: null, simulated: true, provider: "reference" },
+        { usage: usage({ cost_estimate: null }), simulated: false, provider: "live" },
+      ]),
+    ).toEqual({
+      text: "—",
+      note: "Not available yet · Tariff not configured",
+    });
+  });
+
+  it("labels simulated zero cost and real configured cost", () => {
+    expect(
+      runCostSummary([{ usage: usage({ cost_estimate: 0 }), simulated: true, provider: "reference" }]),
+    ).toEqual({
+      text: "$0.00",
+      note: "Simulated reference model · 1 run at $0.00",
+    });
+    expect(
+      runCostSummary([{ usage: usage({ cost_estimate: 0.0123 }), simulated: false, provider: "live" }]),
+    ).toEqual({
+      text: "$0.0123",
+      note: "All runs on this page have a configured tariff",
+    });
   });
 });
