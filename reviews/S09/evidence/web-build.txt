@@ -23,6 +23,6 @@ dist/assets/inter-latin-wght-normal-CYcOjjCb.woff2                 49.08 kB
 dist/assets/inter-latin-ext-wght-normal-DZcvxkTI.woff2             81.76 kB
 dist/assets/inter-extra-wght-normal-DV7v7bcN.woff2                105.64 kB
 dist/assets/index-CBT8TDcS.css                                     58.26 kB тФВ gzip:  13.88 kB
-dist/assets/index-B3dVAiA9.js                                     405.18 kB тФВ gzip: 118.79 kB
+dist/assets/index-B0Amls9a.js                                     406.18 kB тФВ gzip: 119.02 kB
 
-тЬУ built in 233ms
+тЬУ built in 235ms

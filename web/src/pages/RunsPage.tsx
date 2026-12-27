@@ -10,6 +10,7 @@ import {
   coverageSummary,
   errorLabel,
   excerpt,
+  formatCostValue,
   formatDateTime,
   formatLatency,
   formatNumber,
@@ -210,10 +211,14 @@ function RunDetail({
                     <td>{formatLatency(call.latency_ms)}</td>
                     <td>
                       {call.cost_estimate === null
-                        ? call.reserved_cost_usd !== null
-                          ? `reserved $${call.reserved_cost_usd.toFixed(4)}`
-                          : "Tariff not configured"
-                        : `$${call.cost_estimate.toFixed(4)}`}
+                        ? call.outcome === "model_cost_unknown" ||
+                          call.input_tokens === null ||
+                          call.output_tokens === null
+                          ? "Provider usage not reported"
+                          : call.reserved_cost_usd !== null
+                            ? `reserved ${formatCostValue(call.reserved_cost_usd)}`
+                            : "Tariff not configured"
+                        : formatCostValue(call.cost_estimate)}
                     </td>
                   </tr>
                 ))}

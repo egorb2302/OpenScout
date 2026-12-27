@@ -1,7 +1,7 @@
-{"count": 1, "dimension": 384, "event": "embedding_model_call", "job_id": "4999ed5a-64dd-47ef-886d-767d46575f35", "model_id": "local-hash-v1", "owner_kind": "job"}
-{"attempt": 1, "duration_ms": 513.497, "event": "worker_job", "job_id": "4999ed5a-64dd-47ef-886d-767d46575f35", "stage": "ready"}
-{"count": 1, "dimension": 384, "event": "embedding_model_call", "job_id": "f218f102-d2fc-4bf4-a959-761d0086f599", "model_id": "local-hash-v1", "owner_kind": "job"}
-{"attempt": 1, "duration_ms": 342.507, "event": "worker_job", "job_id": "f218f102-d2fc-4bf4-a959-761d0086f599", "stage": "ready"}
-{"count": 1, "dimension": 384, "event": "embedding_model_call", "job_id": "cc98cc51-124c-4ac7-aba0-2d05282ca95f", "model_id": "local-hash-v1", "owner_kind": "job"}
-{"attempt": 1, "duration_ms": 337.968, "event": "worker_job", "job_id": "cc98cc51-124c-4ac7-aba0-2d05282ca95f", "stage": "ready"}
-{"event":"question_run_processed","run_id":"3f63298a-3fec-4320-9c9e-c1ce4879efff","workspace_id":"e539c511-f343-45c9-9cc3-4e4f18d92546","status":"ready","outcome":"answered","error_code":null,"model_call_count":1,"claim_count":1,"citation_count":1,"duration_ms":225.652}
+{"count": 1, "dimension": 384, "event": "embedding_model_call", "job_id": "c33b9c19-f9c1-4a9a-aa5a-7f1655f7ac9e", "model_id": "local-hash-v1", "owner_kind": "job"}
+{"attempt": 1, "duration_ms": 409.637, "event": "worker_job", "job_id": "c33b9c19-f9c1-4a9a-aa5a-7f1655f7ac9e", "stage": "ready"}
+{"count": 1, "dimension": 384, "event": "embedding_model_call", "job_id": "c77f9ef8-9e45-4b0a-b4d2-3466c4d1532f", "model_id": "local-hash-v1", "owner_kind": "job"}
+{"attempt": 1, "duration_ms": 311.903, "event": "worker_job", "job_id": "c77f9ef8-9e45-4b0a-b4d2-3466c4d1532f", "stage": "ready"}
+{"count": 1, "dimension": 384, "event": "embedding_model_call", "job_id": "4bf51313-3e0f-4a92-a0b7-60dc67c2b2e7", "model_id": "local-hash-v1", "owner_kind": "job"}
+{"attempt": 1, "duration_ms": 307.305, "event": "worker_job", "job_id": "4bf51313-3e0f-4a92-a0b7-60dc67c2b2e7", "stage": "ready"}
+{"event":"question_run_processed","run_id":"2d0713c7-8ef2-492c-abf8-fd696d2f9d48","workspace_id":"8608de19-70d1-440e-a66a-e0633eeee5e5","status":"ready","outcome":"answered","error_code":null,"model_call_count":1,"claim_count":1,"citation_count":1,"duration_ms":188.717}

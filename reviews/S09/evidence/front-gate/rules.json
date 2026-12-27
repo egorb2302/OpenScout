@@ -8166,7 +8166,7 @@
     "width": 1440,
     "id": "C11",
     "status": "PASS",
-    "detail": "LCP 0.52 s from navigation, 0.09 s after the ready hand-off at 0.43 s, CLS 0.000 (indicative on a local server)"
+    "detail": "LCP 0.52 s from navigation, 0.09 s after the ready hand-off at 0.44 s, CLS 0.000 (indicative on a local server)"
   },
   {
     "route": "home",

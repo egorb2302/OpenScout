@@ -65,12 +65,36 @@ export interface CostView {
   known: boolean;
 }
 
+export function formatCostValue(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return "—";
+  if (value === 0) return "$0.00";
+  if (value > 0 && value < 0.0001) return "<$0.0001";
+  return `$${value.toFixed(4)}`;
+}
+
+function missingCostReason(usage: Usage): "usage" | "tariff" {
+  if (usage.outcome === "model_cost_limit_unverifiable") return "tariff";
+  if (
+    usage.outcome === "model_cost_unknown" ||
+    usage.input_tokens === null ||
+    usage.output_tokens === null
+  ) {
+    return "usage";
+  }
+  return "tariff";
+}
+
 export function costView(usage: Usage | null | undefined): CostView {
   if (!usage) {
     return { text: "—", note: "Not available yet", simulatedZero: false, known: false };
   }
   if (usage.cost_estimate === null || usage.cost_estimate === undefined) {
-    return { text: "—", note: "Tariff not configured", simulatedZero: false, known: false };
+    return {
+      text: "—",
+      note: missingCostReason(usage) === "usage" ? "Provider usage not reported" : "Tariff not configured",
+      simulatedZero: false,
+      known: false,
+    };
   }
   if (usage.cost_estimate === 0) {
     return {
@@ -81,7 +105,7 @@ export function costView(usage: Usage | null | undefined): CostView {
     };
   }
   return {
-    text: `$${usage.cost_estimate.toFixed(4)}`,
+    text: formatCostValue(usage.cost_estimate),
     note: null,
     simulatedZero: false,
     known: true,
@@ -447,15 +471,30 @@ export interface RunCostSummary {
 }
 
 export function runCostSummary(
-  items: Array<{ usage: Usage | null; simulated: boolean; provider: string }>,
+  items: Array<{ usage: Usage | null; simulated: boolean; provider: string; status: string }>,
 ): RunCostSummary {
+  const activeStatuses = new Set(["queued", "retrieving", "answering"]);
   const knownCosts = items
     .map((item) => item.usage?.cost_estimate)
     .filter((value): value is number => typeof value === "number");
   const knownCost = knownCosts.reduce((total, value) => total + value, 0);
-  const pendingUsageCount = items.filter((item) => !item.usage).length;
+  const pendingUsageCount = items.filter(
+    (item) => !item.usage && activeStatuses.has(item.status),
+  ).length;
+  const finalNoUsageCount = items.filter(
+    (item) => !item.usage && !activeStatuses.has(item.status),
+  ).length;
+  const unknownUsageCount = items.filter(
+    (item) =>
+      Boolean(item.usage) &&
+      item.usage?.cost_estimate === null &&
+      missingCostReason(item.usage as Usage) === "usage",
+  ).length;
   const unknownTariffCount = items.filter(
-    (item) => Boolean(item.usage) && item.usage?.cost_estimate === null,
+    (item) =>
+      Boolean(item.usage) &&
+      item.usage?.cost_estimate === null &&
+      missingCostReason(item.usage as Usage) === "tariff",
   ).length;
   const simulatedZeroCount = items.filter(
     (item) =>
@@ -463,11 +502,33 @@ export function runCostSummary(
       typeof item.usage?.cost_estimate === "number" &&
       item.usage.cost_estimate === 0,
   ).length;
-  const text = knownCosts.length === 0 ? "—" : knownCost === 0 ? "$0.00" : `$${knownCost.toFixed(4)}`;
+  const text = knownCosts.length === 0 ? "—" : formatCostValue(knownCost);
   if (knownCosts.length === 0) {
     const parts: string[] = [];
-    if (pendingUsageCount > 0) parts.push("Not available yet");
-    if (unknownTariffCount > 0) parts.push("Tariff not configured");
+    if (pendingUsageCount > 0) {
+      parts.push(
+        pendingUsageCount === items.length
+          ? "Not available yet"
+          : `${pendingUsageCount} ${pluralize(pendingUsageCount, "run")} awaiting usage`,
+      );
+    }
+    if (finalNoUsageCount > 0) {
+      parts.push(`${finalNoUsageCount} ${pluralize(finalNoUsageCount, "run")} ended without recorded usage`);
+    }
+    if (unknownUsageCount > 0) {
+      parts.push(
+        unknownUsageCount === items.length
+          ? "Provider usage not reported"
+          : `${unknownUsageCount} ${pluralize(unknownUsageCount, "run")} without provider usage`,
+      );
+    }
+    if (unknownTariffCount > 0) {
+      parts.push(
+        unknownTariffCount === items.length
+          ? "Tariff not configured"
+          : `${unknownTariffCount} ${pluralize(unknownTariffCount, "run")} with tariff not configured`,
+      );
+    }
     return { text, note: parts.join(" · ") || "No completed runs" };
   }
   if (items.length > 0 && simulatedZeroCount === items.length) {
@@ -482,6 +543,12 @@ export function runCostSummary(
   }
   if (pendingUsageCount > 0) {
     parts.push(`${pendingUsageCount} ${pluralize(pendingUsageCount, "run")} awaiting usage`);
+  }
+  if (finalNoUsageCount > 0) {
+    parts.push(`${finalNoUsageCount} ${pluralize(finalNoUsageCount, "run")} ended without recorded usage`);
+  }
+  if (unknownUsageCount > 0) {
+    parts.push(`${unknownUsageCount} ${pluralize(unknownUsageCount, "run")} without provider usage`);
   }
   if (unknownTariffCount > 0) {
     parts.push(`${unknownTariffCount} ${pluralize(unknownTariffCount, "run")} with tariff not configured`);

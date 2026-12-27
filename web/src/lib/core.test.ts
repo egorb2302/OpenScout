@@ -4,6 +4,7 @@ import { IdempotencyKeeper, LatestGate } from "./latest";
 import { stableStringify, parseResearchFilters, researchFiltersToSearch, buildResearchBody, buildSearchBody } from "./filters";
 import {
   costView,
+  formatCostValue,
   errorLabel,
   formatIsoDate,
   formatLatency,
@@ -392,40 +393,108 @@ describe("polling", () => {
 });
 
 describe("run cost summary", () => {
-  it("distinguishes pending usage from a missing tariff", () => {
-    expect(runCostSummary([{ usage: null, simulated: true, provider: "reference" }])).toEqual({
+  it("distinguishes pending runs, ended runs without usage and missing tariffs", () => {
+    expect(
+      runCostSummary([{ usage: null, simulated: true, provider: "reference", status: "queued" }]),
+    ).toEqual({
       text: "—",
       note: "Not available yet",
     });
     expect(
-      runCostSummary([{ usage: usage({ cost_estimate: null }), simulated: false, provider: "live" }]),
+      runCostSummary([{ usage: null, simulated: true, provider: "reference", status: "failed" }]),
+    ).toEqual({
+      text: "—",
+      note: "1 run ended without recorded usage",
+    });
+    expect(
+      runCostSummary([
+        { usage: usage({ cost_estimate: null }), simulated: false, provider: "live", status: "ready" },
+      ]),
     ).toEqual({
       text: "—",
       note: "Tariff not configured",
     });
     expect(
       runCostSummary([
-        { usage: null, simulated: true, provider: "reference" },
-        { usage: usage({ cost_estimate: null }), simulated: false, provider: "live" },
+        {
+          usage: usage({ cost_estimate: null, input_tokens: null, output_tokens: null, outcome: "model_cost_unknown" }),
+          simulated: false,
+          provider: "live",
+          status: "failed",
+        },
       ]),
     ).toEqual({
       text: "—",
-      note: "Not available yet · Tariff not configured",
+      note: "Provider usage not reported",
+    });
+    expect(
+      runCostSummary([
+        {
+          usage: usage({ cost_estimate: null, input_tokens: null, output_tokens: null, outcome: "ok" }),
+          simulated: false,
+          provider: "live",
+          status: "ready",
+        },
+      ]),
+    ).toEqual({
+      text: "—",
+      note: "Provider usage not reported",
+    });
+    expect(
+      runCostSummary([
+        {
+          usage: usage({ cost_estimate: null, outcome: "model_cost_limit_unverifiable" }),
+          simulated: false,
+          provider: "live",
+          status: "failed",
+        },
+      ]),
+    ).toEqual({
+      text: "—",
+      note: "Tariff not configured",
+    });
+    expect(
+      runCostSummary([
+        { usage: null, simulated: true, provider: "reference", status: "queued" },
+        { usage: usage({ cost_estimate: null }), simulated: false, provider: "live", status: "ready" },
+      ]),
+    ).toEqual({
+      text: "—",
+      note: "1 run awaiting usage · 1 run with tariff not configured",
     });
   });
 
-  it("labels simulated zero cost and real configured cost", () => {
+  it("labels simulated zero cost, real configured cost and small amounts", () => {
     expect(
-      runCostSummary([{ usage: usage({ cost_estimate: 0 }), simulated: true, provider: "reference" }]),
+      runCostSummary([
+        { usage: usage({ cost_estimate: 0 }), simulated: true, provider: "reference", status: "ready" },
+      ]),
     ).toEqual({
       text: "$0.00",
       note: "Simulated reference model · 1 run at $0.00",
     });
     expect(
-      runCostSummary([{ usage: usage({ cost_estimate: 0.0123 }), simulated: false, provider: "live" }]),
+      runCostSummary([
+        { usage: usage({ cost_estimate: 0.0123 }), simulated: false, provider: "live", status: "ready" },
+      ]),
     ).toEqual({
       text: "$0.0123",
       note: "All runs on this page have a configured tariff",
     });
+    expect(
+      runCostSummary([
+        { usage: usage({ cost_estimate: 0.000024 }), simulated: false, provider: "live", status: "ready" },
+      ]),
+    ).toEqual({
+      text: "<$0.0001",
+      note: "All runs on this page have a configured tariff",
+    });
+    expect(formatCostValue(0)).toBe("$0.00");
+    expect(formatCostValue(0.000024)).toBe("<$0.0001");
+    expect(formatCostValue(0.0123)).toBe("$0.0123");
+    expect(formatCostValue(null)).toBe("—");
+    expect(
+      costView(usage({ cost_estimate: null, input_tokens: null, output_tokens: null, outcome: "model_cost_unknown" })).note,
+    ).toBe("Provider usage not reported");
   });
 });
