@@ -16,6 +16,7 @@ import {
   classificationLabel,
   verificationLabel,
   outcomeLabel,
+  runCallCostLabel,
   runCostSummary,
   runStatusLabel,
   sampleSummary,
@@ -496,5 +497,42 @@ describe("run cost summary", () => {
     expect(
       costView(usage({ cost_estimate: null, input_tokens: null, output_tokens: null, outcome: "model_cost_unknown" })).note,
     ).toBe("Provider usage not reported");
+    expect(costView(null, "failed").note).toBe("Ended without recorded usage");
+    expect(costView(null, "queued").note).toBe("Not available yet");
+  });
+
+  it("labels reserved calls before checking empty token usage", () => {
+    const reservedCall = {
+      status: "reserved",
+      outcome: null,
+      input_tokens: null,
+      output_tokens: null,
+      cost_estimate: null,
+      reserved_cost_usd: 0.0123,
+    };
+    expect(runCallCostLabel(reservedCall)).toBe("reserved $0.0123");
+    expect(runCallCostLabel({ ...reservedCall, reserved_cost_usd: null })).toBe("Awaiting usage");
+    expect(runCallCostLabel({ ...reservedCall, status: "completed", outcome: "model_cost_unknown" })).toBe(
+      "Provider usage not reported",
+    );
+    expect(
+      runCallCostLabel({
+        ...reservedCall,
+        status: "completed",
+        outcome: "ok",
+        input_tokens: 10,
+        output_tokens: 5,
+        reserved_cost_usd: null,
+      }),
+    ).toBe("Tariff not configured");
+    expect(
+      runCallCostLabel({
+        ...reservedCall,
+        status: "completed",
+        outcome: "ok",
+        cost_estimate: 0.000024,
+        reserved_cost_usd: null,
+      }),
+    ).toBe("<$0.0001");
   });
 });

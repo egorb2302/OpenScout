@@ -209,18 +209,20 @@ function Timeline({ status }: { status: string }) {
 
 function RunMeta({
   usage,
+  status,
   verification,
   modelCalls,
   validationAttempts,
   simulated,
 }: {
   usage: Usage | null;
+  status: string;
   verification: Verification;
   modelCalls: number;
   validationAttempts: number;
   simulated: boolean;
 }) {
-  const cost = costView(usage);
+  const cost = costView(usage, status);
   return (
     <dl className="run-meta-grid">
       <div>
@@ -997,6 +999,7 @@ export function ResearchPage() {
                 <>
                   <RunMeta
                     usage={runData.usage}
+                    status={runData.status}
                     verification={runData.verification}
                     modelCalls={runData.model_call_count}
                     validationAttempts={runData.validation_attempts}

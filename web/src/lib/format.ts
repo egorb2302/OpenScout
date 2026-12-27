@@ -65,11 +65,39 @@ export interface CostView {
   known: boolean;
 }
 
+const ACTIVE_RUN_STATUSES = new Set(["queued", "retrieving", "answering"]);
+
 export function formatCostValue(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "—";
   if (value === 0) return "$0.00";
   if (value > 0 && value < 0.0001) return "<$0.0001";
   return `$${value.toFixed(4)}`;
+}
+
+export function runCallCostLabel(call: {
+  status: string;
+  outcome: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cost_estimate: number | null;
+  reserved_cost_usd: number | null;
+}): string {
+  if (call.cost_estimate !== null) return formatCostValue(call.cost_estimate);
+  if (call.status === "reserved") {
+    return call.reserved_cost_usd !== null
+      ? `reserved ${formatCostValue(call.reserved_cost_usd)}`
+      : "Awaiting usage";
+  }
+  if (
+    call.outcome === "model_cost_unknown" ||
+    call.input_tokens === null ||
+    call.output_tokens === null
+  ) {
+    return "Provider usage not reported";
+  }
+  return call.reserved_cost_usd !== null
+    ? `reserved ${formatCostValue(call.reserved_cost_usd)}`
+    : "Tariff not configured";
 }
 
 function missingCostReason(usage: Usage): "usage" | "tariff" {
@@ -84,9 +112,15 @@ function missingCostReason(usage: Usage): "usage" | "tariff" {
   return "tariff";
 }
 
-export function costView(usage: Usage | null | undefined): CostView {
+export function costView(usage: Usage | null | undefined, status?: string): CostView {
   if (!usage) {
-    return { text: "—", note: "Not available yet", simulatedZero: false, known: false };
+    const active = status === undefined || ACTIVE_RUN_STATUSES.has(status);
+    return {
+      text: "—",
+      note: active ? "Not available yet" : "Ended without recorded usage",
+      simulatedZero: false,
+      known: false,
+    };
   }
   if (usage.cost_estimate === null || usage.cost_estimate === undefined) {
     return {
@@ -473,16 +507,15 @@ export interface RunCostSummary {
 export function runCostSummary(
   items: Array<{ usage: Usage | null; simulated: boolean; provider: string; status: string }>,
 ): RunCostSummary {
-  const activeStatuses = new Set(["queued", "retrieving", "answering"]);
   const knownCosts = items
     .map((item) => item.usage?.cost_estimate)
     .filter((value): value is number => typeof value === "number");
   const knownCost = knownCosts.reduce((total, value) => total + value, 0);
   const pendingUsageCount = items.filter(
-    (item) => !item.usage && activeStatuses.has(item.status),
+    (item) => !item.usage && ACTIVE_RUN_STATUSES.has(item.status),
   ).length;
   const finalNoUsageCount = items.filter(
-    (item) => !item.usage && !activeStatuses.has(item.status),
+    (item) => !item.usage && !ACTIVE_RUN_STATUSES.has(item.status),
   ).length;
   const unknownUsageCount = items.filter(
     (item) =>

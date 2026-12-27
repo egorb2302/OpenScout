@@ -10,12 +10,12 @@ import {
   coverageSummary,
   errorLabel,
   excerpt,
-  formatCostValue,
   formatDateTime,
   formatLatency,
   formatNumber,
   headlineForRun,
   outcomeLabel,
+  runCallCostLabel,
   runCostSummary,
   runStatusLabel,
   verificationLabel,
@@ -54,7 +54,7 @@ function RunDetail({
       />
     );
   }
-  const cost = costView(detail.usage);
+  const cost = costView(detail.usage, detail.status);
   const citationsById = new Map(detail.citations.map((citation) => [citation.citation_id, citation]));
   const simulated = detail.simulated || detail.provider === "reference";
   return (
@@ -209,17 +209,7 @@ function RunDetail({
                     <td>{formatNumber(call.input_tokens)}</td>
                     <td>{formatNumber(call.output_tokens)}</td>
                     <td>{formatLatency(call.latency_ms)}</td>
-                    <td>
-                      {call.cost_estimate === null
-                        ? call.outcome === "model_cost_unknown" ||
-                          call.input_tokens === null ||
-                          call.output_tokens === null
-                          ? "Provider usage not reported"
-                          : call.reserved_cost_usd !== null
-                            ? `reserved ${formatCostValue(call.reserved_cost_usd)}`
-                            : "Tariff not configured"
-                        : formatCostValue(call.cost_estimate)}
-                    </td>
+                    <td>{runCallCostLabel(call)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -367,7 +357,7 @@ export function RunsPage() {
               <div className="runs-layout">
                 <section className="runs-list" aria-label="Run history">
                   {items.map((item) => {
-                    const cost = costView(item.usage);
+                    const cost = costView(item.usage, item.status);
                     const selected = item.run_id === selectedRunId;
                     const simulated = item.simulated || item.provider === "reference";
                     return (
