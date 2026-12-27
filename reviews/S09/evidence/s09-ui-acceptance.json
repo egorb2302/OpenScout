@@ -1,17 +1,17 @@
 {
   "asset_cache_control": "public, max-age=31536000, immutable",
-  "asset_path": "/assets/index-D6kD4Sj1.js",
+  "asset_path": "/assets/index-B5uyJ6_-.js",
   "asset_status": 200,
   "command": {
     "command": [
       "D:\\Program Files\\dev\\node.EXE",
       "scripts/s09_ui_trial.mjs",
       "--base-url",
-      "http://127.0.0.1:63809",
+      "http://127.0.0.1:65181",
       "--evidence-dir",
       "D:\\projwcts\\OpenScout\\reviews\\S09\\evidence"
     ],
-    "elapsed_ms": 18169.476,
+    "elapsed_ms": 17249.497,
     "returncode": 0,
     "stderr": "",
     "stdout": "{\"passed\":true,\"report\":\"D:\\\\projwcts\\\\OpenScout\\\\reviews\\\\S09\\\\evidence\\\\s09-ui-trial.json\",\"checks\":{\"empty_root_ready\":true,\"created_workspace\":true,\"three_starters\":true,\"three_starters_ready\":true,\"research_ready\":true,\"exact_citation_highlight\":true,\"run_id\":true,\"report_created\":true,\"small_sample_warning\":true,\"override_saved\":true,\"export_filename\":true,\"export_content\":true,\"runs_history\":true,\"run_detail\":true,\"demo_labelled\":true,\"demo_answer\":true,\"demo_exact_citation\":true,\"empty_browser_storage\":true,\"no_horizontal_overflow\":true,\"no_console_errors\":true},\"console_errors\":[]}"
@@ -20,7 +20,7 @@
   "index_status": 200,
   "spa_route_status": 200,
   "trial": {
-    "base_url": "http://127.0.0.1:63809",
+    "base_url": "http://127.0.0.1:65181",
     "checks": {
       "created_workspace": true,
       "demo_answer": true,
@@ -45,8 +45,8 @@
     },
     "citation_highlight_excerpt": "Requirements (required):\n- Python: production experience building backend services.",
     "console_errors": [],
-    "export_excerpt": "# Scout career report\n\n- Report ID: `94ffbc35-a20f-447c-91fb-b0c5790229ef`\n- Report date (UTC): 2026-12-27T18:45:06.083163Z\n- Workspace ID: `09e94bfc-e40e-479a-955c-31e25542c395`\n- Dictionary revision: scout\\-skills\\-v1\n- Extractor revision: vacancy\\-rules\\-v1\n- Schema revision: career\\-extraction\\-v1\n\n## Filters\n\ndirection: RAG; languages: any; work_modes: any; posted_from: any; posted_to: any\n\n#",
-    "export_filename": "scout-report-94ffbc35-a20f-447c-91fb-b0c5790229ef-2026-12-27.md",
+    "export_excerpt": "# Scout career report\n\n- Report ID: `6f3901b8-bfbf-4621-b9ba-4a2b81fe7484`\n- Report date (UTC): 2026-12-27T18:59:29.492862Z\n- Workspace ID: `e1cbec21-0541-4dd6-9b68-fdd43d55c753`\n- Dictionary revision: scout\\-skills\\-v1\n- Extractor revision: vacancy\\-rules\\-v1\n- Schema revision: career\\-extraction\\-v1\n\n## Filters\n\ndirection: RAG; languages: any; work_modes: any; posted_from: any; posted_to: any\n\n#",
+    "export_filename": "scout-report-6f3901b8-bfbf-4621-b9ba-4a2b81fe7484-2026-12-27.md",
     "overflow": [
       {
         "body": 0,
@@ -69,37 +69,37 @@
       {
         "body": 0,
         "doc": 0,
-        "route": "/spaces/09e94bfc-e40e-479a-955c-31e25542c395/materials",
+        "route": "/spaces/e1cbec21-0541-4dd6-9b68-fdd43d55c753/materials",
         "width": 320
       },
       {
         "body": 0,
         "doc": 0,
-        "route": "/spaces/09e94bfc-e40e-479a-955c-31e25542c395/materials",
+        "route": "/spaces/e1cbec21-0541-4dd6-9b68-fdd43d55c753/materials",
         "width": 375
       },
       {
         "body": 0,
         "doc": 0,
-        "route": "/spaces/09e94bfc-e40e-479a-955c-31e25542c395/materials",
+        "route": "/spaces/e1cbec21-0541-4dd6-9b68-fdd43d55c753/materials",
         "width": 1440
       },
       {
         "body": 0,
         "doc": 0,
-        "route": "/spaces/09e94bfc-e40e-479a-955c-31e25542c395/research",
+        "route": "/spaces/e1cbec21-0541-4dd6-9b68-fdd43d55c753/research",
         "width": 375
       },
       {
         "body": 0,
         "doc": 0,
-        "route": "/spaces/09e94bfc-e40e-479a-955c-31e25542c395/compare?report=94ffbc35-a20f-447c-91fb-b0c5790229ef",
+        "route": "/spaces/e1cbec21-0541-4dd6-9b68-fdd43d55c753/compare?report=6f3901b8-bfbf-4621-b9ba-4a2b81fe7484",
         "width": 375
       },
       {
         "body": 0,
         "doc": 0,
-        "route": "/spaces/09e94bfc-e40e-479a-955c-31e25542c395/runs",
+        "route": "/spaces/e1cbec21-0541-4dd6-9b68-fdd43d55c753/runs",
         "width": 375
       },
       {
@@ -110,14 +110,14 @@
       }
     ],
     "passed": true,
-    "report_id": "94ffbc35-a20f-447c-91fb-b0c5790229ef",
-    "run_id": "923c6017-4d7f-4444-84d3-59430138c276",
+    "report_id": "6f3901b8-bfbf-4621-b9ba-4a2b81fe7484",
+    "run_id": "d57080d4-b87a-4245-afe7-eee493a8aa02",
     "screenshots": [
       "ui-trial/01-research-citation.png",
       "ui-trial/02-compare-override.png",
       "ui-trial/03-runs-detail.png"
     ],
-    "workspace_id": "09e94bfc-e40e-479a-955c-31e25542c395"
+    "workspace_id": "e1cbec21-0541-4dd6-9b68-fdd43d55c753"
   },
   "unknown_api_code": "not_found",
   "unknown_api_status": 404

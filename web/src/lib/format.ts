@@ -83,6 +83,7 @@ export function runCallCostLabel(call: {
   reserved_cost_usd: number | null;
 }): string {
   if (call.cost_estimate !== null) return formatCostValue(call.cost_estimate);
+  if (call.outcome === "not_dispatched") return "Not dispatched";
   if (call.status === "reserved") {
     return call.reserved_cost_usd !== null
       ? `reserved ${formatCostValue(call.reserved_cost_usd)}`

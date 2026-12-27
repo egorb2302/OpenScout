@@ -535,4 +535,17 @@ describe("run cost summary", () => {
       }),
     ).toBe("<$0.0001");
   });
+
+  it("labels calls cancelled before dispatch without claiming provider usage", () => {
+    expect(
+      runCallCostLabel({
+        status: "cancelled",
+        outcome: "not_dispatched",
+        input_tokens: null,
+        output_tokens: null,
+        cost_estimate: null,
+        reserved_cost_usd: 0.0123,
+      }),
+    ).toBe("Not dispatched");
+  });
 });
