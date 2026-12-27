@@ -1073,14 +1073,15 @@ function SourceDetailPane({
     }
   };
 
+  const backButton = onBack ? (
+    <button type="button" className="btn btn-secondary btn-small detail-back" onClick={onBack}>
+      <Icon name="arrowLeft" size={14} /> Back to list
+    </button>
+  ) : null;
   if (tombstone) {
     return (
       <div className="detail-pane-inner">
-        {onBack ? (
-          <button type="button" className="btn btn-secondary btn-small detail-back" onClick={onBack}>
-            <Icon name="arrowLeft" size={14} /> Back to list
-          </button>
-        ) : null}
+        {backButton}
         <div className="detail-head">
           <div className="detail-head-mark" aria-hidden="true">
             <SourceGlyph label="deleted" size={30} />
@@ -1103,9 +1104,16 @@ function SourceDetailPane({
       </div>
     );
   }
-  if (detail.loading && !source) return <LoadingState label="Loading source" rows={6} />;
-  if (detail.error) return <ErrorState error={detail.error} onRetry={detail.reload} title="Source could not be loaded" />;
-  if (!source) return <LoadingState label="Loading source" rows={4} />;
+  if (detail.error || !source) {
+    return (
+      <div className="detail-pane-inner">
+        {backButton}
+        {detail.error ? (
+          <ErrorState error={detail.error} onRetry={detail.reload} title="Source could not be loaded" />
+        ) : <LoadingState label="Loading source" rows={6} />}
+      </div>
+    );
+  }
 
   const deleted = Boolean(source.deleted_at);
   const markLabel = deleted ? "deleted" : (parts.secondary ?? parts.primary);
@@ -1125,11 +1133,7 @@ function SourceDetailPane({
 
   return (
     <div className="detail-pane-inner">
-      {onBack ? (
-        <button type="button" className="btn btn-secondary btn-small detail-back" onClick={onBack}>
-          <Icon name="arrowLeft" size={14} /> Back to list
-        </button>
-      ) : null}
+      {backButton}
       <div className="detail-head">
         <div className="detail-head-mark" aria-hidden="true">
           <SourceGlyph label={markLabel} size={30} />
@@ -1395,16 +1399,18 @@ export function MaterialsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [deletedNow, setDeletedNow] = useState<Record<string, string>>({});
 
-  const list = useResource<SourceList>(
+  const listKey = JSON.stringify([spaceId, kind, includeArchived, showExcluded, sortDir, offset]);
+  const result = useResource<SourceList & { listKey: string }>(
     (signal) =>
       api.listSources(
         spaceId,
         { kind, archived_only: includeArchived, include_deleted: true, updated_order: sortDir,
           hide_excluded: !showExcluded, limit: 50, offset },
         signal,
-      ),
-    [spaceId, kind, includeArchived, showExcluded, sortDir, offset],
+      ).then((page) => ({ ...page, listKey })),
+    [listKey],
   );
+  const list = result.data && result.data.listKey !== listKey ? { ...result, data: null } : result;
   const allSources = useResource<SourceList>(
     (signal) => api.listSources(spaceId, { limit: 50, offset: 0 }, signal),
     [spaceId],
@@ -1478,18 +1484,19 @@ export function MaterialsPage() {
   const nextId = currentIndex >= 0 && currentIndex < selectableIds.length - 1 ? selectableIds[currentIndex + 1] : null;
 
   useEffect(() => {
-    if (sourceId || window.matchMedia("(max-width: 900px)").matches) return;
+    if (sourceId || list.loading || list.error || window.matchMedia("(max-width: 900px)").matches) return;
     if (items.length === 0) return;
     const first = items[0];
     const next = new URLSearchParams(search);
     next.set("source", first.id);
     next.set("tab", "overview");
     setSearch(next, { replace: true });
-  }, [items, sourceId, search, setSearch]);
+  }, [items, sourceId, search, setSearch, list.loading, list.error]);
 
   const selectSource = useCallback(
     (id: string | null) => {
       setNotice(null);
+      setFilterOpen(false);
       updateQuery({ source: id, tab: id ? "overview" : null });
     },
     [updateQuery],
@@ -1746,7 +1753,14 @@ export function MaterialsPage() {
             aria-label="Filter sources"
             aria-expanded={filterOpen}
             aria-controls="source-filter-panel"
-            onClick={() => setFilterOpen((value) => !value)}
+            onClick={() => {
+              if (sourceId && window.matchMedia("(max-width: 900px)").matches) {
+                selectSource(null);
+                setFilterOpen(true);
+              } else {
+                setFilterOpen((value) => !value);
+              }
+            }}
           >
             <Icon name="filter" size={16} />
           </button>

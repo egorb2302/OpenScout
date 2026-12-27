@@ -654,7 +654,7 @@ test("state captures: open mobile menu and loading skeleton", async ({ page }) =
   release!();
   await navigation;
   await expect(page.locator(".skeleton-list")).toHaveCount(0);
-  const firstSource = page.locator(".source-row").first();
+  const firstSource = page.locator(".source-row").filter({ hasText: "Vector Grove Labs" }).first();
   await expect(firstSource).toBeVisible();
   await firstSource.click();
   await expect(page.locator(".detail-head h1")).toBeVisible();
@@ -664,6 +664,18 @@ test("state captures: open mobile menu and loading skeleton", async ({ page }) =
   await page.reload();
   await expect(firstSource).toBeVisible();
   await page.unroute("**/api/v1/spaces/*/sources*");
-  expect(errors, errors.join("\n")).toEqual([]);
+  await firstSource.click();
+  await page.getByRole("button", { name: "Filter sources" }).click();
+  await expect(page.locator("#source-filter-panel")).toBeVisible();
+  await page.route("**/api/v1/spaces/*/sources/*", (route) =>
+    route.fulfill({ status: 500, json: { code: "internal_error", message: "Failed", retryable: true } }),
+  );
+  await firstSource.click();
+  await expect(page.getByText("Source could not be loaded")).toBeVisible();
+  await page.getByRole("button", { name: "Back to list" }).click();
+  await expect(firstSource).toBeVisible();
+  await page.unroute("**/api/v1/spaces/*/sources/*");
+  const unexpected = errors.filter((entry) => !entry.includes("status of 500"));
+  expect(unexpected, unexpected.join("\n")).toEqual([]);
 });
 
