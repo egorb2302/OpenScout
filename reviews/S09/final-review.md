@@ -12,6 +12,8 @@ Worker baseline 624469d on top of published 7909e69. No push. S09 personal learn
 
 ## Reproduction
 
+Follow-up after 19c741a: exclude deleted evidence before choosing the primary quote and computing disclosure counts. Show only a deletion count for lost items. Resolve referenced sources missing from the first list page by ID in the active workspace and compare version IDs before linking. Keep sort direction and excluded-item visibility in search parameters. Browser coverage simulates deleted quotes and a partial source list, then reloads the URL.
+
 Compare [desktop](evidence/final-compact.png) and [mobile](evidence/final-mobile.png) against [the approved comp](../../.impeccable/mocks/s09-v3/decision/a-inbox-compact.png). The [measurement log](evidence/reference-comparison.md) distinguishes the worker baseline. Original worker overlay files are historical.
 
 The seeded job-search corpus and simulated answers are local test data. No provider payment, external delivery or live deployment was tested. The owner walkthrough should trace a question through React, FastAPI and SQL and inspect how a slow prior response is discarded.

@@ -512,6 +512,34 @@ test("manual ten-vacancy fixture matches independently tallied matrix and export
   await rag.locator(".req-row").click();
   await expect(rag.locator(".req-panel")).toHaveAttribute("inert", "");
 
+  await page.route("**/api/v1/spaces/*/sources?*", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.items = data.items.filter((item: { kind: string }) => item.kind === "vacancy");
+    await route.fulfill({ response, json: data });
+  });
+  await page.route("**/api/v1/reports/*", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    const skill = data.skills.find((item: { skill_id: string }) => item.skill_id === "rag");
+    const first = skill.profile_evidence.find((item: { classification: string }) => item.classification === "learning_only");
+    first.evidence_lost = true;
+    first.quote = null;
+    await route.fulfill({ response, json: data });
+  });
+  await page.reload();
+  await expect(rag.locator("a.profile-source-link")).toHaveCount(1);
+  await expect(rag.locator("summary")).toHaveCount(0);
+  await expect(rag).toContainText("1 excerpt deleted");
+  await page.locator(".sort-toggle").click();
+  await page.getByRole("button", { name: "Filter sources" }).click();
+  await page.locator("#source-filter-panel input[type=checkbox]").last().uncheck();
+  await expect(page).toHaveURL(/excluded=hide/);
+  await page.reload();
+  await expect(page.locator(".sort-toggle")).toHaveAttribute("aria-label", "Sort by updated ascending");
+  await page.getByRole("button", { name: "Filter sources" }).click();
+  await expect(page.locator("#source-filter-panel input[type=checkbox]").last()).not.toBeChecked();
+
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

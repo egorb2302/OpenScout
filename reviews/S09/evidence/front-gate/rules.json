@@ -6675,7 +6675,7 @@
     "width": 1280,
     "id": "C8",
     "status": "PASS",
-    "detail": "slowest 160 ms over 29 controls"
+    "detail": "slowest 160 ms over 23 controls"
   },
   {
     "route": "research-run",
@@ -8061,7 +8061,7 @@
     "width": 1440,
     "id": "F17",
     "status": "PASS",
-    "detail": "preloader div#boot-cover gone at 0.9 s after the first byte on a cold load, within the 4.0 s target (0.9 s from navigation, first byte 0.0 s; local server, warmed by one load, then throttled to 20 Mbps and 40 ms)"
+    "detail": "preloader div#boot-cover gone at 0.9 s after the first byte on a cold load, within the 4.0 s target (0.9 s from navigation, first byte 0.1 s; local server, warmed by one load, then throttled to 20 Mbps and 40 ms)"
   },
   {
     "route": "home",

@@ -640,6 +640,7 @@ function DeleteDialog({
 interface EvidenceBundle {
   report: CareerReport;
   details: SkillDetail[];
+  extraSources: Map<string, Source>;
 }
 
 function EvidencePanel({
@@ -667,7 +668,23 @@ function EvidencePanel({
         }
       }),
     );
-    return { report, details };
+    const needed = new Set<string>();
+    for (const detail of details) {
+      if (!detail.vacancies.some((item) => item.source_id === source.id)) continue;
+      const skill = report.skills.find((item) => item.skill_id === detail.skill.skill_id) ?? detail.skill;
+      for (const item of skill.profile_evidence) {
+        if (!item.evidence_lost && !sources.some((s) => s.id === item.source_id)) needed.add(item.source_id);
+      }
+    }
+    const extraSources = new Map<string, Source>();
+    for (const id of needed) {
+      try {
+        extraSources.set(id, await api.getSource(spaceId, id, signal));
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      }
+    }
+    return { report, details, extraSources };
   }, [spaceId, source.id, source.kind]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
@@ -773,7 +790,8 @@ function EvidencePanel({
           const open = expanded.has(requirement.requirement_id);
           const panelId = `req-panel-${requirement.requirement_id}`;
           const profileEvidence = skill.profile_evidence;
-          const sortedProfile = [...profileEvidence].sort((left, right) => {
+          const lostCount = profileEvidence.filter((item) => item.evidence_lost).length;
+          const sortedProfile = profileEvidence.filter((item) => !item.evidence_lost).sort((left, right) => {
             const rank: Record<string, number> = {
               resume_experience: 0,
               project_practice: 0,
@@ -792,7 +810,7 @@ function EvidencePanel({
           );
           const primary = majorProfile[0];
           const renderEvidence = (item: (typeof majorProfile)[number]) => {
-            const profileSource = sources.find((sourceItem) => sourceItem.id === item.source_id);
+            const profileSource = sources.find((s) => s.id === item.source_id) ?? evidence.data?.extraSources.get(item.source_id);
             const profileParts = titleParts(
               profileSource?.title ?? item.source_title ?? kindLabel(item.source_kind),
               profileSource?.current_version?.metadata,
@@ -805,9 +823,7 @@ function EvidencePanel({
             const isLearning = item.classification === "learning_only";
             return (
               <div className="profile-hit-block" key={item.evidence_id}>
-                {item.evidence_lost ? (
-                  <p className="muted">Evidence deleted after this run</p>
-                ) : !revision ? (
+                {!revision ? (
                   <span className="profile-source-link">{sourceLabel}</span>
                 ) : (
                   <Link
@@ -916,7 +932,7 @@ function EvidencePanel({
                         </details>
                       )}
                       {minorProfile.map((item) => {
-                        const profileSource = sources.find((sourceItem) => sourceItem.id === item.source_id);
+                        const profileSource = sources.find((s) => s.id === item.source_id) ?? evidence.data?.extraSources.get(item.source_id);
                         const profileParts = titleParts(
                           profileSource?.title ?? item.source_title ?? kindLabel(item.source_kind),
                           profileSource?.current_version?.metadata,
@@ -934,6 +950,9 @@ function EvidencePanel({
                           </div>
                         );
                       })}
+                      {lostCount > 0 && (
+                        <p className="muted">{lostCount} {lostCount === 1 ? "excerpt" : "excerpts"} deleted after this report</p>
+                      )}
                     </>
                   )}
                 </div>
@@ -1360,8 +1379,8 @@ export function MaterialsPage() {
   const tab: TabKey = tabRaw === "evidence" || tabRaw === "source" ? tabRaw : "overview";
 
   const [filterOpen, setFilterOpen] = useState(false);
-  const [showExcluded, setShowExcluded] = useState(true);
-  const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
+  const showExcluded = search.get("excluded") !== "hide";
+  const sortDir = search.get("sort") === "asc" ? "asc" : "desc";
   const [importOpen, setImportOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [deletedNow, setDeletedNow] = useState<Record<string, string>>({});
@@ -1568,16 +1587,15 @@ export function MaterialsPage() {
             <span>Archived only</span>
           </label>
           <label className="checkbox-row">
-            <input type="checkbox" checked={showExcluded} onChange={(event) => setShowExcluded(event.target.checked)} />
+            <input type="checkbox" checked={showExcluded} onChange={(event) => updateQuery({ excluded: event.target.checked ? null : "hide" })} />
             <span>Show excluded</span>
           </label>
           <button
             type="button"
             className="link-button"
             onClick={() => {
-              setShowExcluded(true);
               setFilterOpen(false);
-              updateQuery({ kind: null, view: null, source: null, tab: null, offset: null });
+              updateQuery({ kind: null, view: null, source: null, tab: null, offset: null, excluded: null, sort: null });
             }}
           >
             Reset filters
@@ -1594,7 +1612,7 @@ export function MaterialsPage() {
         <button
           type="button"
           className="sort-toggle"
-          onClick={() => setSortDir((value) => (value === "desc" ? "asc" : "desc"))}
+          onClick={() => updateQuery({ sort: sortDir === "desc" ? "asc" : null })}
           aria-label={`Sort by updated ${sortDir === "desc" ? "descending" : "ascending"}`}
         >
           Updated <Icon name="chevronDown" size={12} className={sortDir === "asc" ? "sort-arrow sort-arrow-asc" : "sort-arrow"} />
