@@ -7,7 +7,7 @@
           "body": {
             "code": "demo_corpus_unavailable",
             "message": "Demo corpus is unavailable or does not match the recorded answer.",
-            "request_id": "4b15565eedb0f5477c1d22383cfcb0f2",
+            "request_id": "8e2580e2bc979dc7c35a85e0fdc94194",
             "retryable": false
           },
           "status": 409
@@ -115,13 +115,13 @@
     },
     "delayed_source_keeps_api_responsive": {
       "detail": {
-        "active_meta_sample_count": 30,
-        "active_sample_count": 60,
-        "detection_offset_ms": 76.008,
-        "max_active_probe_duration_ms": 32.045,
-        "max_active_sample_end_ms": 2000.038,
-        "min_active_sample_start_ms": 50.451,
-        "pull_completed_offset_ms": 2046.017,
+        "active_meta_sample_count": 31,
+        "active_sample_count": 62,
+        "detection_offset_ms": 76.526,
+        "max_active_probe_duration_ms": 30.88,
+        "max_active_sample_end_ms": 2002.075,
+        "min_active_sample_start_ms": 51.097,
+        "pull_completed_offset_ms": 2045.052,
         "pull_start_offset_ms": 0.0
       },
       "passed": true
@@ -140,7 +140,7 @@
         "ask_known": {
           "code": "live_unavailable",
           "message": "Live model integration is not available in Scout S01.",
-          "request_id": "b1ffe323798a2616e24fed85aaa5d5d9",
+          "request_id": "e95a9a98e575d2fafd69a25fe2380661",
           "retryable": false
         },
         "demo_statuses": [
@@ -186,9 +186,9 @@
     },
     "logs_content_free": {
       "detail": {
-        "delay_log_bytes": 12392,
+        "delay_log_bytes": 12760,
         "delay_log_contains_document_content": false,
-        "demo_log_bytes": 43624,
+        "demo_log_bytes": 43623,
         "demo_log_contains_document_content": false,
         "demo_log_contains_sentinels": false,
         "demo_log_has_access_log": false,
@@ -203,7 +203,7 @@
           "upgrade",
           "head"
         ],
-        "elapsed_ms": 1622.302,
+        "elapsed_ms": 1760.91,
         "returncode": 0,
         "stderr": "",
         "stdout": ""
@@ -374,11 +374,11 @@
             "D:\\Program Files\\dev\\node.EXE",
             "scripts/s09_ui_trial.mjs",
             "--base-url",
-            "http://127.0.0.1:50877",
+            "http://127.0.0.1:54172",
             "--evidence-dir",
             "D:\\projwcts\\OpenScout\\reviews\\S10\\evidence"
           ],
-          "elapsed_ms": 16882.749,
+          "elapsed_ms": 18026.448,
           "returncode": 0,
           "stderr": "",
           "stdout": "{\"passed\":true,\"report\":\"D:\\\\projwcts\\\\OpenScout\\\\reviews\\\\S10\\\\evidence\\\\s09-ui-trial.json\",\"checks\":{\"empty_root_ready\":true,\"created_workspace\":true,\"three_starters\":true,\"three_starters_ready\":true,\"research_ready\":true,\"exact_citation_highlight\":true,\"run_id\":true,\"report_created\":true,\"small_sample_warning\":true,\"override_saved\":true,\"export_filename\":true,\"export_content\":true,\"runs_history\":true,\"run_detail\":true,\"demo_labelled\":true,\"demo_answer\":true,\"demo_exact_citation\":true,\"empty_browser_storage\":true,\"no_horizontal_overflow\":true,\"no_console_errors\":true},\"console_errors\":[]}"
@@ -387,7 +387,7 @@
         "index_status": 200,
         "spa_route_status": 200,
         "trial": {
-          "base_url": "http://127.0.0.1:50877",
+          "base_url": "http://127.0.0.1:54172",
           "checks": {
             "created_workspace": true,
             "demo_answer": true,
@@ -412,8 +412,8 @@
           },
           "citation_highlight_excerpt": "Requirements (required):\n- Python: production experience building backend services.",
           "console_errors": [],
-          "export_excerpt": "# Scout career report\n\n- Report ID: `a65c89c0-04b9-4d48-a724-b775c710cbf0`\n- Report date (UTC): 2026-12-28T14:07:17.618530Z\n- Workspace ID: `1c5d56e8-e7dc-43cf-b61f-e003cb25d587`\n- Dictionary revision: scout\\-skills\\-v1\n- Extractor revision: vacancy\\-rules\\-v1\n- Schema revision: career\\-extraction\\-v1\n\n## Filters\n\ndirection: RAG; languages: any; work_modes: any; posted_from: any; posted_to: any\n\n#",
-          "export_filename": "scout-report-a65c89c0-04b9-4d48-a724-b775c710cbf0-2026-12-28.md",
+          "export_excerpt": "# Scout career report\n\n- Report ID: `fb3849e5-de29-4c4a-a365-6b3dec10eb36`\n- Report date (UTC): 2026-12-28T14:35:58.659033Z\n- Workspace ID: `4a21c3a9-d31e-473e-9704-7aea22f221bb`\n- Dictionary revision: scout\\-skills\\-v1\n- Extractor revision: vacancy\\-rules\\-v1\n- Schema revision: career\\-extraction\\-v1\n\n## Filters\n\ndirection: RAG; languages: any; work_modes: any; posted_from: any; posted_to: any\n\n#",
+          "export_filename": "scout-report-fb3849e5-de29-4c4a-a365-6b3dec10eb36-2026-12-28.md",
           "overflow": [
             {
               "body": 0,
@@ -436,37 +436,37 @@
             {
               "body": 0,
               "doc": 0,
-              "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/materials",
+              "route": "/spaces/4a21c3a9-d31e-473e-9704-7aea22f221bb/materials",
               "width": 320
             },
             {
               "body": 0,
               "doc": 0,
-              "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/materials",
+              "route": "/spaces/4a21c3a9-d31e-473e-9704-7aea22f221bb/materials",
               "width": 375
             },
             {
               "body": 0,
               "doc": 0,
-              "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/materials",
+              "route": "/spaces/4a21c3a9-d31e-473e-9704-7aea22f221bb/materials",
               "width": 1440
             },
             {
               "body": 0,
               "doc": 0,
-              "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/research",
+              "route": "/spaces/4a21c3a9-d31e-473e-9704-7aea22f221bb/research",
               "width": 375
             },
             {
               "body": 0,
               "doc": 0,
-              "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/compare?report=a65c89c0-04b9-4d48-a724-b775c710cbf0",
+              "route": "/spaces/4a21c3a9-d31e-473e-9704-7aea22f221bb/compare?report=fb3849e5-de29-4c4a-a365-6b3dec10eb36",
               "width": 375
             },
             {
               "body": 0,
               "doc": 0,
-              "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/runs",
+              "route": "/spaces/4a21c3a9-d31e-473e-9704-7aea22f221bb/runs",
               "width": 375
             },
             {
@@ -477,14 +477,14 @@
             }
           ],
           "passed": true,
-          "report_id": "a65c89c0-04b9-4d48-a724-b775c710cbf0",
-          "run_id": "7c291337-983e-4a15-bc86-56511104bece",
+          "report_id": "fb3849e5-de29-4c4a-a365-6b3dec10eb36",
+          "run_id": "d680fcaf-59f2-4663-a1dd-75e5e3c9a459",
           "screenshots": [
             "ui-trial/01-research-citation.png",
             "ui-trial/02-compare-override.png",
             "ui-trial/03-runs-detail.png"
           ],
-          "workspace_id": "1c5d56e8-e7dc-43cf-b61f-e003cb25d587"
+          "workspace_id": "4a21c3a9-d31e-473e-9704-7aea22f221bb"
         },
         "unknown_api_code": "not_found",
         "unknown_api_status": 404
@@ -494,7 +494,7 @@
     "s10_delivery": {
       "detail": {
         "backup_command": 0,
-        "backup_elapsed_ms": 1138.245,
+        "backup_elapsed_ms": 1020.63,
         "cleanup_after_delete": {
           "remaining_rows": {
             "career_reports": 0,
@@ -507,7 +507,7 @@
           "storage_objects": 0
         },
         "delete": {
-          "base_url": "http://127.0.0.1:50932",
+          "base_url": "http://127.0.0.1:54208",
           "checks": {
             "api_404_after_delete": true,
             "cancel_keeps_workspace": true,
@@ -527,8 +527,8 @@
             "delivery-ui/04-delete-workspace-dialog.png",
             "delivery-ui/05-spaces-after-delete-mobile.png"
           ],
-          "workspace_id": "9e3973f2-381b-4af5-9c16-14bbeab235f7",
-          "workspace_title": "S10 delivery 1798466852052"
+          "workspace_id": "9f8ce378-210c-47d4-b507-1119f49dce0e",
+          "workspace_title": "S10 delivery 1798468573429"
         },
         "delete_checks": {
           "api_404_after_delete": true,
@@ -544,10 +544,10 @@
           "workspace_row_visible": true
         },
         "delete_command": 0,
-        "delete_elapsed_ms": 4022.01,
+        "delete_elapsed_ms": 4182.039,
         "delivery_metrics_path": "reviews\\S10\\evidence\\delivery-metrics.json",
         "first_report": {
-          "base_url": "http://127.0.0.1:50932",
+          "base_url": "http://127.0.0.1:54208",
           "checks": {
             "created_workspace": true,
             "empty_browser_storage": true,
@@ -572,9 +572,9 @@
             "uploaded_source_ready": true
           },
           "console_errors": [],
-          "export_filename": "scout-report-68cf4a35-518d-423a-9669-42bac15d24db-2026-12-28.md",
+          "export_filename": "scout-report-c388e956-f537-45f5-a987-7648f2238008-2026-12-28.md",
           "phase": "first",
-          "report_id": "68cf4a35-518d-423a-9669-42bac15d24db",
+          "report_id": "c388e956-f537-45f5-a987-7648f2238008",
           "report_sample": {
             "duplicates_removed": 0,
             "lost_unique_vacancies": 0,
@@ -585,16 +585,16 @@
             "unrecognized_unique_documents": 0,
             "valid_unique_vacancies": 1
           },
-          "run_id": "b118adea-6de1-409a-96a3-127334586781",
+          "run_id": "f81b00e8-ea05-4f68-9a44-ad6042c2fd93",
           "screenshots": [
             "delivery-ui/01-research-first-report.png",
             "delivery-ui/02-compare-first-report.png",
             "delivery-ui/03-runs-detail.png"
           ],
-          "uploaded_job_id": "f4d3aa05-5f3c-4efb-a01d-30a48bc3024b",
-          "uploaded_source_id": "0e274f42-0e11-4cff-84f9-32a4f9b02a2f",
-          "workspace_id": "9e3973f2-381b-4af5-9c16-14bbeab235f7",
-          "workspace_title": "S10 delivery 1798466852052"
+          "uploaded_job_id": "65bb503f-f1c2-46f4-a63a-ad4b46de7ce4",
+          "uploaded_source_id": "be337af0-9d3a-4681-885b-63905cb4a503",
+          "workspace_id": "9f8ce378-210c-47d4-b507-1119f49dce0e",
+          "workspace_title": "S10 delivery 1798468573429"
         },
         "first_report_checks": {
           "created_workspace": true,
@@ -620,11 +620,11 @@
           "uploaded_source_ready": true
         },
         "first_report_command": 0,
-        "first_report_elapsed_ms": 11431.416,
+        "first_report_elapsed_ms": 10667.977,
         "migration_command": 0,
         "original_objects_before": 4,
         "restore_command": 0,
-        "restore_elapsed_ms": 1259.214,
+        "restore_elapsed_ms": 1249.733,
         "restore_ok": true,
         "verify_command": 0
       },

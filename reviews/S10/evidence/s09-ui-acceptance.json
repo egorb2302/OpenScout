@@ -7,11 +7,11 @@
       "D:\\Program Files\\dev\\node.EXE",
       "scripts/s09_ui_trial.mjs",
       "--base-url",
-      "http://127.0.0.1:50877",
+      "http://127.0.0.1:54172",
       "--evidence-dir",
       "D:\\projwcts\\OpenScout\\reviews\\S10\\evidence"
     ],
-    "elapsed_ms": 16882.749,
+    "elapsed_ms": 18026.448,
     "returncode": 0,
     "stderr": "",
     "stdout": "{\"passed\":true,\"report\":\"D:\\\\projwcts\\\\OpenScout\\\\reviews\\\\S10\\\\evidence\\\\s09-ui-trial.json\",\"checks\":{\"empty_root_ready\":true,\"created_workspace\":true,\"three_starters\":true,\"three_starters_ready\":true,\"research_ready\":true,\"exact_citation_highlight\":true,\"run_id\":true,\"report_created\":true,\"small_sample_warning\":true,\"override_saved\":true,\"export_filename\":true,\"export_content\":true,\"runs_history\":true,\"run_detail\":true,\"demo_labelled\":true,\"demo_answer\":true,\"demo_exact_citation\":true,\"empty_browser_storage\":true,\"no_horizontal_overflow\":true,\"no_console_errors\":true},\"console_errors\":[]}"
@@ -20,7 +20,7 @@
   "index_status": 200,
   "spa_route_status": 200,
   "trial": {
-    "base_url": "http://127.0.0.1:50877",
+    "base_url": "http://127.0.0.1:54172",
     "checks": {
       "created_workspace": true,
       "demo_answer": true,
@@ -45,8 +45,8 @@
     },
     "citation_highlight_excerpt": "Requirements (required):\n- Python: production experience building backend services.",
     "console_errors": [],
-    "export_excerpt": "# Scout career report\n\n- Report ID: `a65c89c0-04b9-4d48-a724-b775c710cbf0`\n- Report date (UTC): 2026-12-28T14:07:17.618530Z\n- Workspace ID: `1c5d56e8-e7dc-43cf-b61f-e003cb25d587`\n- Dictionary revision: scout\\-skills\\-v1\n- Extractor revision: vacancy\\-rules\\-v1\n- Schema revision: career\\-extraction\\-v1\n\n## Filters\n\ndirection: RAG; languages: any; work_modes: any; posted_from: any; posted_to: any\n\n#",
-    "export_filename": "scout-report-a65c89c0-04b9-4d48-a724-b775c710cbf0-2026-12-28.md",
+    "export_excerpt": "# Scout career report\n\n- Report ID: `fb3849e5-de29-4c4a-a365-6b3dec10eb36`\n- Report date (UTC): 2026-12-28T14:35:58.659033Z\n- Workspace ID: `4a21c3a9-d31e-473e-9704-7aea22f221bb`\n- Dictionary revision: scout\\-skills\\-v1\n- Extractor revision: vacancy\\-rules\\-v1\n- Schema revision: career\\-extraction\\-v1\n\n## Filters\n\ndirection: RAG; languages: any; work_modes: any; posted_from: any; posted_to: any\n\n#",
+    "export_filename": "scout-report-fb3849e5-de29-4c4a-a365-6b3dec10eb36-2026-12-28.md",
     "overflow": [
       {
         "body": 0,
@@ -69,37 +69,37 @@
       {
         "body": 0,
         "doc": 0,
-        "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/materials",
+        "route": "/spaces/4a21c3a9-d31e-473e-9704-7aea22f221bb/materials",
         "width": 320
       },
       {
         "body": 0,
         "doc": 0,
-        "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/materials",
+        "route": "/spaces/4a21c3a9-d31e-473e-9704-7aea22f221bb/materials",
         "width": 375
       },
       {
         "body": 0,
         "doc": 0,
-        "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/materials",
+        "route": "/spaces/4a21c3a9-d31e-473e-9704-7aea22f221bb/materials",
         "width": 1440
       },
       {
         "body": 0,
         "doc": 0,
-        "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/research",
+        "route": "/spaces/4a21c3a9-d31e-473e-9704-7aea22f221bb/research",
         "width": 375
       },
       {
         "body": 0,
         "doc": 0,
-        "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/compare?report=a65c89c0-04b9-4d48-a724-b775c710cbf0",
+        "route": "/spaces/4a21c3a9-d31e-473e-9704-7aea22f221bb/compare?report=fb3849e5-de29-4c4a-a365-6b3dec10eb36",
         "width": 375
       },
       {
         "body": 0,
         "doc": 0,
-        "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/runs",
+        "route": "/spaces/4a21c3a9-d31e-473e-9704-7aea22f221bb/runs",
         "width": 375
       },
       {
@@ -110,14 +110,14 @@
       }
     ],
     "passed": true,
-    "report_id": "a65c89c0-04b9-4d48-a724-b775c710cbf0",
-    "run_id": "7c291337-983e-4a15-bc86-56511104bece",
+    "report_id": "fb3849e5-de29-4c4a-a365-6b3dec10eb36",
+    "run_id": "d680fcaf-59f2-4663-a1dd-75e5e3c9a459",
     "screenshots": [
       "ui-trial/01-research-citation.png",
       "ui-trial/02-compare-override.png",
       "ui-trial/03-runs-detail.png"
     ],
-    "workspace_id": "1c5d56e8-e7dc-43cf-b61f-e003cb25d587"
+    "workspace_id": "4a21c3a9-d31e-473e-9704-7aea22f221bb"
   },
   "unknown_api_code": "not_found",
   "unknown_api_status": 404

@@ -67,6 +67,8 @@ def _libpq_url(raw_url: str) -> tuple[str, dict[str, str]]:
     if not parsed.drivername.startswith("postgresql"):
         raise BackupError("Only PostgreSQL database URLs are supported")
     query = dict(parsed.query or {})
+    if any(str(key).lower() == "sslpassword" for key in query):
+        raise BackupError("Database URL must not contain sslpassword")
     query_password = query.pop("password", None)
     if isinstance(query_password, (list, tuple)):
         if len(query_password) != 1:
@@ -154,17 +156,44 @@ def _read_db_state(cursor: Any) -> dict[str, Any]:
             raise BackupError("Cannot count PostgreSQL table")
         counts[table] = int(row[0])
     cursor.execute(
-        "SELECT original_key FROM source_versions WHERE original_key IS NOT NULL "
-        "UNION SELECT original_key FROM ingestion_jobs WHERE original_key IS NOT NULL"
+        "SELECT original_key, original_sha256, original_size FROM ingestion_jobs "
+        "WHERE original_key IS NOT NULL"
     )
-    original_keys = sorted({str(row[0]) for row in cursor.fetchall()})
-    for key in original_keys:
+    expectations: dict[str, tuple[str, int] | None] = {}
+    for key_value, sha_value, size_value in cursor.fetchall():
+        key = str(key_value)
         if not ORIGINAL_KEY_PATTERN.fullmatch(key):
             raise BackupError("Database contains an invalid original storage key")
+        if (
+            sha_value is None
+            or size_value is None
+            or len(str(sha_value)) != 64
+            or int(size_value) < 0
+        ):
+            raise BackupError("Database contains incomplete original metadata")
+        expected = (str(sha_value), int(size_value))
+        previous = expectations.get(key)
+        if previous is not None and previous != expected:
+            raise BackupError("Database contains conflicting original metadata")
+        expectations[key] = expected
+    cursor.execute(
+        "SELECT DISTINCT original_key FROM source_versions WHERE original_key IS NOT NULL"
+    )
+    for (key_value,) in cursor.fetchall():
+        key = str(key_value)
+        if not ORIGINAL_KEY_PATTERN.fullmatch(key):
+            raise BackupError("Database contains an invalid original storage key")
+        expectations.setdefault(key, None)
+    original_files = [
+        {"key": key, "sha256": expected[0], "size": expected[1]}
+        if expected is not None
+        else {"key": key, "sha256": None, "size": None}
+        for key, expected in sorted(expectations.items())
+    ]
     return {
         "alembic_version": versions[0],
         "counts": counts,
-        "original_keys": original_keys,
+        "original_files": original_files,
     }
 
 
@@ -203,14 +232,15 @@ def _empty_database_check(database_url: str) -> None:
 def _write_storage_archive(
     storage_dir: Path,
     archive_path: Path,
-    original_keys: list[str],
+    original_files: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
     entries: list[dict[str, Any]] = []
     storage = Storage(storage_dir)
     temp_path = archive_path.with_suffix(".zip.tmp")
     try:
         with zipfile.ZipFile(temp_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            for key in sorted(set(original_keys)):
+            for item in sorted(original_files, key=lambda value: str(value["key"])):
+                key = str(item["key"])
                 if not ORIGINAL_KEY_PATTERN.fullmatch(key):
                     raise BackupError("Invalid original storage key")
                 try:
@@ -225,12 +255,19 @@ def _write_storage_archive(
                     raise BackupError("Referenced storage original is missing") from exc
                 except OSError as exc:
                     raise BackupError("Cannot read storage original") from exc
+                actual_sha = _sha256_bytes(payload)
+                expected_sha = item.get("sha256")
+                expected_size = item.get("size")
+                if expected_sha is not None and (
+                    actual_sha != expected_sha or len(payload) != expected_size
+                ):
+                    raise BackupError(
+                        "Referenced storage original does not match database metadata"
+                    )
                 info = zipfile.ZipInfo(key)
                 info.compress_type = zipfile.ZIP_DEFLATED
                 archive.writestr(info, payload)
-                entries.append(
-                    {"path": key, "sha256": _sha256_bytes(payload), "size": len(payload)}
-                )
+                entries.append({"path": key, "sha256": actual_sha, "size": len(payload)})
         os.replace(temp_path, archive_path)
     finally:
         if temp_path.exists():
@@ -348,48 +385,53 @@ def create_backup(
         _libpq_url(database_url)
         tool = _find_pg_tool("pg_dump", pg_dump)
         clean_url, env = _libpq_url(database_url)
-        with (
-            psycopg.connect(
-                _database_url(database_url), connect_timeout=15, autocommit=True
-            ) as connection,
-            connection.cursor() as cursor,
-        ):
-            cursor.execute("BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-            try:
-                state = _read_db_state(cursor)
-                cursor.execute("SELECT pg_export_snapshot()")
-                snapshot_row = cursor.fetchone()
-                if snapshot_row is None or not snapshot_row[0]:
-                    raise BackupError("Cannot export PostgreSQL snapshot")
-                snapshot = str(snapshot_row[0])
+        try:
+            with (
+                psycopg.connect(
+                    _database_url(database_url), connect_timeout=15, autocommit=True
+                ) as connection,
+                connection.cursor() as cursor,
+            ):
+                cursor.execute("BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
                 try:
-                    _run_pg_tool(
-                        [
-                            tool,
-                            "--format=custom",
-                            "--no-owner",
-                            "--no-privileges",
-                            "--lock-wait-timeout=30000",
-                            f"--snapshot={snapshot}",
-                            "--file",
-                            str(temp_dump),
-                            clean_url,
-                        ],
-                        env,
-                        "pg_dump",
+                    state = _read_db_state(cursor)
+                    cursor.execute("SELECT pg_export_snapshot()")
+                    snapshot_row = cursor.fetchone()
+                    if snapshot_row is None or not snapshot_row[0]:
+                        raise BackupError("Cannot export PostgreSQL snapshot")
+                    snapshot = str(snapshot_row[0])
+                    try:
+                        _run_pg_tool(
+                            [
+                                tool,
+                                "--format=custom",
+                                "--no-owner",
+                                "--no-privileges",
+                                "--lock-wait-timeout=30000",
+                                f"--snapshot={snapshot}",
+                                "--file",
+                                str(temp_dump),
+                                clean_url,
+                            ],
+                            env,
+                            "pg_dump",
+                        )
+                        os.replace(temp_dump, dump_path)
+                    finally:
+                        if temp_dump.exists():
+                            temp_dump.unlink(missing_ok=True)
+                    entries = _write_storage_archive(
+                        Path(storage_dir), archive_path, state["original_files"]
                     )
-                    os.replace(temp_dump, dump_path)
-                finally:
-                    if temp_dump.exists():
-                        temp_dump.unlink(missing_ok=True)
-                entries = _write_storage_archive(
-                    Path(storage_dir), archive_path, state["original_keys"]
-                )
-                cursor.execute("COMMIT")
-            except BaseException:
-                with contextlib.suppress(Exception):
-                    cursor.execute("ROLLBACK")
-                raise
+                    cursor.execute("COMMIT")
+                except BaseException:
+                    with contextlib.suppress(Exception):
+                        cursor.execute("ROLLBACK")
+                    raise
+        except BackupError:
+            raise
+        except Exception as exc:
+            raise BackupError("Cannot read PostgreSQL state") from exc
         database_info = {
             "file": DATABASE_FILE,
             "size": dump_path.stat().st_size,
@@ -518,12 +560,18 @@ def restore_backup(
         raise BackupError("Restored alembic version does not match backup")
     if restored_state["counts"] != expected["counts"]:
         raise BackupError("Restored database counts do not match backup")
-    archived_paths = {entry["path"] for entry in manifest["storage"]["entries"]}
-    missing_keys = sorted(set(restored_state["original_keys"]) - archived_paths)
-    if missing_keys:
-        raise BackupError("Restored database references missing storage originals")
-    for key in restored_state["original_keys"]:
-        restored_path = target_storage / key
+    archived_paths = {entry["path"]: entry for entry in manifest["storage"]["entries"]}
+    restored_files = restored_state["original_files"]
+    for item in restored_files:
+        entry = archived_paths.get(item["key"])
+        if entry is None:
+            raise BackupError("Restored database references missing storage originals")
+        if item["sha256"] is not None and (
+            entry["sha256"] != item["sha256"] or entry["size"] != item["size"]
+        ):
+            raise BackupError("Restored storage does not match database metadata")
+    for item in restored_files:
+        restored_path = target_storage / item["key"]
         if not restored_path.is_file() or restored_path.is_symlink():
             raise BackupError("Restored database references missing storage originals")
     return {

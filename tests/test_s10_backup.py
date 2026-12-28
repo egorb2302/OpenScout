@@ -117,6 +117,8 @@ async def test_backup_verify_restore_roundtrip_and_tamper_detection(
     assert env == {"PGPASSWORD": "secret"}
     with pytest.raises(BackupError, match="Conflicting database password parameters"):
         _libpq_url("postgresql://user:one@localhost/db?password=two")
+    with pytest.raises(BackupError, match="must not contain sslpassword"):
+        _libpq_url("postgresql://localhost/db?sslpassword=dummy")
 
     database_names: list[str] = []
     try:
@@ -158,6 +160,15 @@ async def test_backup_verify_restore_roundtrip_and_tamper_detection(
             _drop_temp_database(test_url, name)
 
     original_path = Storage(storage_dir).path_for(original_key)
+    original_path.write_bytes(b"tampered bytes")
+    with pytest.raises(BackupError, match="does not match database metadata"):
+        create_backup(
+            tmp_path / "corrupt-backup",
+            database_url=test_url,
+            storage_dir=storage_dir,
+        )
+    assert not (tmp_path / "corrupt-backup").exists()
+
     real_run_pg_tool = backup_module._run_pg_tool
 
     def delete_after_dump(command: list[str], env: dict[str, str], label: str) -> None:
@@ -187,3 +198,24 @@ async def test_backup_verify_restore_roundtrip_and_tamper_detection(
     (unsafe_manifest / "manifest.json").write_text(json.dumps(raw), encoding="utf-8")
     with pytest.raises(BackupError, match="Storage entry path is invalid"):
         verify_backup(unsafe_manifest)
+
+
+def test_backup_cli_reports_static_database_error_without_traceback(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    exit_code = backup_module.main(
+        [
+            "backup",
+            "--output",
+            str(tmp_path / "unreachable-backup"),
+            "--database-url",
+            "postgresql://127.0.0.1:1/scout",
+            "--storage-dir",
+            str(tmp_path / "storage"),
+        ]
+    )
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "Cannot read PostgreSQL state" in captured.err
+    assert "Traceback" not in captured.err
+    assert not (tmp_path / "unreachable-backup").exists()
