@@ -31,6 +31,11 @@ function DeleteWorkspaceDialog({
   const [typed, setTyped] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const workspaceIdRef = useRef<string | null>(workspace?.id ?? null);
+
+  useEffect(() => {
+    workspaceIdRef.current = workspace?.id ?? null;
+  }, [workspace?.id]);
 
   useEffect(() => {
     setTyped("");
@@ -38,17 +43,25 @@ function DeleteWorkspaceDialog({
     setDeleting(false);
   }, [workspace?.id]);
 
+  const close = () => {
+    if (!deleting) onClose();
+  };
+
   const remove = async () => {
-    if (!workspace || typed !== workspace.title) return;
+    const target = workspace;
+    if (!target || typed !== target.title) return;
+    const targetId = target.id;
     setDeleting(true);
     setError(null);
     try {
-      await api.deleteSpace(workspace.id);
+      await api.deleteSpace(targetId);
+      if (workspaceIdRef.current !== targetId) return;
       onDeleted();
     } catch (caught) {
+      if (workspaceIdRef.current !== targetId) return;
       setError(caught);
     } finally {
-      setDeleting(false);
+      if (workspaceIdRef.current === targetId) setDeleting(false);
     }
   };
 
@@ -58,20 +71,21 @@ function DeleteWorkspaceDialog({
   };
 
   return (
-    <Dialog open={workspace !== null} onClose={onClose} title="Delete workspace">
+    <Dialog open={workspace !== null} onClose={close} title="Delete workspace">
       {workspace ? (
-        <form className="dialog-form" onSubmit={confirm}>
+        <form className="dialog-form" onSubmit={confirm} aria-busy={deleting}>
           <p>
             Delete <strong data-ugc>{workspace.title}</strong>? Its sources, reports, runs and queued originals are
             removed permanently. Stored originals are cleared by the cleanup worker
           </p>
           <div className="field">
             <label htmlFor="workspace-delete-confirm">Type the workspace title to confirm</label>
-            <input
+            <textarea
               id="workspace-delete-confirm"
-              type="text"
+              rows={2}
               value={typed}
               autoComplete="off"
+              spellCheck={false}
               onChange={(event) => setTyped(event.target.value)}
             />
           </div>
@@ -79,7 +93,7 @@ function DeleteWorkspaceDialog({
             <ErrorState error={error} title="Workspace could not be deleted" onRetry={() => void remove()} retryLabel="Retry delete" />
           ) : null}
           <div className="dialog-actions">
-            <button type="button" className="btn btn-secondary" onClick={onClose} disabled={deleting}>
+            <button type="button" className="btn btn-secondary" onClick={close} disabled={deleting}>
               Cancel
             </button>
             <button type="submit" className="btn btn-danger" disabled={deleting || typed !== workspace.title}>

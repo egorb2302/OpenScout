@@ -138,12 +138,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 18377,
+                  "duration": 17875,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T13:49:11.584Z",
+                  "startTime": "2026-12-28T14:04:13.140Z",
                   "annotations": [
                     {
                       "type": "serial",
@@ -190,12 +190,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 12024,
+                  "duration": 11474,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T13:49:30.246Z",
+                  "startTime": "2026-12-28T14:04:31.307Z",
                   "annotations": [
                     {
                       "type": "serial",
@@ -242,12 +242,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 13330,
+                  "duration": 13700,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T13:49:42.277Z",
+                  "startTime": "2026-12-28T14:04:42.791Z",
                   "annotations": [
                     {
                       "type": "serial",
@@ -294,12 +294,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 3713,
+                  "duration": 3798,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T13:49:55.612Z",
+                  "startTime": "2026-12-28T14:04:56.497Z",
                   "annotations": [
                     {
                       "type": "serial",
@@ -354,12 +354,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 2518,
+                  "duration": 3474,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T13:49:59.362Z",
+                  "startTime": "2026-12-28T14:05:00.321Z",
                   "annotations": [
                     {
                       "type": "serial",
@@ -380,15 +380,67 @@
           "file": "s10.spec.ts",
           "line": 6,
           "column": 1
+        },
+        {
+          "title": "a pending workspace delete cannot be dismissed or retargeted by Escape",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 180000,
+              "annotations": [
+                {
+                  "type": "serial",
+                  "location": {
+                    "file": "D:\\projwcts\\OpenScout\\web\\tests\\e2e\\s10.spec.ts",
+                    "line": 0,
+                    "column": 0
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1457,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-28T14:05:03.799Z",
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "D:\\projwcts\\OpenScout\\web\\tests\\e2e\\s10.spec.ts",
+                        "line": 0,
+                        "column": 0
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "fd05237b26ae45735dc3-f0afac92bbe75e1eeb67",
+          "file": "s10.spec.ts",
+          "line": 63,
+          "column": 1
         }
       ]
     }
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-28T13:49:05.924Z",
-    "duration": 56432.716,
-    "expected": 5,
+    "startTime": "2026-12-28T14:04:07.499Z",
+    "duration": 58236.237,
+    "expected": 6,
     "skipped": 0,
     "unexpected": 0,
     "flaky": 0

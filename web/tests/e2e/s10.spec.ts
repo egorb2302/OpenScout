@@ -39,5 +39,67 @@ test("workspace deletion requires the exact title and removes the workspace", as
   const missing = await request.get(`/api/v1/spaces/${spaceId}`);
   expect(missing.status()).toBe(404);
   expect((await missing.json()).code).toBe("workspace_not_found");
+
+  const multilineTitle = "S10 multiline\nworkspace";
+  const created = await request.post("/api/v1/spaces", {
+    data: { title: multilineTitle, template: "custom" },
+  });
+  expect(created.status()).toBe(201);
+  const multilineId = (await created.json()).id as string;
+  await page.reload();
+  const multilineRow = page.locator(".space-row").filter({ hasText: "S10 multiline" });
+  await expect(multilineRow).toHaveCount(1);
+  await multilineRow.getByRole("button", { name: /Delete S10 multiline/ }).click();
+  await dialog.getByLabel("Type the workspace title to confirm").fill(multilineTitle);
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".space-row").filter({ hasText: "S10 multiline" })).toHaveCount(0);
+  const multilineMissing = await request.get(`/api/v1/spaces/${multilineId}`);
+  expect(multilineMissing.status()).toBe(404);
+  expect(consoleErrors).toEqual([]);
+});
+
+test("a pending workspace delete cannot be dismissed or retargeted by Escape", async ({ page, request }) => {
+  const title = `S10 pending delete ${Date.now()}`;
+  const created = await request.post("/api/v1/spaces", {
+    data: { title, template: "custom" },
+  });
+  expect(created.status()).toBe(201);
+  const spaceId = (await created.json()).id as string;
+  const consoleErrors = watchConsole(page);
+  let releaseDelete: (() => void) | null = null;
+  let signalStarted: (() => void) | null = null;
+  const started = new Promise<void>((resolve) => {
+    signalStarted = resolve;
+  });
+  await page.route("**/api/v1/spaces/*", async (route) => {
+    if (route.request().method() !== "DELETE") {
+      await route.continue();
+      return;
+    }
+    signalStarted?.();
+    await new Promise<void>((resolve) => {
+      releaseDelete = resolve;
+    });
+    await route.continue();
+  });
+  await page.goto("/");
+  const row = page.locator(".space-row").filter({ hasText: title });
+  await expect(row).toHaveCount(1);
+  await row.getByRole("button", { name: `Delete ${title}` }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete workspace" });
+  await dialog.getByLabel("Type the workspace title to confirm").fill(title);
+  await dialog.getByRole("button", { name: "Delete workspace" }).click();
+  await started;
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await expect(dialog).toBeVisible();
+  releaseDelete?.();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+  await expect(page.locator(".space-row").filter({ hasText: title })).toHaveCount(0);
+  const missing = await request.get(`/api/v1/spaces/${spaceId}`);
+  expect(missing.status()).toBe(404);
   expect(consoleErrors).toEqual([]);
 });

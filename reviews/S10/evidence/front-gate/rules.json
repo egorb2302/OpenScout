@@ -5660,14 +5660,14 @@
     "width": 1280,
     "id": "F10",
     "status": "SKIP",
-    "detail": "runs once per route"
+    "detail": "page does not scroll"
   },
   {
     "route": "materials",
     "width": 1280,
     "id": "F11",
-    "status": "SKIP",
-    "detail": "runs once per route"
+    "status": "PASS",
+    "detail": ""
   },
   {
     "route": "materials",
@@ -5954,14 +5954,14 @@
     "width": 1280,
     "id": "F10",
     "status": "SKIP",
-    "detail": "runs once per route"
+    "detail": "page does not scroll"
   },
   {
     "route": "materials-empty",
     "width": 1280,
     "id": "F11",
-    "status": "SKIP",
-    "detail": "runs once per route"
+    "status": "PASS",
+    "detail": ""
   },
   {
     "route": "materials-empty",
@@ -6248,14 +6248,14 @@
     "width": 1280,
     "id": "F10",
     "status": "SKIP",
-    "detail": "runs once per route"
+    "detail": "page does not scroll"
   },
   {
     "route": "research",
     "width": 1280,
     "id": "F11",
-    "status": "SKIP",
-    "detail": "runs once per route"
+    "status": "PASS",
+    "detail": ""
   },
   {
     "route": "research",
@@ -6542,14 +6542,14 @@
     "width": 1280,
     "id": "F10",
     "status": "SKIP",
-    "detail": "runs once per route"
+    "detail": "page does not scroll"
   },
   {
     "route": "research-run",
     "width": 1280,
     "id": "F11",
-    "status": "SKIP",
-    "detail": "runs once per route"
+    "status": "PASS",
+    "detail": ""
   },
   {
     "route": "research-run",
@@ -6836,14 +6836,14 @@
     "width": 1280,
     "id": "F10",
     "status": "SKIP",
-    "detail": "runs once per route"
+    "detail": "page does not scroll"
   },
   {
     "route": "compare",
     "width": 1280,
     "id": "F11",
-    "status": "SKIP",
-    "detail": "runs once per route"
+    "status": "PASS",
+    "detail": ""
   },
   {
     "route": "compare",
@@ -7130,14 +7130,14 @@
     "width": 1280,
     "id": "F10",
     "status": "SKIP",
-    "detail": "runs once per route"
+    "detail": "page does not scroll"
   },
   {
     "route": "runs",
     "width": 1280,
     "id": "F11",
-    "status": "SKIP",
-    "detail": "runs once per route"
+    "status": "PASS",
+    "detail": ""
   },
   {
     "route": "runs",
@@ -7424,14 +7424,14 @@
     "width": 1280,
     "id": "F10",
     "status": "SKIP",
-    "detail": "runs once per route"
+    "detail": "page does not scroll"
   },
   {
     "route": "runs-empty",
     "width": 1280,
     "id": "F11",
-    "status": "SKIP",
-    "detail": "runs once per route"
+    "status": "PASS",
+    "detail": ""
   },
   {
     "route": "runs-empty",
@@ -7718,14 +7718,14 @@
     "width": 1280,
     "id": "F10",
     "status": "SKIP",
-    "detail": "runs once per route"
+    "detail": "page does not scroll"
   },
   {
     "route": "demo",
     "width": 1280,
     "id": "F11",
-    "status": "SKIP",
-    "detail": "runs once per route"
+    "status": "PASS",
+    "detail": ""
   },
   {
     "route": "demo",
@@ -8061,7 +8061,7 @@
     "width": 1440,
     "id": "F17",
     "status": "PASS",
-    "detail": "preloader div#boot-cover gone at 0.8 s after the first byte on a cold load, within the 4.0 s target (0.8 s from navigation, first byte 0.0 s; local server, warmed by one load, then throttled to 20 Mbps and 40 ms)"
+    "detail": "preloader div#boot-cover gone at 0.9 s after the first byte on a cold load, within the 4.0 s target (0.9 s from navigation, first byte 0.0 s; local server, warmed by one load, then throttled to 20 Mbps and 40 ms)"
   },
   {
     "route": "home",
@@ -9944,7 +9944,7 @@
     "width": 1440,
     "id": "C13",
     "status": "PASS",
-    "detail": "10 elements react to the cursor, slowest 160 ms"
+    "detail": "9 elements react to the cursor, slowest 160 ms"
   },
   {
     "route": "runs",
@@ -9979,7 +9979,7 @@
     "width": 1440,
     "id": "C18",
     "status": "PASS",
-    "detail": "10 hovered elements, none cut by an ancestor"
+    "detail": "9 hovered elements, none cut by an ancestor"
   },
   {
     "route": "runs",
@@ -10952,14 +10952,14 @@
     "width": 1920,
     "id": "F10",
     "status": "SKIP",
-    "detail": "page does not scroll"
+    "detail": "runs once per route"
   },
   {
     "route": "materials",
     "width": 1920,
     "id": "F11",
-    "status": "PASS",
-    "detail": ""
+    "status": "SKIP",
+    "detail": "runs once per route"
   },
   {
     "route": "materials",
@@ -11246,14 +11246,14 @@
     "width": 1920,
     "id": "F10",
     "status": "SKIP",
-    "detail": "page does not scroll"
+    "detail": "runs once per route"
   },
   {
     "route": "materials-empty",
     "width": 1920,
     "id": "F11",
-    "status": "PASS",
-    "detail": ""
+    "status": "SKIP",
+    "detail": "runs once per route"
   },
   {
     "route": "materials-empty",
@@ -11540,14 +11540,14 @@
     "width": 1920,
     "id": "F10",
     "status": "SKIP",
-    "detail": "page does not scroll"
+    "detail": "runs once per route"
   },
   {
     "route": "research",
     "width": 1920,
     "id": "F11",
-    "status": "PASS",
-    "detail": ""
+    "status": "SKIP",
+    "detail": "runs once per route"
   },
   {
     "route": "research",
@@ -11834,14 +11834,14 @@
     "width": 1920,
     "id": "F10",
     "status": "SKIP",
-    "detail": "page does not scroll"
+    "detail": "runs once per route"
   },
   {
     "route": "research-run",
     "width": 1920,
     "id": "F11",
-    "status": "PASS",
-    "detail": ""
+    "status": "SKIP",
+    "detail": "runs once per route"
   },
   {
     "route": "research-run",
@@ -12128,14 +12128,14 @@
     "width": 1920,
     "id": "F10",
     "status": "SKIP",
-    "detail": "page does not scroll"
+    "detail": "runs once per route"
   },
   {
     "route": "compare",
     "width": 1920,
     "id": "F11",
-    "status": "PASS",
-    "detail": ""
+    "status": "SKIP",
+    "detail": "runs once per route"
   },
   {
     "route": "compare",
@@ -12422,14 +12422,14 @@
     "width": 1920,
     "id": "F10",
     "status": "SKIP",
-    "detail": "page does not scroll"
+    "detail": "runs once per route"
   },
   {
     "route": "runs",
     "width": 1920,
     "id": "F11",
-    "status": "PASS",
-    "detail": ""
+    "status": "SKIP",
+    "detail": "runs once per route"
   },
   {
     "route": "runs",
@@ -12716,14 +12716,14 @@
     "width": 1920,
     "id": "F10",
     "status": "SKIP",
-    "detail": "page does not scroll"
+    "detail": "runs once per route"
   },
   {
     "route": "runs-empty",
     "width": 1920,
     "id": "F11",
-    "status": "PASS",
-    "detail": ""
+    "status": "SKIP",
+    "detail": "runs once per route"
   },
   {
     "route": "runs-empty",
@@ -13010,14 +13010,14 @@
     "width": 1920,
     "id": "F10",
     "status": "SKIP",
-    "detail": "page does not scroll"
+    "detail": "runs once per route"
   },
   {
     "route": "demo",
     "width": 1920,
     "id": "F11",
-    "status": "PASS",
-    "detail": ""
+    "status": "SKIP",
+    "detail": "runs once per route"
   },
   {
     "route": "demo",

@@ -1,8 +1,8 @@
 import argparse
+import contextlib
 import hashlib
 import json
 import os
-import re
 import secrets
 import shutil
 import subprocess
@@ -10,12 +10,12 @@ import sys
 import zipfile
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
-from sqlalchemy.engine import make_url
+from sqlalchemy.engine import URL, make_url
 
 from scout.config import Settings
+from scout.storage import ORIGINAL_KEY_PATTERN, Storage, StorageError
 
 BACKUP_SCHEMA = "scout-backup-v1"
 DATABASE_FILE = "database.dump"
@@ -28,7 +28,6 @@ COUNTED_TABLES = (
     "question_runs",
     "career_reports",
 )
-SAFE_STORAGE_PATH = re.compile(r"^originals/([0-9a-f]{32}|[A-Za-z0-9._-]{1,255})$")
 
 
 class BackupError(RuntimeError):
@@ -61,25 +60,38 @@ def _database_url(raw_url: str) -> str:
 
 
 def _libpq_url(raw_url: str) -> tuple[str, dict[str, str]]:
-    parsed = make_url(raw_url)
+    try:
+        parsed = make_url(raw_url)
+    except Exception as exc:
+        raise BackupError("Invalid database URL") from exc
     if not parsed.drivername.startswith("postgresql"):
         raise BackupError("Only PostgreSQL database URLs are supported")
+    query = dict(parsed.query or {})
+    query_password = query.pop("password", None)
+    if isinstance(query_password, (list, tuple)):
+        if len(query_password) != 1:
+            raise BackupError("Conflicting database password parameters")
+        query_password = query_password[0]
+    if (
+        parsed.password is not None
+        and query_password is not None
+        and str(parsed.password) != str(query_password)
+    ):
+        raise BackupError("Conflicting database password parameters")
+    password = parsed.password if parsed.password is not None else query_password
     env: dict[str, str] = {}
-    password = parsed.password
     if password is not None:
-        env["PGPASSWORD"] = password
-    parts = urlsplit(parsed.render_as_string(hide_password=False))
-    netloc = parts.netloc
-    if parsed.password is not None and parsed.username is not None:
-        user = parsed.username
-        host = parsed.host or ""
-        if parsed.port is not None:
-            host = f"{host}:{parsed.port}"
-        netloc = f"{user}@{host}"
-    elif parsed.password is not None:
-        netloc = netloc.rsplit("@", 1)[-1]
-    clean = urlunsplit(("postgresql", netloc, parts.path, parts.query, ""))
-    return clean, env
+        env["PGPASSWORD"] = str(password)
+    clean = URL.create(
+        drivername="postgresql",
+        username=parsed.username,
+        password=None,
+        host=parsed.host,
+        port=parsed.port,
+        database=parsed.database,
+        query=query,
+    )
+    return clean.render_as_string(hide_password=False), env
 
 
 def _find_pg_tool(name: str, explicit: str | None = None) -> str:
@@ -129,24 +141,41 @@ def _run_pg_tool(command: list[str], env: dict[str, str], label: str) -> None:
         raise BackupError(f"{label} failed with exit code {result.returncode}")
 
 
+def _read_db_state(cursor: Any) -> dict[str, Any]:
+    cursor.execute("SELECT version_num FROM alembic_version")
+    versions = [str(row[0]) for row in cursor.fetchall()]
+    if len(versions) != 1:
+        raise BackupError("Database must have exactly one alembic version row")
+    counts: dict[str, int] = {}
+    for table in COUNTED_TABLES:
+        cursor.execute(f"SELECT count(*) FROM {table}")
+        row = cursor.fetchone()
+        if row is None:
+            raise BackupError("Cannot count PostgreSQL table")
+        counts[table] = int(row[0])
+    cursor.execute(
+        "SELECT original_key FROM source_versions WHERE original_key IS NOT NULL "
+        "UNION SELECT original_key FROM ingestion_jobs WHERE original_key IS NOT NULL"
+    )
+    original_keys = sorted({str(row[0]) for row in cursor.fetchall()})
+    for key in original_keys:
+        if not ORIGINAL_KEY_PATTERN.fullmatch(key):
+            raise BackupError("Database contains an invalid original storage key")
+    return {
+        "alembic_version": versions[0],
+        "counts": counts,
+        "original_keys": original_keys,
+    }
+
+
 def _db_state(database_url: str) -> dict[str, Any]:
+    _libpq_url(database_url)
     try:
         with (
             psycopg.connect(_database_url(database_url), connect_timeout=15) as connection,
             connection.cursor() as cursor,
         ):
-            cursor.execute("SELECT version_num FROM alembic_version")
-            versions = [str(row[0]) for row in cursor.fetchall()]
-            if len(versions) != 1:
-                raise BackupError("Database must have exactly one alembic version row")
-            counts: dict[str, int] = {}
-            for table in COUNTED_TABLES:
-                cursor.execute(f"SELECT count(*) FROM {table}")
-                row = cursor.fetchone()
-                if row is None:
-                    raise BackupError("Cannot count PostgreSQL table")
-                counts[table] = int(row[0])
-            return {"alembic_version": versions[0], "counts": counts}
+            return _read_db_state(cursor)
     except BackupError:
         raise
     except Exception as exc:
@@ -171,38 +200,36 @@ def _empty_database_check(database_url: str) -> None:
         raise BackupError("Cannot inspect target PostgreSQL database") from exc
 
 
-def _storage_files(storage_dir: Path) -> list[tuple[str, Path]]:
-    originals = storage_dir / "originals"
-    if not originals.exists():
-        return []
-    if not originals.is_dir() or originals.is_symlink():
-        raise BackupError("Storage originals path is not a directory")
-    files: list[tuple[str, Path]] = []
-    for path in sorted(originals.rglob("*")):
-        if path.is_symlink():
-            raise BackupError("Storage backup refuses symlinks")
-        if not path.is_file():
-            continue
-        relative = path.relative_to(storage_dir).as_posix()
-        if not SAFE_STORAGE_PATH.match(relative):
-            raise BackupError("Storage contains an unsupported object path")
-        files.append((relative, path))
-    return files
-
-
-def _write_storage_archive(storage_dir: Path, archive_path: Path) -> list[dict[str, Any]]:
+def _write_storage_archive(
+    storage_dir: Path,
+    archive_path: Path,
+    original_keys: list[str],
+) -> list[dict[str, Any]]:
     entries: list[dict[str, Any]] = []
-    files = _storage_files(storage_dir)
+    storage = Storage(storage_dir)
     temp_path = archive_path.with_suffix(".zip.tmp")
     try:
         with zipfile.ZipFile(temp_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            for relative, path in files:
-                payload = path.read_bytes()
-                info = zipfile.ZipInfo(relative)
+            for key in sorted(set(original_keys)):
+                if not ORIGINAL_KEY_PATTERN.fullmatch(key):
+                    raise BackupError("Invalid original storage key")
+                try:
+                    path = storage.path_for(key)
+                except StorageError as exc:
+                    raise BackupError("Invalid original storage key") from exc
+                if path.is_symlink():
+                    raise BackupError("Storage backup refuses symlinks")
+                try:
+                    payload = path.read_bytes()
+                except FileNotFoundError as exc:
+                    raise BackupError("Referenced storage original is missing") from exc
+                except OSError as exc:
+                    raise BackupError("Cannot read storage original") from exc
+                info = zipfile.ZipInfo(key)
                 info.compress_type = zipfile.ZIP_DEFLATED
                 archive.writestr(info, payload)
                 entries.append(
-                    {"path": relative, "sha256": _sha256_bytes(payload), "size": len(payload)}
+                    {"path": key, "sha256": _sha256_bytes(payload), "size": len(payload)}
                 )
         os.replace(temp_path, archive_path)
     finally:
@@ -274,7 +301,7 @@ def verify_backup(input_dir: Path) -> dict[str, Any]:
             str(entry["sha256"])
         except KeyError as exc:
             raise BackupError("Storage entry is incomplete") from exc
-        if not SAFE_STORAGE_PATH.match(relative) or relative in expected_paths:
+        if not ORIGINAL_KEY_PATTERN.fullmatch(relative) or relative in expected_paths:
             raise BackupError("Storage entry path is invalid")
         if type(size) is not int or size < 0:
             raise BackupError("Storage entry size is invalid")
@@ -316,31 +343,53 @@ def create_backup(
     archive_path = output / STORAGE_FILE
     manifest_path = output / MANIFEST_FILE
     created = False
+    temp_dump = dump_path.with_suffix(".dump.tmp")
     try:
-        state = _db_state(database_url)
+        _libpq_url(database_url)
         tool = _find_pg_tool("pg_dump", pg_dump)
         clean_url, env = _libpq_url(database_url)
-        temp_dump = dump_path.with_suffix(".dump.tmp")
-        try:
-            _run_pg_tool(
-                [
-                    tool,
-                    "--format=custom",
-                    "--no-owner",
-                    "--no-privileges",
-                    "--lock-wait-timeout=30000",
-                    "--file",
-                    str(temp_dump),
-                    clean_url,
-                ],
-                env,
-                "pg_dump",
-            )
-            os.replace(temp_dump, dump_path)
-        finally:
-            if temp_dump.exists():
-                temp_dump.unlink(missing_ok=True)
-        entries = _write_storage_archive(Path(storage_dir), archive_path)
+        with (
+            psycopg.connect(
+                _database_url(database_url), connect_timeout=15, autocommit=True
+            ) as connection,
+            connection.cursor() as cursor,
+        ):
+            cursor.execute("BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            try:
+                state = _read_db_state(cursor)
+                cursor.execute("SELECT pg_export_snapshot()")
+                snapshot_row = cursor.fetchone()
+                if snapshot_row is None or not snapshot_row[0]:
+                    raise BackupError("Cannot export PostgreSQL snapshot")
+                snapshot = str(snapshot_row[0])
+                try:
+                    _run_pg_tool(
+                        [
+                            tool,
+                            "--format=custom",
+                            "--no-owner",
+                            "--no-privileges",
+                            "--lock-wait-timeout=30000",
+                            f"--snapshot={snapshot}",
+                            "--file",
+                            str(temp_dump),
+                            clean_url,
+                        ],
+                        env,
+                        "pg_dump",
+                    )
+                    os.replace(temp_dump, dump_path)
+                finally:
+                    if temp_dump.exists():
+                        temp_dump.unlink(missing_ok=True)
+                entries = _write_storage_archive(
+                    Path(storage_dir), archive_path, state["original_keys"]
+                )
+                cursor.execute("COMMIT")
+            except BaseException:
+                with contextlib.suppress(Exception):
+                    cursor.execute("ROLLBACK")
+                raise
         database_info = {
             "file": DATABASE_FILE,
             "size": dump_path.stat().st_size,
@@ -374,6 +423,8 @@ def create_backup(
         created = True
         return manifest
     finally:
+        if temp_dump.exists():
+            temp_dump.unlink(missing_ok=True)
         if not created:
             for path in (dump_path, archive_path, manifest_path, output):
                 if path.is_dir() and path == output:
@@ -402,7 +453,11 @@ def _extract_storage(archive_path: Path, target: Path, entries: list[dict[str, A
         entry_map = {entry["path"]: entry for entry in entries}
         with zipfile.ZipFile(archive_path, "r") as archive:
             for info in archive.infolist():
-                if info.is_dir() or info.filename not in entry_map:
+                if (
+                    info.is_dir()
+                    or info.filename not in entry_map
+                    or not ORIGINAL_KEY_PATTERN.fullmatch(info.filename)
+                ):
                     raise BackupError("Storage archive member is invalid")
                 entry = entry_map[info.filename]
                 payload = archive.read(info)
@@ -456,13 +511,21 @@ def restore_backup(
         env,
         "pg_restore",
     )
-    restored_state = _db_state(target_database_url)
     expected = manifest["database"]
+    _extract_storage(root / STORAGE_FILE, target_storage, manifest["storage"]["entries"])
+    restored_state = _db_state(target_database_url)
     if restored_state["alembic_version"] != expected["alembic_version"]:
         raise BackupError("Restored alembic version does not match backup")
     if restored_state["counts"] != expected["counts"]:
         raise BackupError("Restored database counts do not match backup")
-    _extract_storage(root / STORAGE_FILE, target_storage, manifest["storage"]["entries"])
+    archived_paths = {entry["path"] for entry in manifest["storage"]["entries"]}
+    missing_keys = sorted(set(restored_state["original_keys"]) - archived_paths)
+    if missing_keys:
+        raise BackupError("Restored database references missing storage originals")
+    for key in restored_state["original_keys"]:
+        restored_path = target_storage / key
+        if not restored_path.is_file() or restored_path.is_symlink():
+            raise BackupError("Restored database references missing storage originals")
     return {
         "schema": BACKUP_SCHEMA,
         "alembic_version": restored_state["alembic_version"],

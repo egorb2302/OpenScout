@@ -1,11 +1,11 @@
 {
   "passed": true,
-  "base_url": "http://127.0.0.1:65525",
-  "workspace_id": "024febdb-a013-4f1b-a8db-1eb059113952",
-  "report_id": "b14d782a-7d52-465b-ab2b-eb6bfa84a8b5",
-  "run_id": "35fbfd57-274c-4604-a12a-1663a33a0616",
-  "export_filename": "scout-report-b14d782a-7d52-465b-ab2b-eb6bfa84a8b5-2026-12-28.md",
-  "export_excerpt": "# Scout career report\n\n- Report ID: `b14d782a-7d52-465b-ab2b-eb6bfa84a8b5`\n- Report date (UTC): 2026-12-28T13:52:14.147624Z\n- Workspace ID: `024febdb-a013-4f1b-a8db-1eb059113952`\n- Dictionary revision: scout\\-skills\\-v1\n- Extractor revision: vacancy\\-rules\\-v1\n- Schema revision: career\\-extraction\\-v1\n\n## Filters\n\ndirection: RAG; languages: any; work_modes: any; posted_from: any; posted_to: any\n\n#",
+  "base_url": "http://127.0.0.1:50877",
+  "workspace_id": "1c5d56e8-e7dc-43cf-b61f-e003cb25d587",
+  "report_id": "a65c89c0-04b9-4d48-a724-b775c710cbf0",
+  "run_id": "7c291337-983e-4a15-bc86-56511104bece",
+  "export_filename": "scout-report-a65c89c0-04b9-4d48-a724-b775c710cbf0-2026-12-28.md",
+  "export_excerpt": "# Scout career report\n\n- Report ID: `a65c89c0-04b9-4d48-a724-b775c710cbf0`\n- Report date (UTC): 2026-12-28T14:07:17.618530Z\n- Workspace ID: `1c5d56e8-e7dc-43cf-b61f-e003cb25d587`\n- Dictionary revision: scout\\-skills\\-v1\n- Extractor revision: vacancy\\-rules\\-v1\n- Schema revision: career\\-extraction\\-v1\n\n## Filters\n\ndirection: RAG; languages: any; work_modes: any; posted_from: any; posted_to: any\n\n#",
   "citation_highlight_excerpt": "Requirements (required):\n- Python: production experience building backend services.",
   "checks": {
     "empty_root_ready": true,
@@ -50,37 +50,37 @@
       "body": 0
     },
     {
-      "route": "/spaces/024febdb-a013-4f1b-a8db-1eb059113952/materials",
+      "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/materials",
       "width": 320,
       "doc": 0,
       "body": 0
     },
     {
-      "route": "/spaces/024febdb-a013-4f1b-a8db-1eb059113952/materials",
+      "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/materials",
       "width": 375,
       "doc": 0,
       "body": 0
     },
     {
-      "route": "/spaces/024febdb-a013-4f1b-a8db-1eb059113952/materials",
+      "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/materials",
       "width": 1440,
       "doc": 0,
       "body": 0
     },
     {
-      "route": "/spaces/024febdb-a013-4f1b-a8db-1eb059113952/research",
+      "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/research",
       "width": 375,
       "doc": 0,
       "body": 0
     },
     {
-      "route": "/spaces/024febdb-a013-4f1b-a8db-1eb059113952/compare?report=b14d782a-7d52-465b-ab2b-eb6bfa84a8b5",
+      "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/compare?report=a65c89c0-04b9-4d48-a724-b775c710cbf0",
       "width": 375,
       "doc": 0,
       "body": 0
     },
     {
-      "route": "/spaces/024febdb-a013-4f1b-a8db-1eb059113952/runs",
+      "route": "/spaces/1c5d56e8-e7dc-43cf-b61f-e003cb25d587/runs",
       "width": 375,
       "doc": 0,
       "body": 0

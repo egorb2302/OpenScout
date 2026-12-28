@@ -71,7 +71,7 @@ S10 evidence lives under `reviews/S10/evidence/` (`s10-delivery.json`, `delivery
 - Single local owner model with no public authentication; public deployment, multi-user auth and external integrations are out of scope.
 - Backups are local operator-managed scripts with no scheduler/retention daemon; a backup made before deletion still contains personal data until the operator rotates it. Restore needs PostgreSQL client tools (`pg_dump`/`pg_restore`) at least at the server major version and fresh empty targets.
 - Live provider/Langfuse remain loopback-tested only; no real paid calls or external telemetry were verified. Evaluation remains synthetic diagnostic evidence; `semantic_entailment` stays `not_evaluated`.
-- Automated clean-room first-report/delete/backup path passes; independent unfamiliar-human dry run and S10 weak-retrieval/trace practice remain manual items; learning status stays `pending`.
+- Automated clean-room first-report/delete/backup path passes; independent unfamiliar-human dry run (`reviews/S10/manual-blind-trial.md`) and S10 weak-retrieval/trace practice remain manual items; learning status stays `pending`.
 
 ## S09 — Interface and personal trial
 

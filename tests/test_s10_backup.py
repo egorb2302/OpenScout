@@ -7,9 +7,11 @@ import psycopg
 import pytest
 from sqlalchemy.engine import make_url
 
-from scout.backup import BackupError, create_backup, restore_backup, verify_backup
+import scout.backup as backup_module
+from scout.backup import BackupError, _libpq_url, create_backup, restore_backup, verify_backup
 from scout.storage import Storage
 from tests.s02_support import OWNER_A, create_workspace
+from tests.s03_support import run_worker_steps, upload_source_file
 from tests.s05_support import ask_question, indexed_source, run_run_steps
 from tests.s07_support import s07_app
 from tests.support import asgi_client
@@ -38,7 +40,7 @@ def _drop_temp_database(test_url: str, name: str) -> None:
 
 
 async def test_backup_verify_restore_roundtrip_and_tamper_detection(
-    test_url: str, tmp_path: Path
+    test_url: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     storage_dir = tmp_path / "storage"
     app = s07_app(test_url, OWNER_A, storage_dir=storage_dir)
@@ -62,10 +64,24 @@ async def test_backup_verify_restore_roundtrip_and_tamper_detection(
         )
         assert created.status_code == 202
         assert await run_run_steps(app) == ["ready"]
-        original_key, _, original_size = Storage(storage_dir).write_original(
-            b"opaque backup original bytes"
+        uploaded = await upload_source_file(
+            client,
+            space["id"],
+            filename="backup.txt",
+            data=b"opaque backup original bytes",
+            title="Backup upload",
+            kind="note",
+            idempotency_key="s10-backup-upload",
         )
-        assert original_size == len(b"opaque backup original bytes")
+        assert uploaded.status_code == 202, uploaded.text
+        assert "ready" in await run_worker_steps(app)
+        storage_files = list(Storage(storage_dir).scan_original_keys())
+        assert len(storage_files) == 1
+        original_key = storage_files[0][0]
+        original_size = len(b"opaque backup original bytes")
+
+    unrelated = storage_dir / "originals" / "private-notes.txt"
+    unrelated.write_bytes(b"must not enter backup")
 
     backup_dir = tmp_path / "backup"
     manifest = create_backup(backup_dir, database_url=test_url, storage_dir=storage_dir)
@@ -80,8 +96,27 @@ async def test_backup_verify_restore_roundtrip_and_tamper_detection(
     assert test_url not in manifest_text
     assert "scout:scout" not in manifest_text
     assert "opaque backup original bytes" not in manifest_text
+    assert "private-notes" not in manifest_text
     assert str(tmp_path) not in manifest_text
     assert verify_backup(backup_dir) == manifest
+
+    with pytest.raises(BackupError, match="Referenced storage original is missing"):
+        create_backup(
+            tmp_path / "missing-backup",
+            database_url=test_url,
+            storage_dir=tmp_path / "nonexistent-storage",
+        )
+    assert not (tmp_path / "missing-backup").exists()
+
+    clean_url, env = _libpq_url("postgresql://localhost/db?password=dummy")
+    assert "password" not in clean_url
+    assert "dummy" not in clean_url
+    assert env == {"PGPASSWORD": "dummy"}
+    clean_url, env = _libpq_url("postgresql://user:secret@localhost/db")
+    assert "secret" not in clean_url
+    assert env == {"PGPASSWORD": "secret"}
+    with pytest.raises(BackupError, match="Conflicting database password parameters"):
+        _libpq_url("postgresql://user:one@localhost/db?password=two")
 
     database_names: list[str] = []
     try:
@@ -121,6 +156,22 @@ async def test_backup_verify_restore_roundtrip_and_tamper_detection(
     finally:
         for name in database_names:
             _drop_temp_database(test_url, name)
+
+    original_path = Storage(storage_dir).path_for(original_key)
+    real_run_pg_tool = backup_module._run_pg_tool
+
+    def delete_after_dump(command: list[str], env: dict[str, str], label: str) -> None:
+        real_run_pg_tool(command, env, label)
+        original_path.unlink()
+
+    monkeypatch.setattr(backup_module, "_run_pg_tool", delete_after_dump)
+    with pytest.raises(BackupError, match="Referenced storage original is missing"):
+        create_backup(
+            tmp_path / "race-backup",
+            database_url=test_url,
+            storage_dir=storage_dir,
+        )
+    assert not (tmp_path / "race-backup").exists()
 
     tampered = tmp_path / "tampered"
     shutil.copytree(backup_dir, tampered)

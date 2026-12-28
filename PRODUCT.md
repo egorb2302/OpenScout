@@ -21,7 +21,7 @@ OpenScout is a local-first research workspace over a bounded set of job-search s
 ## S10 acceptance state
 
 - S10 adds permanent personal workspace deletion through the API and Spaces UI (exact title confirmation, full DB purge, opaque original files cleared by the worker cleanup queue), verified `python -m scout.backup` backup/restore/verify CLI, `docs/data-retention.md`, `docs/metrics.md`, `CASE.md`, clean-room `s10_delivery` local/container acceptance and `learning/S10/`.
-- Verification state: S10 evidence lives under `reviews/S10/evidence/`; local acceptance 23/23 including `s10_delivery`; container acceptance 16/16 including `container_s10_delivery`; learning remains `pending` until Egor completes the weak-retrieval trace practice.
+- Verification state: S10 evidence lives under `reviews/S10/evidence/`; local acceptance 23/23 including `s10_delivery`; container acceptance 16/16 including `container_s10_delivery`; the blind human first-report trial is recorded as pending in `reviews/S10/manual-blind-trial.md`; learning remains `pending` until Egor completes the weak-retrieval trace practice.
 - Out of scope for S10: public deployment/multi-user auth, paid live provider calls, automatic backup scheduler, ANN index, OCR/PDF tables and learning signoff.
 
 ## S09 acceptance state

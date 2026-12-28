@@ -3,7 +3,7 @@
 Scope: deterministic synthetic `s01-v1` corpus evaluation; diagnostic evidence only, not a labor-market or production quality claim. Statuses, raw counts and target statuses are authoritative; no binary verdict field is emitted.
 
 - Run id: `aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee`
-- Created at: `2026-12-28T13:51:59.431553Z`
+- Created at: `2026-12-28T14:07:02.965070Z`
 - Run status: `completed`
 - Errors: `[]`
 
@@ -58,9 +58,9 @@ Scope: deterministic synthetic `s01-v1` corpus evaluation; diagnostic evidence o
 
 | Split | Questions | Answerable | Reference spans | Hit@5 | Recall@5 | MRR | Errors | p50 ms | p95 ms | Space mix | Workspace mix |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| full | 40 | 30 | 40 | 34 | 0.9 | 0.947778 | 0 | 14.895 | 24.741 | 0 | 0 |
-| dev | 25 | 19 | 25 | 22 | 0.921053 | 1.0 | 0 | 15.118 | 33.125 | 0 | 0 |
-| held_out | 15 | 11 | 15 | 12 | 0.863636 | 0.857576 | 0 | 14.456 | 17.285 | 0 | 0 |
+| full | 40 | 30 | 40 | 34 | 0.9 | 0.947778 | 0 | 14.62 | 25.651 | 0 | 0 |
+| dev | 25 | 19 | 25 | 22 | 0.921053 | 1.0 | 0 | 14.711 | 32.615 | 0 | 0 |
+| held_out | 15 | 11 | 15 | 12 | 0.863636 | 0.857576 | 0 | 14.268 | 17.49 | 0 | 0 |
 
 Full-split misses: `q-014`:s2, `q-015`:s1, `q-019`:s2, `q-034`:s2, `q-036`:s1,s2
 
@@ -68,9 +68,9 @@ Full-split misses: `q-014`:s2, `q-015`:s1, `q-019`:s2, `q-034`:s2, `q-036`:s1,s2
 
 | Split | Questions | Answerable | Reference spans | Hit@5 | Recall@5 | MRR | Errors | p50 ms | p95 ms | Space mix | Workspace mix |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| full | 40 | 30 | 40 | 36 | 0.933333 | 0.902778 | 0 | 14.582 | 20.259 | 0 | 0 |
-| dev | 25 | 19 | 25 | 23 | 0.947368 | 0.934211 | 0 | 15.676 | 21.298 | 0 | 0 |
-| held_out | 15 | 11 | 15 | 13 | 0.909091 | 0.848485 | 0 | 12.587 | 19.718 | 0 | 0 |
+| full | 40 | 30 | 40 | 36 | 0.933333 | 0.902778 | 0 | 14.256 | 20.543 | 0 | 0 |
+| dev | 25 | 19 | 25 | 23 | 0.947368 | 0.934211 | 0 | 15.515 | 20.953 | 0 | 0 |
+| held_out | 15 | 11 | 15 | 13 | 0.909091 | 0.848485 | 0 | 12.226 | 20.061 | 0 | 0 |
 
 Full-split misses: `q-015`:s1, `q-017`:s2, `q-034`:s2, `q-036`:s1
 
@@ -78,9 +78,9 @@ Full-split misses: `q-015`:s1, `q-017`:s2, `q-034`:s2, `q-036`:s1
 
 | Split | Questions | Answerable | Reference spans | Hit@5 | Recall@5 | MRR | Errors | p50 ms | p95 ms | Space mix | Workspace mix |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| full | 40 | 30 | 40 | 36 | 0.933333 | 0.941667 | 0 | 21.022 | 28.818 | 0 | 0 |
-| dev | 25 | 19 | 25 | 23 | 0.947368 | 0.973684 | 0 | 23.873 | 28.818 | 0 | 0 |
-| held_out | 15 | 11 | 15 | 13 | 0.909091 | 0.886364 | 0 | 20.213 | 31.685 | 0 | 0 |
+| full | 40 | 30 | 40 | 36 | 0.933333 | 0.941667 | 0 | 21.954 | 43.049 | 0 | 0 |
+| dev | 25 | 19 | 25 | 23 | 0.947368 | 0.973684 | 0 | 24.642 | 53.413 | 0 | 0 |
+| held_out | 15 | 11 | 15 | 13 | 0.909091 | 0.886364 | 0 | 21.021 | 26.846 | 0 | 0 |
 
 Full-split misses: `q-015`:s1, `q-019`:s2, `q-034`:s2, `q-036`:s1
 
@@ -90,9 +90,9 @@ Full-split misses: `q-015`:s1, `q-019`:s2, `q-034`:s2, `q-036`:s1
 
 | Split | Questions | Failed | Correct refusals | Refusal rate | Answered answerable | Outcome match | Claims | Attempted citations | Accepted | Rejected | Fabricated final | Citation validity | Reference overlap | p50 ms | p95 ms | Cost USD |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| full | 40 | 0 | 10 | 1.0 | 30 | 40 | 77 | 77 | 77 | 0 | 0 | 1.0 | 0.168831 | 1.845 | 2.475 | 0.0 |
-| dev | 25 | 0 | 6 | 1.0 | 19 | 25 | 52 | 52 | 52 | 0 | 0 | 1.0 | 0.192308 | 1.797 | 2.475 | 0.0 |
-| held_out | 15 | 0 | 4 | 1.0 | 11 | 15 | 25 | 25 | 25 | 0 | 0 | 1.0 | 0.12 | 1.862 | 2.688 | 0.0 |
+| full | 40 | 0 | 10 | 1.0 | 30 | 40 | 77 | 77 | 77 | 0 | 0 | 1.0 | 0.168831 | 1.862 | 2.38 | 0.0 |
+| dev | 25 | 0 | 6 | 1.0 | 19 | 25 | 52 | 52 | 52 | 0 | 0 | 1.0 | 0.192308 | 1.858 | 2.38 | 0.0 |
+| held_out | 15 | 0 | 4 | 1.0 | 11 | 15 | 25 | 25 | 25 | 0 | 0 | 1.0 | 0.12 | 1.966 | 2.952 | 0.0 |
 
 Full refusal target: `{"minimum_correct_refusals": 8, "target_status": "met"}`
 

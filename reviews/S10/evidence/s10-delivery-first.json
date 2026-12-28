@@ -1,12 +1,12 @@
 {
   "phase": "first",
-  "base_url": "http://127.0.0.1:49193",
-  "workspace_id": "46a7a44e-f06f-44e5-b999-64335b68e292",
-  "workspace_title": "S10 delivery 1798465948504",
-  "report_id": "5c358a39-26e8-433d-8300-da625b185eba",
-  "run_id": "2ead4ae3-1f4b-47fc-bcaa-37e76823da56",
-  "uploaded_source_id": "0d229724-a21b-488f-858a-3f906656eda5",
-  "uploaded_job_id": "b7edb7dc-b92b-4d67-8bbb-c8a9edacfdb4",
+  "base_url": "http://127.0.0.1:50932",
+  "workspace_id": "9e3973f2-381b-4af5-9c16-14bbeab235f7",
+  "workspace_title": "S10 delivery 1798466852052",
+  "report_id": "68cf4a35-518d-423a-9669-42bac15d24db",
+  "run_id": "b118adea-6de1-409a-96a3-127334586781",
+  "uploaded_source_id": "0e274f42-0e11-4cff-84f9-32a4f9b02a2f",
+  "uploaded_job_id": "f4d3aa05-5f3c-4efb-a01d-30a48bc3024b",
   "report_sample": {
     "matched_sources": 1,
     "matched_unique_documents": 1,
@@ -17,7 +17,7 @@
     "snapshot_valid_unique_vacancies": 1,
     "snapshot_unrecognized_unique_documents": 0
   },
-  "export_filename": "scout-report-5c358a39-26e8-433d-8300-da625b185eba-2026-12-28.md",
+  "export_filename": "scout-report-68cf4a35-518d-423a-9669-42bac15d24db-2026-12-28.md",
   "checks": {
     "empty_root_ready": true,
     "created_workspace": true,

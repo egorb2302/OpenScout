@@ -9,7 +9,7 @@
   {
     "view": "320",
     "route": "materials",
-    "height": 860,
+    "height": 839,
     "scrollX": 0,
     "bad": []
   },
@@ -30,7 +30,7 @@
   {
     "view": "320",
     "route": "research-run",
-    "height": 2537,
+    "height": 2499,
     "scrollX": 0,
     "bad": []
   },
@@ -107,7 +107,7 @@
   {
     "view": "375",
     "route": "runs",
-    "height": 2505,
+    "height": 2447,
     "scrollX": 0,
     "bad": []
   },
