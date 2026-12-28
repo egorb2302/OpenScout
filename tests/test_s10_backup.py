@@ -1,6 +1,9 @@
 import json
+import os
 import secrets
 import shutil
+import stat
+import subprocess
 from pathlib import Path
 
 import psycopg
@@ -84,7 +87,43 @@ async def test_backup_verify_restore_roundtrip_and_tamper_detection(
     unrelated.write_bytes(b"must not enter backup")
 
     backup_dir = tmp_path / "backup"
-    manifest = create_backup(backup_dir, database_url=test_url, storage_dir=storage_dir)
+    backup_dir.mkdir()
+    observed_archive_modes: list[tuple[int, int]] = []
+    if os.name != "nt":
+        backup_dir.chmod(0o755)
+        real_zip_class = backup_module.zipfile.ZipFile
+
+        class SpyZipFile(real_zip_class):
+            def writestr(self, zinfo_or_arcname, data, *args, **kwargs):
+                path = Path(self.fp.name)
+                observed_archive_modes.append(
+                    (
+                        stat.S_IMODE(path.stat().st_mode),
+                        stat.S_IMODE(path.parent.stat().st_mode),
+                    )
+                )
+                return super().writestr(zinfo_or_arcname, data, *args, **kwargs)
+
+        monkeypatch.setattr(backup_module.zipfile, "ZipFile", SpyZipFile)
+        old_umask = os.umask(0o022)
+        try:
+            manifest = create_backup(backup_dir, database_url=test_url, storage_dir=storage_dir)
+        finally:
+            os.umask(old_umask)
+    else:
+        manifest = create_backup(backup_dir, database_url=test_url, storage_dir=storage_dir)
+    if os.name != "nt":
+        assert observed_archive_modes
+        assert all(
+            mode == 0o600 and parent_mode == 0o700 for mode, parent_mode in observed_archive_modes
+        )
+        for name in ("database.dump", "storage.zip", "manifest.json"):
+            assert stat.S_IMODE((backup_dir / name).stat().st_mode) == 0o600
+        assert sorted(path.name for path in backup_dir.iterdir()) == [
+            "database.dump",
+            "manifest.json",
+            "storage.zip",
+        ]
     assert manifest["schema"] == "scout-backup-v1"
     assert manifest["database"]["counts"]["workspaces"] >= 1
     assert manifest["database"]["counts"]["sources"] >= 1
@@ -161,6 +200,19 @@ async def test_backup_verify_restore_roundtrip_and_tamper_detection(
                 target_database_url=target_url2,
                 target_storage_dir=target_storage,
             )
+        dirty_name, dirty_url = _create_temp_database(test_url)
+        database_names.append(dirty_name)
+        with psycopg.connect(dirty_url, autocommit=True) as connection:
+            connection.execute("CREATE SCHEMA other")
+            connection.execute("CREATE TABLE other.keep(id integer)")
+        dirty_storage = tmp_path / "dirty-storage"
+        with pytest.raises(BackupError, match="Target database schema is not empty"):
+            restore_backup(
+                backup_dir,
+                target_database_url=dirty_url,
+                target_storage_dir=dirty_storage,
+            )
+        assert not dirty_storage.exists()
     finally:
         for name in database_names:
             _drop_temp_database(test_url, name)
@@ -176,19 +228,23 @@ async def test_backup_verify_restore_roundtrip_and_tamper_detection(
     assert not (tmp_path / "corrupt-backup").exists()
 
     real_run_pg_tool = backup_module._run_pg_tool
+    race_output = tmp_path / "race-backup"
+    race_output.mkdir()
 
     def delete_after_dump(command: list[str], env: dict[str, str], label: str) -> None:
+        (race_output / "keep.txt").write_text("keep", encoding="utf-8")
         real_run_pg_tool(command, env, label)
         original_path.unlink()
 
     monkeypatch.setattr(backup_module, "_run_pg_tool", delete_after_dump)
     with pytest.raises(BackupError, match="Referenced storage original is missing"):
         create_backup(
-            tmp_path / "race-backup",
+            race_output,
             database_url=test_url,
             storage_dir=storage_dir,
         )
-    assert not (tmp_path / "race-backup").exists()
+    assert (race_output / "keep.txt").read_text(encoding="utf-8") == "keep"
+    assert sorted(path.name for path in race_output.iterdir()) == ["keep.txt"]
 
     tampered = tmp_path / "tampered"
     shutil.copytree(backup_dir, tampered)
@@ -225,3 +281,112 @@ def test_backup_cli_reports_static_database_error_without_traceback(
     assert "Cannot read PostgreSQL state" in captured.err
     assert "Traceback" not in captured.err
     assert not (tmp_path / "unreachable-backup").exists()
+
+
+def test_backup_cli_reads_urls_from_environment(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: dict[str, str] = {}
+
+    def fake_create(
+        output_dir: Path,
+        *,
+        database_url: str,
+        storage_dir: Path,
+        pg_dump: str | None = None,
+    ) -> dict[str, object]:
+        seen["backup_url"] = database_url
+        return {
+            "schema": "scout-backup-v1",
+            "database": {"alembic_version": "rev", "counts": {}},
+            "storage": {"object_count": 0},
+        }
+
+    def fake_restore(
+        input_dir: Path,
+        *,
+        target_database_url: str,
+        target_storage_dir: Path,
+        pg_restore: str | None = None,
+    ) -> dict[str, object]:
+        seen["restore_url"] = target_database_url
+        return {
+            "schema": "scout-backup-v1",
+            "alembic_version": "rev",
+            "counts": {},
+            "storage_objects": 0,
+            "storage_sha256": "0" * 64,
+        }
+
+    monkeypatch.setattr(backup_module, "create_backup", fake_create)
+    monkeypatch.setattr(backup_module, "restore_backup", fake_restore)
+    monkeypatch.delenv("SCOUT_BACKUP_TARGET_DATABASE_URL", raising=False)
+    missing_target = backup_module.main(
+        [
+            "restore",
+            "--input",
+            str(tmp_path / "in"),
+            "--target-storage-dir",
+            str(tmp_path / "target"),
+        ]
+    )
+    assert missing_target == 1
+    assert "Target database URL is required" in capsys.readouterr().err
+
+    monkeypatch.setenv("SCOUT_BACKUP_DATABASE_URL", "postgresql://user:secret@localhost/db")
+    monkeypatch.setenv("SCOUT_BACKUP_TARGET_DATABASE_URL", "postgresql://user:other@localhost/db")
+    assert (
+        backup_module.main(
+            [
+                "backup",
+                "--output",
+                str(tmp_path / "out"),
+                "--storage-dir",
+                str(tmp_path / "storage"),
+            ]
+        )
+        == 0
+    )
+    assert (
+        backup_module.main(
+            [
+                "restore",
+                "--input",
+                str(tmp_path / "in"),
+                "--target-storage-dir",
+                str(tmp_path / "target"),
+            ]
+        )
+        == 0
+    )
+    assert seen["backup_url"] == "postgresql://user:secret@localhost/db"
+    assert seen["restore_url"] == "postgresql://user:other@localhost/db"
+    printed = capsys.readouterr()
+    assert "secret" not in printed.out and "secret" not in printed.err
+    assert "other" not in printed.out and "other" not in printed.err
+
+
+def test_pg_tool_child_env_strips_url_variables(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, dict[str, str]] = {}
+
+    def fake_run(
+        command: list[str], *, env: dict[str, str], **kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        captured["env"] = env
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    for name in (
+        "SCOUT_BACKUP_DATABASE_URL",
+        "SCOUT_BACKUP_TARGET_DATABASE_URL",
+        "SCOUT_DATABASE_URL",
+    ):
+        monkeypatch.setenv(name, "postgresql://user:secret@localhost/db")
+    monkeypatch.setattr(backup_module.subprocess, "run", fake_run)
+    backup_module._run_pg_tool(["pg_dump"], {"PGPASSWORD": "child-secret"}, "pg_dump")
+    child_env = captured["env"]
+    assert "SCOUT_BACKUP_DATABASE_URL" not in child_env
+    assert "SCOUT_BACKUP_TARGET_DATABASE_URL" not in child_env
+    assert "SCOUT_DATABASE_URL" not in child_env
+    assert child_env["PGPASSWORD"] == "child-secret"

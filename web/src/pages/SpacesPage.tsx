@@ -47,9 +47,11 @@ function DeleteWorkspaceDialog({
     if (!deleting) onClose();
   };
 
+  const normalizeTitle = (value: string) => value.replace(/\r\n?/g, "\n");
+
   const remove = async () => {
     const target = workspace;
-    if (!target || typed !== target.title) return;
+    if (!target || normalizeTitle(typed) !== normalizeTitle(target.title)) return;
     const targetId = target.id;
     setDeleting(true);
     setError(null);
@@ -96,7 +98,11 @@ function DeleteWorkspaceDialog({
             <button type="button" className="btn btn-secondary" onClick={close} disabled={deleting}>
               Cancel
             </button>
-            <button type="submit" className="btn btn-danger" disabled={deleting || typed !== workspace.title}>
+            <button
+              type="submit"
+              className="btn btn-danger"
+              disabled={deleting || normalizeTitle(typed) !== normalizeTitle(workspace.title)}
+            >
               <Icon name="trash" size={14} />
               {deleting ? "Deleting" : "Delete workspace"}
             </button>

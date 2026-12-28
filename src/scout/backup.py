@@ -131,6 +131,12 @@ def _find_pg_tool(name: str, explicit: str | None = None) -> str:
 
 def _run_pg_tool(command: list[str], env: dict[str, str], label: str) -> None:
     full_env = os.environ.copy()
+    for secret_env in (
+        "SCOUT_BACKUP_DATABASE_URL",
+        "SCOUT_BACKUP_TARGET_DATABASE_URL",
+        "SCOUT_DATABASE_URL",
+    ):
+        full_env.pop(secret_env, None)
     full_env.update(env)
     try:
         result = subprocess.run(
@@ -226,7 +232,28 @@ def _empty_database_check(database_url: str) -> None:
             connection.cursor() as cursor,
         ):
             cursor.execute(
-                "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'"
+                """
+                SELECT
+                    (SELECT count(*) FROM pg_namespace n
+                     WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'public')
+                       AND n.nspname NOT LIKE 'pg_toast%'
+                       AND n.nspname NOT LIKE 'pg_temp%') +
+                    (SELECT count(*) FROM pg_class c
+                     JOIN pg_namespace n ON n.oid = c.relnamespace
+                     WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+                       AND n.nspname NOT LIKE 'pg_toast%'
+                       AND n.nspname NOT LIKE 'pg_temp%') +
+                    (SELECT count(*) FROM pg_proc p
+                     JOIN pg_namespace n ON n.oid = p.pronamespace
+                     WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+                       AND n.nspname NOT LIKE 'pg_toast%'
+                       AND n.nspname NOT LIKE 'pg_temp%') +
+                    (SELECT count(*) FROM pg_type t
+                     JOIN pg_namespace n ON n.oid = t.typnamespace
+                     WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+                       AND n.nspname NOT LIKE 'pg_toast%'
+                       AND n.nspname NOT LIKE 'pg_temp%')
+                """
             )
             row = cursor.fetchone()
             if row is None or int(row[0]) != 0:
@@ -235,6 +262,13 @@ def _empty_database_check(database_url: str) -> None:
         raise
     except Exception as exc:
         raise BackupError("Cannot inspect target PostgreSQL database") from exc
+
+
+def _create_private_file(path: Path) -> None:
+    descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    os.close(descriptor)
+    if os.name != "nt":
+        path.chmod(0o600)
 
 
 def _write_storage_archive(
@@ -246,6 +280,7 @@ def _write_storage_archive(
     storage = Storage(storage_dir)
     temp_path = archive_path.with_suffix(".zip.tmp")
     try:
+        _create_private_file(temp_path)
         with zipfile.ZipFile(temp_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for item in sorted(original_files, key=lambda value: str(value["key"])):
                 key = str(item["key"])
@@ -276,6 +311,8 @@ def _write_storage_archive(
                 info.compress_type = zipfile.ZIP_DEFLATED
                 archive.writestr(info, payload)
                 entries.append({"path": key, "sha256": actual_sha, "size": len(payload)})
+        if os.name != "nt":
+            temp_path.chmod(0o600)
         os.replace(temp_path, archive_path)
     finally:
         if temp_path.exists():
@@ -381,15 +418,24 @@ def create_backup(
     pg_dump: str | None = None,
 ) -> dict[str, Any]:
     output = Path(output_dir)
-    if output.exists() and (not output.is_dir() or any(output.iterdir())):
+    output_existed = output.exists()
+    if output_existed and (not output.is_dir() or any(output.iterdir())):
         raise BackupError("Backup output directory must be empty or absent")
-    output.mkdir(parents=True, exist_ok=True, mode=0o700)
-    dump_path = output / DATABASE_FILE
-    archive_path = output / STORAGE_FILE
-    manifest_path = output / MANIFEST_FILE
+    if not output_existed:
+        output.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name != "nt":
+            output.chmod(0o700)
+    staging = output / f".scout-backup-{secrets.token_hex(6)}"
+    staging.mkdir(mode=0o700)
+    if os.name != "nt":
+        staging.chmod(0o700)
+    dump_path = staging / DATABASE_FILE
+    archive_path = staging / STORAGE_FILE
+    manifest_path = staging / MANIFEST_FILE
+    moved: list[Path] = []
     created = False
-    temp_dump = dump_path.with_suffix(".dump.tmp")
     try:
+        _create_private_file(dump_path)
         _libpq_url(database_url)
         tool = _find_pg_tool("pg_dump", pg_dump)
         clean_url, env = _libpq_url(database_url)
@@ -408,26 +454,23 @@ def create_backup(
                     if snapshot_row is None or not snapshot_row[0]:
                         raise BackupError("Cannot export PostgreSQL snapshot")
                     snapshot = str(snapshot_row[0])
-                    try:
-                        _run_pg_tool(
-                            [
-                                tool,
-                                "--format=custom",
-                                "--no-owner",
-                                "--no-privileges",
-                                "--lock-wait-timeout=30000",
-                                f"--snapshot={snapshot}",
-                                "--file",
-                                str(temp_dump),
-                                clean_url,
-                            ],
-                            env,
-                            "pg_dump",
-                        )
-                        os.replace(temp_dump, dump_path)
-                    finally:
-                        if temp_dump.exists():
-                            temp_dump.unlink(missing_ok=True)
+                    _run_pg_tool(
+                        [
+                            tool,
+                            "--format=custom",
+                            "--no-owner",
+                            "--no-privileges",
+                            "--lock-wait-timeout=30000",
+                            f"--snapshot={snapshot}",
+                            "--file",
+                            str(dump_path),
+                            clean_url,
+                        ],
+                        env,
+                        "pg_dump",
+                    )
+                    if os.name != "nt":
+                        dump_path.chmod(0o600)
                     entries = _write_storage_archive(
                         Path(storage_dir), archive_path, state["original_files"]
                     )
@@ -461,26 +504,32 @@ def create_backup(
             "database": database_info,
             "storage": storage_info,
         }
-        temp_manifest = manifest_path.with_suffix(".json.tmp")
-        temp_manifest.write_text(
+        _create_private_file(manifest_path)
+        manifest_path.write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
-        os.replace(temp_manifest, manifest_path)
         if os.name != "nt":
-            for path in (dump_path, archive_path, manifest_path):
-                path.chmod(0o600)
+            manifest_path.chmod(0o600)
+        for staged, name in (
+            (dump_path, DATABASE_FILE),
+            (archive_path, STORAGE_FILE),
+            (manifest_path, MANIFEST_FILE),
+        ):
+            final_path = output / name
+            os.replace(staged, final_path)
+            moved.append(final_path)
         created = True
         return manifest
     finally:
-        if temp_dump.exists():
-            temp_dump.unlink(missing_ok=True)
+        shutil.rmtree(staging, ignore_errors=True)
         if not created:
-            for path in (dump_path, archive_path, manifest_path, output):
-                if path.is_dir() and path == output:
-                    shutil.rmtree(path, ignore_errors=True)
-                else:
+            for path in moved:
+                with contextlib.suppress(OSError):
                     path.unlink(missing_ok=True)
+            if not output_existed:
+                with contextlib.suppress(OSError):
+                    output.rmdir()
 
 
 def _utc_now() -> str:
@@ -603,7 +652,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     restore_parser = subparsers.add_parser("restore")
     restore_parser.add_argument("--input", required=True, type=Path)
-    restore_parser.add_argument("--target-database-url", required=True)
+    restore_parser.add_argument("--target-database-url")
     restore_parser.add_argument("--target-storage-dir", required=True, type=Path)
     restore_parser.add_argument("--pg-restore")
 
@@ -618,7 +667,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "backup":
             settings = Settings()
-            database_url = args.database_url or settings.database_url
+            database_url = (
+                args.database_url
+                or os.environ.get("SCOUT_BACKUP_DATABASE_URL")
+                or settings.database_url
+            )
             storage_dir = args.storage_dir or settings.storage_dir
             manifest = create_backup(
                 args.output,
@@ -641,9 +694,14 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
         if args.command == "restore":
+            target_database_url = args.target_database_url or os.environ.get(
+                "SCOUT_BACKUP_TARGET_DATABASE_URL"
+            )
+            if not target_database_url:
+                raise BackupError("Target database URL is required")
             result = restore_backup(
                 args.input,
-                target_database_url=args.target_database_url,
+                target_database_url=target_database_url,
                 target_storage_dir=args.target_storage_dir,
                 pg_restore=args.pg_restore,
             )

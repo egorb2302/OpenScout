@@ -36,8 +36,8 @@ The demo reference model is deterministic and extractive; semantic claim support
 
 Measured by `scripts/acceptance_local.py` check `s10_delivery` on a fresh migrated database and fresh storage:
 
-- First report path (create workspace, three starter sources, one uploaded note, research question with exact citation, Compare report and Markdown export, Runs detail): about **11.1 s** end-to-end in the browser trial.
-- Operator backup: about **1.0 s**; restore into a fresh database/storage: about **1.3 s**, with verified row counts and storage hashes.
+- First report path (create workspace, three starter sources, one uploaded note, research question with exact citation, Compare report and Markdown export, Runs detail): about **11.2 s** end-to-end in the browser trial.
+- Operator backup: about **1.1 s**; restore into a fresh database/storage: about **1.3 s**, with verified row counts and storage hashes.
 - Workspace deletion via typed UI confirmation plus cleanup polling: about **4.0 s**; afterwards `workspaces`, `sources`, `source_versions`, `question_runs`, `career_reports`, queued cleanup rows and stored originals are all zero for that workspace.
 
 ## Known limits

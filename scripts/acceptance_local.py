@@ -3226,6 +3226,8 @@ def _run_s10_delivery(
         original_keys_before = Storage(storage_dir).scan_original_keys()
         detail["original_objects_before"] = len(original_keys_before)
 
+        backup_env = _clean_base_env()
+        backup_env["SCOUT_BACKUP_DATABASE_URL"] = s10_url
         backup_result = _run(
             [
                 sys.executable,
@@ -3234,12 +3236,10 @@ def _run_s10_delivery(
                 "backup",
                 "--output",
                 str(backup_dir),
-                "--database-url",
-                s10_url,
                 "--storage-dir",
                 str(storage_dir),
             ],
-            _clean_base_env(),
+            backup_env,
             timeout=180.0,
         )
         detail["backup_command"] = backup_result["returncode"]
@@ -3259,6 +3259,8 @@ def _run_s10_delivery(
         restore_db = _create_acceptance_database(main_url)
         restore_storage_target = restore_storage
         restore_parent.mkdir(parents=True, exist_ok=True)
+        restore_env = _clean_base_env()
+        restore_env["SCOUT_BACKUP_TARGET_DATABASE_URL"] = str(restore_db["main_url"])
         restore_result = _run(
             [
                 sys.executable,
@@ -3267,12 +3269,10 @@ def _run_s10_delivery(
                 "restore",
                 "--input",
                 str(backup_dir),
-                "--target-database-url",
-                str(restore_db["main_url"]),
                 "--target-storage-dir",
                 str(restore_storage_target),
             ],
-            _clean_base_env(),
+            restore_env,
             timeout=180.0,
         )
         detail["restore_command"] = restore_result["returncode"]
@@ -3396,6 +3396,12 @@ def _run_s10_delivery(
         detail["first_report_checks"] = first_payload.get("checks", {})
         detail["delete_checks"] = delete_payload.get("checks", {})
         detail["migration_command"] = migration["returncode"]
+        backup_argv_clean = all(
+            s10_url not in " ".join(result["command"])
+            and "scout:scout" not in " ".join(result["command"])
+            for result in (backup_result, verify_result, restore_result)
+        )
+        detail["backup_argv_clean"] = backup_argv_clean
         passed = (
             migration["returncode"] == 0
             and first_run["returncode"] == 0
@@ -3403,6 +3409,7 @@ def _run_s10_delivery(
             and first_payload.get("console_errors") == []
             and backup_result["returncode"] == 0
             and verify_result["returncode"] == 0
+            and backup_argv_clean
             and restored_ok
             and delete_run["returncode"] == 0
             and delete_payload.get("checks", {}).get("passed") is True

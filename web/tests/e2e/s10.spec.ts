@@ -57,6 +57,24 @@ test("workspace deletion requires the exact title and removes the workspace", as
   await expect(page.locator(".space-row").filter({ hasText: "S10 multiline" })).toHaveCount(0);
   const multilineMissing = await request.get(`/api/v1/spaces/${multilineId}`);
   expect(multilineMissing.status()).toBe(404);
+
+  const crlfTitle = "S10 crlf\r\nworkspace";
+  const crlfCreated = await request.post("/api/v1/spaces", {
+    data: { title: crlfTitle, template: "custom" },
+  });
+  expect(crlfCreated.status()).toBe(201);
+  const crlfId = (await crlfCreated.json()).id as string;
+  await page.reload();
+  const crlfRow = page.locator(".space-row").filter({ hasText: "S10 crlf" });
+  await expect(crlfRow).toHaveCount(1);
+  await crlfRow.getByRole("button", { name: /Delete S10 crlf/ }).click();
+  await dialog.getByLabel("Type the workspace title to confirm").fill("S10 crlf\nworkspace");
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".space-row").filter({ hasText: "S10 crlf" })).toHaveCount(0);
+  const crlfMissing = await request.get(`/api/v1/spaces/${crlfId}`);
+  expect(crlfMissing.status()).toBe(404);
   expect(consoleErrors).toEqual([]);
 });
 
