@@ -623,7 +623,12 @@ test("responsive layouts, burger, reduced motion, console and demo isolation", a
 });
 
 test("state captures: open mobile menu and loading skeleton", async ({ page }) => {
-  const errors = watchConsole(page);
+  let injectedUrl: string | undefined;
+  const errors = watchConsole(page, (url, text) => {
+    if (url !== injectedUrl || !text.startsWith("Failed to load resource: the server responded with a status of 500")) return false;
+    injectedUrl = undefined;
+    return true;
+  });
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`/spaces/${workspaceId}/materials?kind=vacancy`);
   await page.waitForLoadState("networkidle");
@@ -664,18 +669,21 @@ test("state captures: open mobile menu and loading skeleton", async ({ page }) =
   await page.reload();
   await expect(firstSource).toBeVisible();
   await page.unroute("**/api/v1/spaces/*/sources*");
+  const loaded = page.waitForResponse((response) =>
+    response.ok() && new URL(response.url()).pathname.startsWith(`/api/v1/spaces/${workspaceId}/sources/`),
+  );
   await firstSource.click();
+  const detailUrl = (await loaded).url();
   await page.getByRole("button", { name: "Filter sources" }).click();
   await expect(page.locator("#source-filter-panel")).toBeVisible();
-  await page.route("**/api/v1/spaces/*/sources/*", (route) =>
-    route.fulfill({ status: 500, json: { code: "internal_error", message: "Failed", retryable: true } }),
-  );
+  await page.route((url) => url.href === detailUrl, async (route) => {
+    injectedUrl = route.request().url();
+    await route.fulfill({ status: 500, json: { code: "internal_error", message: "Failed", retryable: true } });
+  }, { times: 1 });
   await firstSource.click();
   await expect(page.getByText("Source could not be loaded")).toBeVisible();
   await page.getByRole("button", { name: "Back to list" }).click();
   await expect(firstSource).toBeVisible();
-  await page.unroute("**/api/v1/spaces/*/sources/*");
-  const unexpected = errors.filter((entry) => !entry.includes("status of 500"));
-  expect(unexpected, unexpected.join("\n")).toEqual([]);
+  expect(errors, errors.join("\n")).toEqual([]);
 });
 

@@ -93,10 +93,12 @@ export function profileStatusLabel(status: string): string {
   return status === "confirmed" ? "Confirmed" : "Not confirmed";
 }
 
-export function watchConsole(page: Page): string[] {
+export function watchConsole(page: Page, expectedError?: (url: string, text: string) => boolean): string[] {
   const errors: string[] = [];
   page.on("console", (message) => {
-    if (message.type() === "error") errors.push(`console: ${message.text()}`);
+    if (message.type() === "error" && !expectedError?.(message.location().url, message.text())) {
+      errors.push(`console: ${message.text()}`);
+    }
   });
   page.on("pageerror", (error) => {
     errors.push(`pageerror: ${error.message}`);
