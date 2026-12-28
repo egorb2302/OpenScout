@@ -1,6 +1,6 @@
 {
   "backup_command": 0,
-  "backup_elapsed_ms": 1020.63,
+  "backup_elapsed_ms": 1015.241,
   "cleanup_after_delete": {
     "remaining_rows": {
       "career_reports": 0,
@@ -13,7 +13,7 @@
     "storage_objects": 0
   },
   "delete": {
-    "base_url": "http://127.0.0.1:54208",
+    "base_url": "http://127.0.0.1:54798",
     "checks": {
       "api_404_after_delete": true,
       "cancel_keeps_workspace": true,
@@ -33,8 +33,8 @@
       "delivery-ui/04-delete-workspace-dialog.png",
       "delivery-ui/05-spaces-after-delete-mobile.png"
     ],
-    "workspace_id": "9f8ce378-210c-47d4-b507-1119f49dce0e",
-    "workspace_title": "S10 delivery 1798468573429"
+    "workspace_id": "e884ec91-7b76-42ed-a79b-f5dbde10b3e9",
+    "workspace_title": "S10 delivery 1798468881542"
   },
   "delete_checks": {
     "api_404_after_delete": true,
@@ -50,10 +50,10 @@
     "workspace_row_visible": true
   },
   "delete_command": 0,
-  "delete_elapsed_ms": 4182.039,
+  "delete_elapsed_ms": 4048.395,
   "delivery_metrics_path": "reviews\\S10\\evidence\\delivery-metrics.json",
   "first_report": {
-    "base_url": "http://127.0.0.1:54208",
+    "base_url": "http://127.0.0.1:54798",
     "checks": {
       "created_workspace": true,
       "empty_browser_storage": true,
@@ -78,9 +78,9 @@
       "uploaded_source_ready": true
     },
     "console_errors": [],
-    "export_filename": "scout-report-c388e956-f537-45f5-a987-7648f2238008-2026-12-28.md",
+    "export_filename": "scout-report-8f1200eb-073a-4593-af79-91d55b4814a5-2026-12-28.md",
     "phase": "first",
-    "report_id": "c388e956-f537-45f5-a987-7648f2238008",
+    "report_id": "8f1200eb-073a-4593-af79-91d55b4814a5",
     "report_sample": {
       "duplicates_removed": 0,
       "lost_unique_vacancies": 0,
@@ -91,16 +91,16 @@
       "unrecognized_unique_documents": 0,
       "valid_unique_vacancies": 1
     },
-    "run_id": "f81b00e8-ea05-4f68-9a44-ad6042c2fd93",
+    "run_id": "3d6afedf-9fdc-40cf-b355-4dfe6ae4e647",
     "screenshots": [
       "delivery-ui/01-research-first-report.png",
       "delivery-ui/02-compare-first-report.png",
       "delivery-ui/03-runs-detail.png"
     ],
-    "uploaded_job_id": "65bb503f-f1c2-46f4-a63a-ad4b46de7ce4",
-    "uploaded_source_id": "be337af0-9d3a-4681-885b-63905cb4a503",
-    "workspace_id": "9f8ce378-210c-47d4-b507-1119f49dce0e",
-    "workspace_title": "S10 delivery 1798468573429"
+    "uploaded_job_id": "4edd1aaa-a67b-4d66-9409-b173147bc353",
+    "uploaded_source_id": "a5bf68b9-9839-4f80-a182-8baa6413a73a",
+    "workspace_id": "e884ec91-7b76-42ed-a79b-f5dbde10b3e9",
+    "workspace_title": "S10 delivery 1798468881542"
   },
   "first_report_checks": {
     "created_workspace": true,
@@ -126,12 +126,12 @@
     "uploaded_source_ready": true
   },
   "first_report_command": 0,
-  "first_report_elapsed_ms": 10667.977,
+  "first_report_elapsed_ms": 11083.894,
   "migration_command": 0,
   "original_objects_before": 4,
   "passed": true,
   "restore_command": 0,
-  "restore_elapsed_ms": 1249.733,
+  "restore_elapsed_ms": 1310.189,
   "restore_ok": true,
   "verify_command": 0
 }

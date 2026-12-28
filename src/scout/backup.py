@@ -67,8 +67,16 @@ def _libpq_url(raw_url: str) -> tuple[str, dict[str, str]]:
     if not parsed.drivername.startswith("postgresql"):
         raise BackupError("Only PostgreSQL database URLs are supported")
     query = dict(parsed.query or {})
-    if any(str(key).lower() == "sslpassword" for key in query):
-        raise BackupError("Database URL must not contain sslpassword")
+    for key in query:
+        lowered = str(key).lower()
+        if lowered == "password":
+            continue
+        if (
+            lowered in {"sslpassword", "oauth_client_secret"}
+            or "secret" in lowered
+            or "password" in lowered
+        ):
+            raise BackupError("Database URL must not contain secret query parameters")
     query_password = query.pop("password", None)
     if isinstance(query_password, (list, tuple)):
         if len(query_password) != 1:

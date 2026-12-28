@@ -117,8 +117,14 @@ async def test_backup_verify_restore_roundtrip_and_tamper_detection(
     assert env == {"PGPASSWORD": "secret"}
     with pytest.raises(BackupError, match="Conflicting database password parameters"):
         _libpq_url("postgresql://user:one@localhost/db?password=two")
-    with pytest.raises(BackupError, match="must not contain sslpassword"):
-        _libpq_url("postgresql://localhost/db?sslpassword=dummy")
+    for secret_param in (
+        "sslpassword",
+        "oauth_client_secret",
+        "another_secret",
+        "client_password",
+    ):
+        with pytest.raises(BackupError, match="must not contain secret query parameters"):
+            _libpq_url(f"postgresql://localhost/db?{secret_param}=dummy")
 
     database_names: list[str] = []
     try:

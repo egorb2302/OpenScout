@@ -1,8 +1,8 @@
 {
   "phase": "delete",
-  "base_url": "http://127.0.0.1:54208",
-  "workspace_id": "9f8ce378-210c-47d4-b507-1119f49dce0e",
-  "workspace_title": "S10 delivery 1798468573429",
+  "base_url": "http://127.0.0.1:54798",
+  "workspace_id": "e884ec91-7b76-42ed-a79b-f5dbde10b3e9",
+  "workspace_title": "S10 delivery 1798468881542",
   "checks": {
     "workspace_row_visible": true,
     "confirm_disabled_initially": true,
