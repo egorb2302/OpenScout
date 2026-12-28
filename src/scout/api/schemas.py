@@ -380,6 +380,16 @@ class DeleteOut(BaseModel):
     purged_contents: int
 
 
+class WorkspaceDeleteOut(BaseModel):
+    workspace_id: UUID
+    deleted_at: UtcDateTime
+    purged_sources: int
+    purged_versions: int
+    purged_contents: int
+    purged_question_runs: int
+    purged_career_reports: int
+
+
 class DedupGroupOut(BaseModel):
     kind: DocumentKind
     content_hash: str
@@ -1171,6 +1181,7 @@ __all__ = [
     "VersionCreateRequest",
     "VersionOut",
     "WorkspaceCreateRequest",
+    "WorkspaceDeleteOut",
     "WorkspaceListOut",
     "WorkspaceOut",
     "CareerReportRequest",

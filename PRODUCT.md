@@ -15,8 +15,14 @@ OpenScout is a local-first research workspace over a bounded set of job-search s
 - Demo documents and the fixed evaluation dataset are synthetic; demo answers are pre-recorded and labelled simulated. No live external model, paid API, Langfuse instance or deployment is required or called by default.
 - Personal data stays in the local database/storage under the server owner; the browser keeps no documents, questions or answers in local/session storage. The UI has no authentication beyond the single-owner local MVP.
 - Source-derived text is rendered as React text with stored exact quotes/offsets; Markdown export is downloaded as a file and never injected into the DOM.
-- Cost `null` is shown as a dash with "Tariff not configured"; a zero reference-model cost is shown as `$0.00` with the simulated marker. Live-model behaviour remains explicitly gated and is out of scope for S09.
+- Cost `null` is shown as a dash with the applicable reason (`Tariff not configured`, `Provider usage not reported`, `Ended without recorded usage` or `Not dispatched`); a zero reference-model cost is shown as `$0.00` with the simulated marker. Live-model behaviour remains explicitly gated.
 - S07 rule-based extraction and profile classification are conservative deterministic logic, not semantic entailment; `semantic_entailment` stays `not_evaluated`.
+
+## S10 acceptance state
+
+- S10 adds permanent personal workspace deletion through the API and Spaces UI (exact title confirmation, full DB purge, opaque original files cleared by the worker cleanup queue), verified `python -m scout.backup` backup/restore/verify CLI, `docs/data-retention.md`, `docs/metrics.md`, `CASE.md`, clean-room `s10_delivery` local/container acceptance and `learning/S10/`.
+- Verification state: S10 evidence lives under `reviews/S10/evidence/`; local acceptance 23/23 including `s10_delivery`; container acceptance 16/16 including `container_s10_delivery`; learning remains `pending` until Egor completes the weak-retrieval trace practice.
+- Out of scope for S10: public deployment/multi-user auth, paid live provider calls, automatic backup scheduler, ANN index, OCR/PDF tables and learning signoff.
 
 ## S09 acceptance state
 

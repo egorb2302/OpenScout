@@ -1,0 +1,52 @@
+{
+  "correct_refusals": 10,
+  "delivery": {
+    "backup_elapsed_ms": 1013.273,
+    "delete_elapsed_ms": 4008.167,
+    "first_report_elapsed_ms": 10697.79,
+    "restore_elapsed_ms": 1281.32,
+    "restore_ok": true,
+    "storage_objects": 4,
+    "storage_objects_after_delete": 0,
+    "workspace_counts_at_backup": {
+      "career_reports": 1,
+      "question_runs": 1,
+      "source_versions": 4,
+      "sources": 4,
+      "workspaces": 2
+    },
+    "workspace_rows_after_delete": {
+      "career_reports": 0,
+      "question_runs": 0,
+      "source_versions": 0,
+      "sources": 0,
+      "workspaces": 0
+    }
+  },
+  "refusal_target": {
+    "minimum_correct_refusals": 8,
+    "target_status": "met"
+  },
+  "retrieval": {
+    "hybrid": {
+      "mrr": 0.941667,
+      "p50_ms": 21.022,
+      "p95_ms": 28.818,
+      "recall_at_5": 0.933333
+    },
+    "lexical": {
+      "mrr": 0.902778,
+      "p50_ms": 14.582,
+      "p95_ms": 20.259,
+      "recall_at_5": 0.933333
+    },
+    "vector": {
+      "mrr": 0.947778,
+      "p50_ms": 14.895,
+      "p95_ms": 24.741,
+      "recall_at_5": 0.9
+    }
+  },
+  "schema": "scout-delivery-metrics-v1",
+  "trace_events": 162
+}

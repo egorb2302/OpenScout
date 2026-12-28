@@ -76,13 +76,16 @@ def _http(
     method: str,
     path: str,
     payload: Any = None,
+    headers: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     data = None
-    headers: dict[str, str] = {}
+    request_headers = dict(headers or {})
     if payload is not None:
         data = json.dumps(payload).encode("utf-8")
-        headers["Content-Type"] = "application/json"
-    request = urllib.request.Request(base_url + path, data=data, method=method, headers=headers)
+        request_headers.setdefault("Content-Type", "application/json")
+    request = urllib.request.Request(
+        base_url + path, data=data, method=method, headers=request_headers
+    )
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
             raw = response.read().decode("utf-8")
@@ -1968,6 +1971,119 @@ def main(argv: list[str] | None = None) -> int:
             s09_details = {"error": f"{type(exc).__name__}: {exc}"}
         results["steps"]["s09_ui_trial"] = s09_details
         check("container_s09_ui_trial", s09_ok, s09_details)
+
+        s10_details: dict[str, Any] = {}
+        s10_ok = False
+        try:
+            from scout.corpus.generator import load_corpus
+            from scout.corpus.ids import DEMO_WORKSPACE_ID
+
+            doc = next(item for item in load_corpus() if item.slug == "vacancy-control-a")
+            suffix = secrets.token_hex(3)
+            created = _http(
+                base_url,
+                "POST",
+                "/api/v1/spaces",
+                {"title": f"Container S10 {suffix}", "template": "career_intelligence"},
+            )
+            space_id = (created.get("body") or {}).get("id")
+            source = _http(
+                base_url,
+                "POST",
+                f"/api/v1/spaces/{space_id}/sources",
+                {
+                    "kind": doc.kind,
+                    "title": doc.title,
+                    "content": doc.content,
+                    "metadata": doc.metadata,
+                },
+                headers={"Idempotency-Key": f"container-s10-source-{suffix}"},
+            )
+            job_id = (source.get("body") or {}).get("job_id")
+            job = {}
+            job_deadline = time.time() + 25.0
+            while time.time() < job_deadline and job_id:
+                job = _http(base_url, "GET", f"/api/v1/jobs/{job_id}")
+                job_body = job.get("body") or {}
+                if job_body.get("stage") in {"ready", "failed", "cancelled"}:
+                    break
+                time.sleep(0.25)
+            question = _http(
+                base_url,
+                "POST",
+                f"/api/v1/spaces/{space_id}/questions",
+                {"question": QUESTION_EN},
+                headers={"Idempotency-Key": f"container-s10-question-{suffix}"},
+            )
+            run_id = (question.get("body") or {}).get("run_id")
+            run = {}
+            run_deadline = time.time() + 25.0
+            while time.time() < run_deadline and run_id:
+                run = _http(base_url, "GET", f"/api/v1/runs/{run_id}")
+                if (run.get("body") or {}).get("status") in {"ready", "failed"}:
+                    break
+                time.sleep(0.25)
+            report = _http(
+                base_url,
+                "POST",
+                f"/api/v1/spaces/{space_id}/career-reports",
+                {"direction": "Engineering"},
+                headers={"Idempotency-Key": f"container-s10-report-{suffix}"},
+            )
+            report_id = (report.get("body") or {}).get("report_id")
+            report_detail = _http(base_url, "GET", f"/api/v1/reports/{report_id}")
+            runs_list = _http(base_url, "GET", f"/api/v1/spaces/{space_id}/runs?limit=100")
+            runs_items = (runs_list.get("body") or {}).get("items") or []
+            listed_run = next((item for item in runs_items if item.get("run_id") == run_id), None)
+            demo_delete = _http(base_url, "DELETE", f"/api/v1/spaces/{DEMO_WORKSPACE_ID}")
+            deleted = _http(base_url, "DELETE", f"/api/v1/spaces/{space_id}")
+            after_get = _http(base_url, "GET", f"/api/v1/spaces/{space_id}")
+            after_list = _http(base_url, "GET", "/api/v1/spaces?limit=100")
+            after_ids = [
+                item.get("id") for item in (after_list.get("body") or {}).get("items") or []
+            ]
+            s10_details = {
+                "create_status": created.get("status"),
+                "source_status": source.get("status"),
+                "job_status": (job.get("body") or {}).get("stage"),
+                "question_status": question.get("status"),
+                "run_status": (run.get("body") or {}).get("status"),
+                "report_status": report.get("status"),
+                "report_sample": (report_detail.get("body") or {}).get("sample"),
+                "run_in_history": listed_run is not None,
+                "demo_delete": {
+                    "status": demo_delete.get("status"),
+                    "code": (demo_delete.get("body") or {}).get("code"),
+                },
+                "delete_status": deleted.get("status"),
+                "delete_body": deleted.get("body"),
+                "after_get_status": after_get.get("status"),
+                "after_get_code": (after_get.get("body") or {}).get("code"),
+                "removed_from_list": space_id not in after_ids,
+            }
+            s10_ok = (
+                created.get("status") == 201
+                and source.get("status") == 202
+                and (job.get("body") or {}).get("stage") == "ready"
+                and question.get("status") == 202
+                and (run.get("body") or {}).get("status") == "ready"
+                and report.get("status") == 201
+                and bool(report_id)
+                and (report_detail.get("body") or {}).get("report_id") == report_id
+                and listed_run is not None
+                and listed_run.get("status") == "ready"
+                and demo_delete.get("status") == 403
+                and (demo_delete.get("body") or {}).get("code") == "demo_workspace_read_only"
+                and deleted.get("status") == 200
+                and (deleted.get("body") or {}).get("workspace_id") == space_id
+                and after_get.get("status") == 404
+                and (after_get.get("body") or {}).get("code") == "workspace_not_found"
+                and space_id not in after_ids
+            )
+        except Exception as exc:
+            s10_details = {"error": f"{type(exc).__name__}: {exc}"}
+        results["steps"]["s10_delivery"] = s10_details
+        check("container_s10_delivery", s10_ok, s10_details)
 
         delay_env = dict(env)
         delay_env["SCOUT_DEMO_SOURCE_DELAY_MS"] = "2000"

@@ -1,0 +1,24 @@
+{
+  "phase": "delete",
+  "base_url": "http://127.0.0.1:49193",
+  "workspace_id": "46a7a44e-f06f-44e5-b999-64335b68e292",
+  "workspace_title": "S10 delivery 1798465948504",
+  "checks": {
+    "workspace_row_visible": true,
+    "confirm_disabled_initially": true,
+    "confirm_disabled_on_wrong_title": true,
+    "cancel_keeps_workspace": true,
+    "confirm_enabled_on_exact_title": true,
+    "workspace_removed_from_list": true,
+    "api_404_after_delete": true,
+    "no_horizontal_overflow_375": true,
+    "empty_browser_storage": true,
+    "no_console_errors": true,
+    "passed": true
+  },
+  "console_errors": [],
+  "screenshots": [
+    "delivery-ui/04-delete-workspace-dialog.png",
+    "delivery-ui/05-spaces-after-delete-mobile.png"
+  ]
+}

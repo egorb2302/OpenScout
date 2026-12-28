@@ -1,0 +1,46 @@
+{
+  "created_at": "2026-12-28T13:52:39.165925Z",
+  "database": {
+    "alembic_version": "0012_s07_override_shape",
+    "counts": {
+      "career_reports": 1,
+      "question_runs": 1,
+      "source_versions": 4,
+      "sources": 4,
+      "workspaces": 2
+    },
+    "file": "database.dump",
+    "sha256": "6111f7314a916755672af01d714c86ebe448d151d423714f088246f16514bf91",
+    "size": 233122
+  },
+  "schema": "scout-backup-v1",
+  "storage": {
+    "entries": [
+      {
+        "path": "originals/0e91722f9d5746bc9a1c52ef534e3370",
+        "sha256": "2acc018ba5b332ace959969ee0c7c63db0b9492fbabb5e9f18ebea8b4a738cd5",
+        "size": 666
+      },
+      {
+        "path": "originals/2d7cbf291f4e4e059be79c4f6c1314a6",
+        "sha256": "e0cf1deb72a3854069e974d7d3abf0afaa384461c9bb7e8576d452e026cab5c2",
+        "size": 40
+      },
+      {
+        "path": "originals/a684ad4f4dd44ab2983b14f24792ac2d",
+        "sha256": "748dce9308d692a6c0d3a97b362e6034381685b1c71dfdc26d5a006cce3546bf",
+        "size": 477
+      },
+      {
+        "path": "originals/deb388f4aa644d9b9df54993fb2ad97c",
+        "sha256": "e89b0dbecd4c1377a4562a05b9210532259be18ac4067cec34ce7d34e3dcec6b",
+        "size": 521
+      }
+    ],
+    "file": "storage.zip",
+    "object_count": 4,
+    "sha256": "8d37f1185d0a31ea149d147379e55c726be9466a54dfe1eafbf38f400734aa89",
+    "size": 1684,
+    "total_bytes": 1704
+  }
+}

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api/client";
-import type { WorkspaceList } from "../api/types";
+import type { Workspace, WorkspaceList } from "../api/types";
 import { AppFrame } from "../shell/Sidebar";
 import { useAppContext } from "../shell/AppContext";
+import { Dialog } from "../components/Dialog";
 import { EmptyState, ErrorState, LoadingState } from "../components/States";
 import { Icon } from "../components/Icon";
 import { useResource } from "../lib/hooks";
@@ -18,6 +19,80 @@ function templateLabel(template: string): string {
   return template;
 }
 
+function DeleteWorkspaceDialog({
+  workspace,
+  onClose,
+  onDeleted,
+}: {
+  workspace: Workspace | null;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
+  const [typed, setTyped] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  useEffect(() => {
+    setTyped("");
+    setError(null);
+    setDeleting(false);
+  }, [workspace?.id]);
+
+  const remove = async () => {
+    if (!workspace || typed !== workspace.title) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      await api.deleteSpace(workspace.id);
+      onDeleted();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const confirm = (event: React.FormEvent) => {
+    event.preventDefault();
+    void remove();
+  };
+
+  return (
+    <Dialog open={workspace !== null} onClose={onClose} title="Delete workspace">
+      {workspace ? (
+        <form className="dialog-form" onSubmit={confirm}>
+          <p>
+            Delete <strong data-ugc>{workspace.title}</strong>? Its sources, reports, runs and queued originals are
+            removed permanently. Stored originals are cleared by the cleanup worker
+          </p>
+          <div className="field">
+            <label htmlFor="workspace-delete-confirm">Type the workspace title to confirm</label>
+            <input
+              id="workspace-delete-confirm"
+              type="text"
+              value={typed}
+              autoComplete="off"
+              onChange={(event) => setTyped(event.target.value)}
+            />
+          </div>
+          {error ? (
+            <ErrorState error={error} title="Workspace could not be deleted" onRetry={() => void remove()} retryLabel="Retry delete" />
+          ) : null}
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-secondary" onClick={onClose} disabled={deleting}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-danger" disabled={deleting || typed !== workspace.title}>
+              <Icon name="trash" size={14} />
+              {deleting ? "Deleting" : "Delete workspace"}
+            </button>
+          </div>
+        </form>
+      ) : null}
+    </Dialog>
+  );
+}
+
 export function SpacesPage() {
   const navigate = useNavigate();
   const { refreshSpaces, refreshMeta, spaces } = useAppContext();
@@ -27,6 +102,7 @@ export function SpacesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<unknown>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Workspace | null>(null);
   const titleRef = useRef<HTMLInputElement>(null);
 
   const resource = useResource<WorkspaceList>(
@@ -181,9 +257,20 @@ export function SpacesPage() {
                         {formatLongDate(space.updated_at)}
                       </div>
                     </div>
-                    <Link className="btn btn-ghost" to={`/spaces/${space.id}/materials`}>
-                      Open
-                    </Link>
+                    <div className="space-actions">
+                      <Link className="btn btn-ghost" to={`/spaces/${space.id}/materials`}>
+                        Open
+                      </Link>
+                      <button
+                        type="button"
+                        className="btn btn-danger-ghost"
+                        onClick={() => setDeleteTarget(space)}
+                        aria-label={`Delete ${space.title}`}
+                      >
+                        <Icon name="trash" size={13} />
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -227,6 +314,18 @@ export function SpacesPage() {
           </section>
         </div>
       </div>
+      <DeleteWorkspaceDialog
+        workspace={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={() => {
+          const wasLastOnPage = items.length === 1 && offset > 0;
+          setDeleteTarget(null);
+          if (wasLastOnPage) setOffset(Math.max(0, offset - PAGE_SIZE));
+          refreshSpaces();
+          refreshMeta();
+          resource.reload();
+        }}
+      />
     </AppFrame>
   );
 }

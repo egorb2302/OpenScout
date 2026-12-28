@@ -1,0 +1,91 @@
+{
+  "check": {
+    "exit": 0,
+    "result": {
+      "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+      "content_hashes": 44,
+      "corpus_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+      "corpus_revision": "s01-v1",
+      "counts": {
+        "by_kind": {
+          "course": 1,
+          "note": 10,
+          "project": 3,
+          "resume": 1,
+          "vacancy": 30
+        },
+        "content_hashes": 44,
+        "sources": 40,
+        "total": 45
+      },
+      "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+      "integrity": "ok",
+      "missing": [],
+      "ok": true,
+      "problems": [],
+      "unexpected": []
+    }
+  },
+  "run_1": {
+    "exit": 0,
+    "result": {
+      "audit": {
+        "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+        "integrity": "ok"
+      },
+      "content_hashes": 44,
+      "corpus_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+      "corpus_revision": "s01-v1",
+      "counts": {
+        "by_kind": {
+          "course": 1,
+          "note": 10,
+          "project": 3,
+          "resume": 1,
+          "vacancy": 30
+        },
+        "content_hashes": 44,
+        "sources": 40,
+        "total": 45
+      },
+      "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+      "inserted": 45,
+      "ok": true,
+      "unchanged": 0,
+      "updated": 0
+    }
+  },
+  "run_2": {
+    "exit": 0,
+    "result": {
+      "audit": {
+        "actual_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+        "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+        "integrity": "ok",
+        "missing": [],
+        "problems": [],
+        "unexpected": []
+      },
+      "content_hashes": 44,
+      "corpus_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+      "corpus_revision": "s01-v1",
+      "counts": {
+        "by_kind": {
+          "course": 1,
+          "note": 10,
+          "project": 3,
+          "resume": 1,
+          "vacancy": 30
+        },
+        "content_hashes": 44,
+        "sources": 40,
+        "total": 45
+      },
+      "expected_digest": "sha256:26c8a37cc0ffb8d0e838cfeb4ad0833559121d0f4308a2556825ca68251433a8",
+      "inserted": 0,
+      "ok": true,
+      "unchanged": 45,
+      "updated": 0
+    }
+  }
+}

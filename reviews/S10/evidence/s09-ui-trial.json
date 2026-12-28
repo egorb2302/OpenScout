@@ -1,0 +1,100 @@
+{
+  "passed": true,
+  "base_url": "http://127.0.0.1:65525",
+  "workspace_id": "024febdb-a013-4f1b-a8db-1eb059113952",
+  "report_id": "b14d782a-7d52-465b-ab2b-eb6bfa84a8b5",
+  "run_id": "35fbfd57-274c-4604-a12a-1663a33a0616",
+  "export_filename": "scout-report-b14d782a-7d52-465b-ab2b-eb6bfa84a8b5-2026-12-28.md",
+  "export_excerpt": "# Scout career report\n\n- Report ID: `b14d782a-7d52-465b-ab2b-eb6bfa84a8b5`\n- Report date (UTC): 2026-12-28T13:52:14.147624Z\n- Workspace ID: `024febdb-a013-4f1b-a8db-1eb059113952`\n- Dictionary revision: scout\\-skills\\-v1\n- Extractor revision: vacancy\\-rules\\-v1\n- Schema revision: career\\-extraction\\-v1\n\n## Filters\n\ndirection: RAG; languages: any; work_modes: any; posted_from: any; posted_to: any\n\n#",
+  "citation_highlight_excerpt": "Requirements (required):\n- Python: production experience building backend services.",
+  "checks": {
+    "empty_root_ready": true,
+    "created_workspace": true,
+    "three_starters": true,
+    "three_starters_ready": true,
+    "research_ready": true,
+    "exact_citation_highlight": true,
+    "run_id": true,
+    "report_created": true,
+    "small_sample_warning": true,
+    "override_saved": true,
+    "export_filename": true,
+    "export_content": true,
+    "runs_history": true,
+    "run_detail": true,
+    "demo_labelled": true,
+    "demo_answer": true,
+    "demo_exact_citation": true,
+    "empty_browser_storage": true,
+    "no_horizontal_overflow": true,
+    "no_console_errors": true
+  },
+  "console_errors": [],
+  "overflow": [
+    {
+      "route": "/",
+      "width": 320,
+      "doc": 0,
+      "body": 0
+    },
+    {
+      "route": "/",
+      "width": 375,
+      "doc": 0,
+      "body": 0
+    },
+    {
+      "route": "/",
+      "width": 1440,
+      "doc": 0,
+      "body": 0
+    },
+    {
+      "route": "/spaces/024febdb-a013-4f1b-a8db-1eb059113952/materials",
+      "width": 320,
+      "doc": 0,
+      "body": 0
+    },
+    {
+      "route": "/spaces/024febdb-a013-4f1b-a8db-1eb059113952/materials",
+      "width": 375,
+      "doc": 0,
+      "body": 0
+    },
+    {
+      "route": "/spaces/024febdb-a013-4f1b-a8db-1eb059113952/materials",
+      "width": 1440,
+      "doc": 0,
+      "body": 0
+    },
+    {
+      "route": "/spaces/024febdb-a013-4f1b-a8db-1eb059113952/research",
+      "width": 375,
+      "doc": 0,
+      "body": 0
+    },
+    {
+      "route": "/spaces/024febdb-a013-4f1b-a8db-1eb059113952/compare?report=b14d782a-7d52-465b-ab2b-eb6bfa84a8b5",
+      "width": 375,
+      "doc": 0,
+      "body": 0
+    },
+    {
+      "route": "/spaces/024febdb-a013-4f1b-a8db-1eb059113952/runs",
+      "width": 375,
+      "doc": 0,
+      "body": 0
+    },
+    {
+      "route": "/demo",
+      "width": 375,
+      "doc": 0,
+      "body": 0
+    }
+  ],
+  "screenshots": [
+    "ui-trial/01-research-citation.png",
+    "ui-trial/02-compare-override.png",
+    "ui-trial/03-runs-detail.png"
+  ]
+}

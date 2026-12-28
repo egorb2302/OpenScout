@@ -3129,6 +3129,305 @@ def _run_s09_acceptance(
         )
 
 
+def _run_s10_delivery(
+    main_url: str,
+    test_url: str,
+    evidence_dir: Path,
+    checks: dict[str, Any],
+) -> None:
+    from scout.storage import Storage
+    from tests.support import sync_database_url
+
+    def sql_scalar(url: str, statement: str, params: dict[str, Any] | None = None) -> Any:
+        engine = create_engine(sync_database_url(url), poolclass=NullPool)
+        try:
+            with engine.connect() as connection:
+                return connection.execute(text(statement), params or {}).scalar_one()
+        finally:
+            engine.dispose()
+
+    web_dir = PROJECT_ROOT / "web"
+    dist_dir = web_dir / "dist"
+    node_cmd = shutil.which("node") or shutil.which("node.exe") or "node"
+    fresh_db = _create_acceptance_database(main_url)
+    restore_db: dict[str, Any] | None = None
+    storage_dir = Path(tempfile.mkdtemp(prefix="scout_s10_storage_"))
+    backup_parent = Path(tempfile.mkdtemp(prefix="scout_s10_backup_"))
+    backup_dir = backup_parent / "backup"
+    restore_parent = Path(tempfile.mkdtemp(prefix="scout_s10_restore_"))
+    restore_storage = restore_parent / "storage"
+    port = _pick_port(0)
+    api_log = evidence_dir / "s10-ui-uvicorn.log"
+    worker_log = evidence_dir / "s10-ui-worker.log"
+    api_process: subprocess.Popen[bytes] | None = None
+    api_handle: Any = None
+    worker_process: subprocess.Popen[bytes] | None = None
+    worker_handle: Any = None
+    detail: dict[str, Any] = {}
+    try:
+        s10_url = str(fresh_db["main_url"])
+        env = _seed_env(s10_url, test_url, storage_dir)
+        env["SCOUT_WEB_DIST_DIR"] = str(dist_dir)
+        env["SCOUT_WORKER_POLL_SECONDS"] = "0.2"
+        migration = _run(
+            [_alembic_executable(), "upgrade", "head"],
+            _seed_env(s10_url, test_url, storage_dir),
+        )
+        if migration["returncode"] != 0:
+            raise RuntimeError(f"S10 migration failed: {migration['stderr']}")
+        api_process, api_handle = _start_uvicorn(
+            port=port,
+            mode="demo",
+            delay_ms=0,
+            main_url=s10_url,
+            test_url=test_url,
+            log_path=api_log,
+            storage_dir=storage_dir,
+            extra_env={"SCOUT_WEB_DIST_DIR": str(dist_dir)},
+        )
+        worker_handle = worker_log.open("wb")
+        worker_process = subprocess.Popen(
+            [sys.executable, "-m", "scout.worker"],
+            cwd=str(PROJECT_ROOT),
+            env=env,
+            stdout=worker_handle,
+            stderr=worker_handle,
+        )
+        base_url = f"http://127.0.0.1:{port}"
+        _wait_ready(base_url)
+        first_run = _run(
+            [
+                node_cmd,
+                "scripts/s10_delivery_trial.mjs",
+                "--phase",
+                "first",
+                "--base-url",
+                base_url,
+                "--evidence-dir",
+                str(evidence_dir),
+            ],
+            _clean_base_env(),
+            timeout=300.0,
+        )
+        first_path = evidence_dir / "s10-delivery-first.json"
+        first_payload: dict[str, Any] = (
+            json.loads(first_path.read_text(encoding="utf-8")) if first_path.is_file() else {}
+        )
+        detail["first_report_command"] = first_run["returncode"]
+        detail["first_report_elapsed_ms"] = first_run["elapsed_ms"]
+        detail["first_report"] = first_payload
+        if (
+            first_run["returncode"] != 0
+            or first_payload.get("checks", {}).get("passed") is not True
+        ):
+            raise RuntimeError("S10 first-report UI trial failed")
+        workspace_id = str(first_payload["workspace_id"])
+        workspace_title = str(first_payload["workspace_title"])
+        original_keys_before = Storage(storage_dir).scan_original_keys()
+        detail["original_objects_before"] = len(original_keys_before)
+
+        backup_result = _run(
+            [
+                sys.executable,
+                "-m",
+                "scout.backup",
+                "backup",
+                "--output",
+                str(backup_dir),
+                "--database-url",
+                s10_url,
+                "--storage-dir",
+                str(storage_dir),
+            ],
+            _clean_base_env(),
+            timeout=180.0,
+        )
+        detail["backup_command"] = backup_result["returncode"]
+        detail["backup_elapsed_ms"] = backup_result["elapsed_ms"]
+        if backup_result["returncode"] != 0:
+            raise RuntimeError(f"S10 backup failed: {backup_result['stderr']}")
+        manifest_path = backup_dir / "manifest.json"
+        manifest_text = manifest_path.read_text(encoding="utf-8")
+        manifest = json.loads(manifest_text)
+        (evidence_dir / "backup-manifest.json").write_text(manifest_text, encoding="utf-8")
+        verify_result = _run(
+            [sys.executable, "-m", "scout.backup", "verify", "--input", str(backup_dir)],
+            _clean_base_env(),
+            timeout=60.0,
+        )
+        detail["verify_command"] = verify_result["returncode"]
+        restore_db = _create_acceptance_database(main_url)
+        restore_storage_target = restore_storage
+        restore_parent.mkdir(parents=True, exist_ok=True)
+        restore_result = _run(
+            [
+                sys.executable,
+                "-m",
+                "scout.backup",
+                "restore",
+                "--input",
+                str(backup_dir),
+                "--target-database-url",
+                str(restore_db["main_url"]),
+                "--target-storage-dir",
+                str(restore_storage_target),
+            ],
+            _clean_base_env(),
+            timeout=180.0,
+        )
+        detail["restore_command"] = restore_result["returncode"]
+        detail["restore_elapsed_ms"] = restore_result["elapsed_ms"]
+        restored_objects = (
+            list(Storage(restore_storage_target).scan_original_keys())
+            if restore_storage_target.is_dir()
+            else []
+        )
+        restored_ok = (
+            restore_result["returncode"] == 0
+            and verify_result["returncode"] == 0
+            and len(restored_objects) == manifest["storage"]["object_count"]
+            and manifest["database"]["counts"]["workspaces"] >= 1
+            and manifest["database"]["counts"]["question_runs"] >= 1
+            and s10_url not in manifest_text
+            and "scout:scout" not in manifest_text
+            and str(storage_dir) not in manifest_text
+            and manifest["storage"]["object_count"] == len(original_keys_before)
+        )
+        detail["restore_ok"] = restored_ok
+
+        delete_run = _run(
+            [
+                node_cmd,
+                "scripts/s10_delivery_trial.mjs",
+                "--phase",
+                "delete",
+                "--base-url",
+                base_url,
+                "--evidence-dir",
+                str(evidence_dir),
+                "--workspace-id",
+                workspace_id,
+                "--workspace-title",
+                workspace_title,
+            ],
+            _clean_base_env(),
+            timeout=180.0,
+        )
+        delete_path = evidence_dir / "s10-delivery-delete.json"
+        delete_payload: dict[str, Any] = (
+            json.loads(delete_path.read_text(encoding="utf-8")) if delete_path.is_file() else {}
+        )
+        detail["delete_command"] = delete_run["returncode"]
+        detail["delete_elapsed_ms"] = delete_run["elapsed_ms"]
+        detail["delete"] = delete_payload
+        if (
+            delete_run["returncode"] != 0
+            or delete_payload.get("checks", {}).get("passed") is not True
+        ):
+            raise RuntimeError("S10 delete UI trial failed")
+
+        cleanup_deadline = time.time() + 20.0
+        cleanup_files = 1
+        cleanup_rows = 1
+        while time.time() < cleanup_deadline:
+            cleanup_files = len(Storage(storage_dir).scan_original_keys())
+            cleanup_rows = int(
+                sql_scalar(
+                    s10_url,
+                    "SELECT count(*) FROM storage_cleanup WHERE workspace_id = :workspace",
+                    {"workspace": workspace_id},
+                )
+            )
+            if cleanup_files == 0 and cleanup_rows == 0:
+                break
+            time.sleep(0.2)
+        remaining_rows = {}
+        for table in (
+            "workspaces",
+            "sources",
+            "source_versions",
+            "question_runs",
+            "career_reports",
+        ):
+            column = "id" if table == "workspaces" else "workspace_id"
+            remaining_rows[table] = int(
+                sql_scalar(
+                    s10_url,
+                    f"SELECT count(*) FROM {table} WHERE {column} = :workspace",
+                    {"workspace": workspace_id},
+                )
+            )
+        detail["cleanup_after_delete"] = {
+            "storage_objects": cleanup_files,
+            "storage_cleanup_rows": cleanup_rows,
+            "remaining_rows": remaining_rows,
+        }
+
+        metrics_source = evidence_dir / "s08-evaluation.json"
+        s08_metrics = (
+            json.loads(metrics_source.read_text(encoding="utf-8"))
+            if metrics_source.is_file()
+            else {}
+        )
+        delivery_metrics = {
+            "schema": "scout-delivery-metrics-v1",
+            "retrieval": s08_metrics.get("retrieval_metrics"),
+            "correct_refusals": s08_metrics.get("metrics", {}).get("correct_refusals"),
+            "refusal_target": s08_metrics.get("metrics", {}).get("refusal_target"),
+            "trace_events": s08_metrics.get("metrics", {}).get("trace_events"),
+            "delivery": {
+                "first_report_elapsed_ms": detail["first_report_elapsed_ms"],
+                "backup_elapsed_ms": detail["backup_elapsed_ms"],
+                "restore_elapsed_ms": detail["restore_elapsed_ms"],
+                "delete_elapsed_ms": detail["delete_elapsed_ms"],
+                "workspace_counts_at_backup": manifest["database"]["counts"],
+                "storage_objects": manifest["storage"]["object_count"],
+                "restore_ok": restored_ok,
+                "storage_objects_after_delete": cleanup_files,
+                "workspace_rows_after_delete": remaining_rows,
+            },
+        }
+        write_path = evidence_dir / "delivery-metrics.json"
+        write_path.write_text(
+            json.dumps(delivery_metrics, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        detail["delivery_metrics_path"] = str(write_path.relative_to(PROJECT_ROOT))
+        detail["first_report_checks"] = first_payload.get("checks", {})
+        detail["delete_checks"] = delete_payload.get("checks", {})
+        detail["migration_command"] = migration["returncode"]
+        passed = (
+            migration["returncode"] == 0
+            and first_run["returncode"] == 0
+            and first_payload.get("checks", {}).get("passed") is True
+            and first_payload.get("console_errors") == []
+            and backup_result["returncode"] == 0
+            and verify_result["returncode"] == 0
+            and restored_ok
+            and delete_run["returncode"] == 0
+            and delete_payload.get("checks", {}).get("passed") is True
+            and delete_payload.get("console_errors") == []
+            and cleanup_files == 0
+            and cleanup_rows == 0
+            and all(value == 0 for value in remaining_rows.values())
+        )
+        _write_json(evidence_dir / "s10-delivery.json", {"passed": passed, **detail})
+        _check(checks, "s10_delivery", passed, detail)
+    finally:
+        _stop_all_processes(
+            [
+                ("s10-ui-worker", worker_process, worker_handle),
+                ("s10-ui-api", api_process, api_handle),
+            ]
+        )
+        _drop_acceptance_database(str(fresh_db["admin_url"]), str(fresh_db["temp_name"]))
+        if restore_db is not None:
+            _drop_acceptance_database(str(restore_db["admin_url"]), str(restore_db["temp_name"]))
+        shutil.rmtree(storage_dir, ignore_errors=True)
+        shutil.rmtree(backup_parent, ignore_errors=True)
+        shutil.rmtree(restore_parent, ignore_errors=True)
+
+
 def _check(checks: dict[str, Any], name: str, condition: bool, detail: Any = None) -> None:
     checks[name] = {"passed": bool(condition), "detail": detail}
     if not condition:
@@ -3525,6 +3824,7 @@ def run_acceptance(args: argparse.Namespace) -> int:
         _run_s07_acceptance(demo_url, env_vars, evidence_dir, checks)
         _run_s08_acceptance(env_vars, evidence_dir, checks)
         _run_s09_acceptance(main_url, test_url, env_vars, storage_root, evidence_dir, checks)
+        _run_s10_delivery(main_url, test_url, evidence_dir, checks)
 
         delay_log = evidence_dir / "delay-uvicorn.log"
         delay_process, delay_handle = _start_uvicorn(

@@ -54,6 +54,16 @@ export interface WorkspaceList {
   pagination: Pagination;
 }
 
+export interface WorkspaceDeleteResult {
+  workspace_id: string;
+  deleted_at: string;
+  purged_sources: number;
+  purged_versions: number;
+  purged_contents: number;
+  purged_question_runs: number;
+  purged_career_reports: number;
+}
+
 export interface Version {
   id: string;
   source_id: string;

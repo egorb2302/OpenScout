@@ -13,6 +13,7 @@ from scout.api.schemas import (
     SourceListOut,
     SourcePatchRequest,
     WorkspaceCreateRequest,
+    WorkspaceDeleteOut,
     WorkspaceListOut,
     WorkspaceOut,
 )
@@ -21,6 +22,7 @@ from scout.workspaces_service import (
     create_workspace,
     delete_source_global,
     delete_source_in_space,
+    delete_workspace,
     get_dedup,
     get_dedup_group_sources,
     get_source_detail,
@@ -62,6 +64,15 @@ async def read_space(
     session: SessionDep,
 ) -> WorkspaceOut:
     return await get_workspace(session, space_id, settings.owner_id)
+
+
+@router.delete("/spaces/{space_id}", response_model=WorkspaceDeleteOut)
+async def delete_space(
+    space_id: UUID,
+    settings: SettingsDep,
+    session: SessionDep,
+) -> WorkspaceDeleteOut:
+    return await delete_workspace(session, space_id, settings.owner_id)
 
 
 @router.post(

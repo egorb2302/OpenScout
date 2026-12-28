@@ -82,7 +82,7 @@ async def test_workspace_create_list_get_random_ids_and_validation(test_url: str
         assert invalid_uuid.status_code == 422
         assert invalid_uuid.json()["code"] == "validation_error"
 
-        wrong_method = await client.delete(f"/api/v1/spaces/{first['id']}")
+        wrong_method = await client.put(f"/api/v1/spaces/{first['id']}", json={"title": "x"})
         assert wrong_method.status_code == 405
         assert wrong_method.json()["code"] == "method_not_allowed"
 

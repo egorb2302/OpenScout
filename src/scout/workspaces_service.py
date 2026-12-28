@@ -34,6 +34,7 @@ from scout.api.schemas import (
     VersionCreateRequest,
     VersionOut,
     WorkspaceCreateRequest,
+    WorkspaceDeleteOut,
     WorkspaceListOut,
     WorkspaceOut,
 )
@@ -53,11 +54,13 @@ from scout.indexing import (
 )
 from scout.limits import DEDUP_PREVIEW_LIMIT
 from scout.models import (
+    CareerReport,
     Content,
     EmbeddingCache,
     EmbeddingCacheRef,
     IndexGeneration,
     IngestionJob,
+    QuestionRun,
     Source,
     SourceVersion,
     StorageCleanup,
@@ -1006,6 +1009,69 @@ async def delete_source_global(
         )
         source = await _lock_source_in_workspace(session, workspace, source_id, owner_id)
         return await _purge_source(session, workspace, source)
+
+
+async def delete_workspace(
+    session: AsyncSession,
+    workspace_id: UUID,
+    owner_id: UUID,
+) -> WorkspaceDeleteOut:
+    async with session.begin():
+        workspace = await _require_personal_workspace(
+            session, workspace_id, owner_id, for_update=True
+        )
+        now = _now()
+        sources = list(
+            (
+                await session.execute(
+                    select(Source)
+                    .where(Source.workspace_id == workspace.id)
+                    .order_by(Source.id.asc())
+                    .with_for_update()
+                    .execution_options(populate_existing=True)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        purged_versions = 0
+        purged_contents = 0
+        for source in sources:
+            purged = await _purge_source(session, workspace, source)
+            purged_versions += purged.purged_versions
+            purged_contents += purged.purged_contents
+        await session.execute(
+            text("SELECT set_config('scout.allow_run_history_delete', 'on', true)")
+        )
+        run_delete = await session.execute(
+            delete(QuestionRun).where(QuestionRun.workspace_id == workspace.id)
+        )
+        purged_runs = int(getattr(run_delete, "rowcount", 0) or 0)
+        await session.execute(
+            text("SELECT set_config('scout.allow_run_history_delete', 'off', true)")
+        )
+        await session.execute(
+            text("SELECT set_config('scout.allow_report_history_delete', 'on', true)")
+        )
+        report_delete = await session.execute(
+            delete(CareerReport).where(CareerReport.workspace_id == workspace.id)
+        )
+        purged_reports = int(getattr(report_delete, "rowcount", 0) or 0)
+        await session.execute(
+            text("SELECT set_config('scout.allow_report_history_delete', 'off', true)")
+        )
+        await session.execute(text("SELECT set_config('scout.allow_content_delete', 'on', true)"))
+        await session.execute(delete(Workspace).where(Workspace.id == workspace.id))
+        await session.execute(text("SELECT set_config('scout.allow_content_delete', 'off', true)"))
+        return WorkspaceDeleteOut(
+            workspace_id=workspace.id,
+            deleted_at=now,
+            purged_sources=len(sources),
+            purged_versions=purged_versions,
+            purged_contents=purged_contents,
+            purged_question_runs=purged_runs,
+            purged_career_reports=purged_reports,
+        )
 
 
 def _allowed_source_filters(workspace_id: UUID, owner_id: UUID) -> tuple[Any, ...]:

@@ -1,0 +1,25 @@
+{
+  "passed": true,
+  "routes": [
+    "home",
+    "materials",
+    "materials-empty",
+    "research",
+    "research-run",
+    "compare",
+    "runs",
+    "runs-empty",
+    "demo"
+  ],
+  "widths": [
+    320,
+    375,
+    1280,
+    1440,
+    1920
+  ],
+  "dpr": 1,
+  "jobs": 3,
+  "reusedRules": [],
+  "createdAt": "2026-12-28T13:47:09.972Z"
+}

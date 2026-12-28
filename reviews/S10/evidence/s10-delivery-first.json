@@ -1,0 +1,50 @@
+{
+  "phase": "first",
+  "base_url": "http://127.0.0.1:49193",
+  "workspace_id": "46a7a44e-f06f-44e5-b999-64335b68e292",
+  "workspace_title": "S10 delivery 1798465948504",
+  "report_id": "5c358a39-26e8-433d-8300-da625b185eba",
+  "run_id": "2ead4ae3-1f4b-47fc-bcaa-37e76823da56",
+  "uploaded_source_id": "0d229724-a21b-488f-858a-3f906656eda5",
+  "uploaded_job_id": "b7edb7dc-b92b-4d67-8bbb-c8a9edacfdb4",
+  "report_sample": {
+    "matched_sources": 1,
+    "matched_unique_documents": 1,
+    "duplicates_removed": 0,
+    "valid_unique_vacancies": 1,
+    "unrecognized_unique_documents": 0,
+    "lost_unique_vacancies": 0,
+    "snapshot_valid_unique_vacancies": 1,
+    "snapshot_unrecognized_unique_documents": 0
+  },
+  "export_filename": "scout-report-5c358a39-26e8-433d-8300-da625b185eba-2026-12-28.md",
+  "checks": {
+    "empty_root_ready": true,
+    "created_workspace": true,
+    "three_starters": true,
+    "three_starters_ready": true,
+    "upload_accepted": true,
+    "uploaded_source_ready": true,
+    "uploaded_source_in_list": true,
+    "research_ready": true,
+    "exact_citation_highlight": true,
+    "run_id": true,
+    "report_created": true,
+    "small_sample_warning": true,
+    "export_filename": true,
+    "export_content": true,
+    "run_in_history": true,
+    "report_history_consistent": true,
+    "runs_history": true,
+    "run_detail_consistent": true,
+    "empty_browser_storage": true,
+    "no_console_errors": true,
+    "passed": true
+  },
+  "console_errors": [],
+  "screenshots": [
+    "delivery-ui/01-research-first-report.png",
+    "delivery-ui/02-compare-first-report.png",
+    "delivery-ui/03-runs-detail.png"
+  ]
+}

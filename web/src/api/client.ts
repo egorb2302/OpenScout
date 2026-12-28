@@ -24,6 +24,7 @@ import type {
   SourceList,
   Version,
   Workspace,
+  WorkspaceDeleteResult,
   WorkspaceList,
 } from "./types";
 
@@ -168,6 +169,9 @@ export const api = {
   },
   createSpace(body: { title: string; template: "career_intelligence" | "custom" }): Promise<Workspace> {
     return request<Workspace>("/api/v1/spaces", { method: "POST", body });
+  },
+  deleteSpace(spaceId: string): Promise<WorkspaceDeleteResult> {
+    return request<WorkspaceDeleteResult>(`/api/v1/spaces/${enc(spaceId)}`, { method: "DELETE" });
   },
   listSources(
     spaceId: string,

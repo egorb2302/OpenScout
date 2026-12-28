@@ -1,4 +1,4 @@
-# Scout — Review Guide (S07, S08 and S09)
+# Scout — Review Guide (S07, S08, S09 and S10)
 
 ## 2026-12-27 follow-up
 
@@ -29,6 +29,49 @@ Closeout review log (2026-12-26):
 - Container acceptance: **14/14** checks in isolated `scout_s08_acceptance_<suffix>` project with `container_s08_evaluation` and `container_s07_career_matrix`; generated-password secret check clean (`reviews/S07/evidence/container-acceptance.json`, `reviews/S08/evidence/container-acceptance.json`).
 - S08 evaluation evidence (local): dataset 40/25/15/10/10, snapshot `sha256:d80581666b0553e51b7f84ad1e838db7ca2ac92dd7fbd19cc75d67f21901a77a`, vector R@5 0.9/MRR 0.947778, lexical 0.95/0.902778, hybrid 0.933333/0.941667, refusals 10/10 met, 77/77 citations valid, fabricated-final 0, live model `not_run`/`live_model_not_requested` with no `passed` key, 162 redacted trace events, Langfuse disabled. Container snapshot `sha256:df4b2c5472ddfffcbff87b6586092d13ba431cbc5b7eb788f13f9d74cd7bff3f` (vector 0.9/0.947778, lexical 0.933333/0.927778 and hybrid 0.933333/0.941667 due chunk UUID tie order).
 - S07/S08 engineering marked verified; learning stays `pending` until Egor completes walkthroughs/practice. Final integrated Codex review is run on the exact candidate HEAD and recorded in `.local/opencode/review-<sha12>.md` by the review script.
+
+## S10 — Delivery and case
+
+### Module and Scope (S10)
+
+- Project: Scout, local-first research workspace over a bounded source corpus.
+- Specification: `Scout-Spec-v0.1.md` revision 0.1 (S10 lines 168–174; delivery/retention lines 214–221, 243–249).
+- Module under review: S10 — delivery and case. Base `90457bd` on `main` (published S09); candidate is the local S10 commits on top of that base.
+- Binding design contract: `reviews/S10/plan.md` D-142–D-145.
+- S10 adds: `DELETE /api/v1/spaces/{space_id}` with `WorkspaceDeleteOut`, owner/demo/foreign/repeat guards, one-transaction purge of sources/versions/contents/jobs/chunks/embeddings/cache/question history/career reports/overrides and crash-safe `storage_cleanup` queueing; Spaces UI delete dialog with exact title confirmation and cancel/error/retry states; `python -m scout.backup` `backup`/`restore`/`verify` CLI with `scout-backup-v1` manifest (hash/count metadata only, no secrets/content/absolute paths), safe zip extraction and empty-target checks; `docs/data-retention.md`, `docs/metrics.md`, `CASE.md`; fresh-DB clean-room first-report/delete/backup acceptance `s10_delivery` and container `container_s10_delivery`; Russian `learning/S10/`.
+- No migration, no new runtime service or dependency, no live/paid calls, no public deployment and no learning signoff.
+
+### Spec Acceptance Checks (S10)
+
+- `reviews/S10/plan.md` binds S10 to workspace deletion, verified backup/restore, clean-start first-report acceptance, demo/secret/history/report consistency, metrics, docs/limits and the weak-retrieval trace practice.
+- Implementation evidence: `tests/test_s10_workspace_delete.py` (all table cleanup, cleanup worker, isolation/demo/repeat negatives, tombstoned source), `tests/test_s10_backup.py` (backup/verify/restore roundtrip, manifest privacy, corruption/path rejection, non-empty target refusal), `web/tests/e2e/s10.spec.ts` (typed confirm/cancel/delete UI).
+- Acceptance: local `scripts/acceptance_local.py --evidence-dir reviews/S10/evidence` starts a fresh migrated database/storage and runs `s10_delivery`: first report without help (Suggestions → sources → Research citation → Compare export → Runs), backup/verify/restore to fresh target, backup manifest copy, deletion via UI, worker cleanup and zero remaining rows/files, secret scan; isolated `scripts/acceptance_container.py` runs `container_s10_delivery` in the real image.
+- Metrics/case: `reviews/S10/evidence/delivery-metrics.json`, `docs/metrics.md`, `CASE.md`; `docs/data-retention.md` is the table/owner/retention/deletion/backup matrix.
+- Practice: S10 weak retrieval (`q-036`), trace inspection and architecture defense remain pending for Egor; `learning/S10/` is Russian and status stays `pending`.
+
+### Verification Commands (S10)
+
+```powershell
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run pytest
+npm --prefix web test
+npm --prefix web run build
+npm --prefix web run test:e2e
+uv run python scripts/acceptance_local.py --evidence-dir reviews/S10/evidence
+uv run python scripts/acceptance_container.py --evidence-dir reviews/S10/evidence
+uv run python -m scout.backup verify --input <backup-directory>
+```
+
+S10 evidence lives under `reviews/S10/evidence/` (`s10-delivery.json`, `delivery-metrics.json`, `backup-manifest.json`, `delivery-ui/` screenshots, plus full S08/S09 acceptance artifacts for the fresh DB run). Front UI change reuses the approved Compact Inbox direction and the existing front gates; capture/post verdicts are refreshed for the Spaces delete dialog.
+
+### Known Limits and Out-of-Scope (S10)
+
+- Single local owner model with no public authentication; public deployment, multi-user auth and external integrations are out of scope.
+- Backups are local operator-managed scripts with no scheduler/retention daemon; a backup made before deletion still contains personal data until the operator rotates it. Restore needs PostgreSQL client tools (`pg_dump`/`pg_restore`) at least at the server major version and fresh empty targets.
+- Live provider/Langfuse remain loopback-tested only; no real paid calls or external telemetry were verified. Evaluation remains synthetic diagnostic evidence; `semantic_entailment` stays `not_evaluated`.
+- Automated clean-room first-report/delete/backup path passes; independent unfamiliar-human dry run and S10 weak-retrieval/trace practice remain manual items; learning status stays `pending`.
 
 ## S09 — Interface and personal trial
 

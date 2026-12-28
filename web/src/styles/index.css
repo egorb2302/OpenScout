@@ -1464,8 +1464,33 @@ ol {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 2px;
+  padding: 12px 0;
   border-bottom: 1px solid var(--line-soft);
+}
+
+.space-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.space-row > .btn {
+  flex-shrink: 0;
+}
+
+@media (max-width: 480px) {
+  .space-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 10px;
+  }
+
+  .space-actions {
+    width: 100%;
+    padding-left: 42px;
+    justify-content: flex-end;
+  }
 }
 
 .space-glyph {
